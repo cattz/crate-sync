@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **Tag from name toggle** — new `tagFromName` boolean on playlists (default on). When off, only manual tags are applied during Lexicon sync, skipping the playlist-name segment split. Toggle in PlaylistDetail header. Tag dedup is now case-insensitive but preserves original capitalisation.
 - **Playlist source column and filter** — new `source` column on playlists table ("spotify", "file", "local") with migration + backfill. Source filter buttons on Playlists page. Source column in the table.
 - **Import playlist from web UI** — "Import" button on Playlists page opens a modal with playlist name, format selector (TXT/CSV/M3U), textarea or file upload. Calls existing import API.
 - **Remove duplicate tracks** — `playlists dedup <id> [--all] [--apply]` CLI command and `POST /api/playlists/:id/dedup` endpoint. Detects duplicates by same URI, same ISRC, or normalized title+artist. Dry-run by default, keeps first occurrence. 9 tests covering URI/ISRC/fuzzy dupes, no false positives, and dry-run safety.

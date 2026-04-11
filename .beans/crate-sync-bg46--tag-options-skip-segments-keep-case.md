@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg46
 title: "Tag options: skip playlist name segments, preserve tag case"
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-04-12T00:00:00Z

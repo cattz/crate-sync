@@ -193,6 +193,7 @@ export interface Playlist {
   tags: string | null;
   notes: string | null;
   source: string | null;
+  tagFromName: number | null;
   pinned: number | null;
   brokenTracks: number | null;
   lastSynced: number | null;
@@ -205,6 +206,7 @@ export interface PlaylistMeta {
   tags?: string[];
   notes?: string;
   pinned?: boolean;
+  tagFromName?: boolean;
 }
 
 export type TrackStatus =

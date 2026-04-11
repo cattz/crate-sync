@@ -547,7 +547,8 @@ export class SyncPipeline {
     // 9. Tag confirmed tracks
     log.info(`Tagging ${confirmed.length} confirmed tracks for "${playlist.name}"`);
     const manualTags = playlist.tags ? JSON.parse(playlist.tags) as string[] : undefined;
-    const tagResult = await this.syncTags(playlist.name, confirmed, manualTags);
+    const tagFromName = playlist.tagFromName !== 0;
+    const tagResult = await this.syncTags(playlist.name, confirmed, manualTags, { tagFromName });
     log.info(`Tag result: ${tagResult.tagged} tagged, ${tagResult.skipped} skipped`);
 
     // Emit tag event for Logs UI
@@ -580,18 +581,23 @@ export class SyncPipeline {
     playlistName: string,
     confirmedTracks: MatchedTrack[],
     manualTags?: string[],
+    options?: { tagFromName?: boolean },
   ): Promise<TagResult> {
-    // 1. Extract tag labels from playlist name
-    const segments = playlistName
-      .split("/")
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const tagFromName = options?.tagFromName !== false;
 
-    // 2. Merge manual tags, deduplicate
+    // 1. Extract tag labels from playlist name (unless disabled)
+    const segments = tagFromName
+      ? playlistName.split("/").map((s) => s.trim()).filter(Boolean)
+      : [];
+
+    // 2. Merge manual tags (case-insensitive dedup, preserves first-seen case)
     if (manualTags) {
+      const seen = new Set(segments.map((s) => s.toLowerCase()));
       for (const tag of manualTags) {
-        if (!segments.includes(tag)) {
+        const key = tag.toLowerCase();
+        if (!seen.has(key)) {
           segments.push(tag);
+          seen.add(key);
         }
       }
     }

@@ -455,6 +455,49 @@ describe("SyncPipeline", () => {
       expect(lexicon.ensureTag).toHaveBeenCalledTimes(1);
     });
 
+    it("should deduplicate case-insensitively but preserve original case", async () => {
+      const lexicon = mockLexiconService([]);
+      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
+
+      const tracks = [makeConfirmedTrack("t1", "lex-1")];
+      await pipeline.syncTags("House", tracks, ["house", "HOUSE"]);
+
+      // Only 1 unique tag, segment "House" wins (first seen)
+      expect(lexicon.ensureTag).toHaveBeenCalledTimes(1);
+      expect(lexicon.ensureTag).toHaveBeenCalledWith("cat-1", "House");
+    });
+
+    it("should skip name segments when tagFromName is false", async () => {
+      const lexicon = mockLexiconService([]);
+      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
+
+      const tracks = [makeConfirmedTrack("t1", "lex-1")];
+      const result = await pipeline.syncTags(
+        "DJP/26/MT/Indie",
+        tracks,
+        ["Deep House", "Acid"],
+        { tagFromName: false },
+      );
+
+      // Only the 2 manual tags, none of the name segments
+      expect(lexicon.ensureTag).toHaveBeenCalledTimes(2);
+      expect(lexicon.ensureTag).toHaveBeenCalledWith("cat-1", "Deep House");
+      expect(lexicon.ensureTag).toHaveBeenCalledWith("cat-1", "Acid");
+      expect(lexicon.ensureTag).not.toHaveBeenCalledWith("cat-1", "DJP");
+      expect(result.tagged).toBe(1);
+    });
+
+    it("should return zero tagged when tagFromName=false and no manual tags", async () => {
+      const lexicon = mockLexiconService([]);
+      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
+
+      const tracks = [makeConfirmedTrack("t1", "lex-1")];
+      const result = await pipeline.syncTags("DJP/26/MT", tracks, undefined, { tagFromName: false });
+
+      expect(lexicon.ensureTag).not.toHaveBeenCalled();
+      expect(result.tagged).toBe(0);
+    });
+
     it("should ensure category is created once", async () => {
       const lexicon = mockLexiconService([]);
       const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });

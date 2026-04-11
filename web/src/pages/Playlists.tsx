@@ -411,7 +411,7 @@ function BulkTagEditor({
 
   const handleAddTag = (e: React.FormEvent) => {
     e.preventDefault();
-    const tag = newTag.trim().toLowerCase();
+    const tag = newTag.trim();
     if (!tag) return;
     bulkTags.mutate({ playlistIds, addTags: [tag], removeTags: [] });
     setNewTag("");

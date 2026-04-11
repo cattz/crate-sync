@@ -37,6 +37,7 @@ export const playlists = sqliteTable("playlists", {
   notes: text("notes"),
   pinned: integer("pinned").default(0),
   source: text("source"),           // "spotify" | "file" | "local"
+  tagFromName: integer("tag_from_name").default(1),  // 1 = derive tags from playlist name segments
   brokenTracks: integer("broken_tracks").default(0),
   lastSynced: integer("last_synced"),
   createdAt,

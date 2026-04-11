@@ -580,7 +580,7 @@ playlistRoutes.patch("/:id", async (c) => {
     return c.json({ error: "Playlist not found" }, 404);
   }
 
-  const body = await c.req.json<{ tags?: string[]; notes?: string; pinned?: boolean }>();
+  const body = await c.req.json<{ tags?: string[]; notes?: string; pinned?: boolean; tagFromName?: boolean }>();
   const updates: Record<string, unknown> = {};
 
   if (body.tags !== undefined) {
@@ -591,6 +591,9 @@ playlistRoutes.patch("/:id", async (c) => {
   }
   if (body.pinned !== undefined) {
     updates.pinned = body.pinned ? 1 : 0;
+  }
+  if (body.tagFromName !== undefined) {
+    updates.tagFromName = body.tagFromName ? 1 : 0;
   }
 
   if (Object.keys(updates).length === 0) {

@@ -1,0 +1,1 @@
+ALTER TABLE `playlists` ADD `tag_from_name` integer DEFAULT 1;

@@ -280,15 +280,17 @@ export function PlaylistDetail() {
   const tagSuggestions = useMemo(() => {
     if (!tagInput) return [];
     const q = tagInput.toLowerCase();
+    const currentLower = new Set(currentTags.map((t) => t.toLowerCase()));
     return allExistingTags.filter(
-      (t) => t.toLowerCase().includes(q) && !currentTags.includes(t),
+      (t) => t.toLowerCase().includes(q) && !currentLower.has(t.toLowerCase()),
     );
   }, [tagInput, allExistingTags, currentTags]);
 
   const handleAddTag = useCallback((tag: string) => {
     if (!id || !tag.trim()) return;
-    const trimmed = tag.trim().toLowerCase();
-    if (currentTags.includes(trimmed)) return;
+    const trimmed = tag.trim();
+    const lower = trimmed.toLowerCase();
+    if (currentTags.some((t) => t.toLowerCase() === lower)) return;
     const newTags = [...currentTags, trimmed];
     updateMeta.mutate({ id, meta: { tags: newTags } });
     setTagInput("");
@@ -532,6 +534,17 @@ export function PlaylistDetail() {
             }}
           />
         </div>
+        <span className="text-muted" style={{ fontSize: "0.75rem" }}>|</span>
+        <label className="text-sm text-muted" style={{ display: "flex", alignItems: "center", gap: "0.3rem", cursor: "pointer" }} title="When enabled, the playlist name segments (split by /) are added as tags during Lexicon match & tag.">
+          <input
+            type="checkbox"
+            checked={(playlist.tagFromName ?? 1) === 1}
+            onChange={(e) => {
+              if (id) updateMeta.mutate({ id, meta: { tagFromName: e.target.checked } });
+            }}
+          />
+          Tag from name
+        </label>
       </div>
 
       {/* Track list */}
