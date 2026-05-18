@@ -1,3 +1,6 @@
+[tools]
+node = "24"
+
 [tasks.dev]
 description = "Start API server in dev mode"
 run = "pnpm exec tsx src/index.ts serve --debug"
@@ -35,3 +38,7 @@ run = "pnpm exec drizzle-kit generate"
 [tasks."db:migrate"]
 description = "Run DB migrations"
 run = "pnpm exec drizzle-kit migrate"
+
+[tasks.backup]
+description = "Back up DB + config to ~/Backups/crate-sync (pass --with-downloads to include audio)"
+run = "scripts/backup.sh"

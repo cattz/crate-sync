@@ -144,6 +144,20 @@ pnpm lint          # Type-check
 pnpm build         # Build for distribution
 ```
 
+## Backups
+
+Back up the critical local state (SQLite DB, user config, Spotify tokens, slskd config):
+
+```bash
+mise run backup                       # ~/Backups/crate-sync/crate-sync-<timestamp>.tar.gz
+mise run backup -- --with-downloads   # also include slskd/data/downloads (large)
+mise run backup -- --out /Volumes/X   # custom destination
+```
+
+Or call the script directly: `scripts/backup.sh [--with-downloads] [--out DIR]`.
+
+The DB is copied via SQLite's online `.backup` command, so it is safe to run while `serve` is up.
+
 ## Architecture
 
 See [ARCHITECTURE.md](./ARCHITECTURE.md) for design decisions and [FEATURES.md](./FEATURES.md) for the full feature set.

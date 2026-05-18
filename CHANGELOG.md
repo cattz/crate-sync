@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Added
+- **Backup script** — `scripts/backup.sh` and `mise run backup` task produce a timestamped tarball of the SQLite DB (via online `.backup`, safe while `serve` is running), user config, Spotify tokens, and slskd config. `--with-downloads` includes the audio cache; `--out` overrides the destination (default `~/Backups/crate-sync/`).
+- **Pin Node 24 in mise.toml** — `[tools] node = "24"` so the native `better-sqlite3` binding stays ABI-compatible across global Node upgrades.
 - **Tag from name toggle** — new `tagFromName` boolean on playlists (default on). When off, only manual tags are applied during Lexicon sync, skipping the playlist-name segment split. Toggle in PlaylistDetail header. Tag dedup is now case-insensitive but preserves original capitalisation.
 - **Playlist source column and filter** — new `source` column on playlists table ("spotify", "file", "local") with migration + backfill. Source filter buttons on Playlists page. Source column in the table.
 - **Import playlist from web UI** — "Import" button on Playlists page opens a modal with playlist name, format selector (TXT/CSV/M3U), textarea or file upload. Calls existing import API.
