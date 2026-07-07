@@ -1,0 +1,47 @@
+---
+# crate-sync-epic-download-pipeline-overhaul
+title: "Download pipeline overhaul: recall + speed"
+status: todo
+type: epic
+priority: high
+created_at: 2026-07-07T00:00:00Z
+updated_at: 2026-07-07T00:00:00Z
+---
+
+## Purpose
+
+Fix the two chronic symptoms of the Soulseek download pipeline:
+
+1. **Popular songs never download** despite hundreds of network results.
+2. **Throughput is far slower** than the network allows.
+
+Root causes identified in the 2026-07-07 architecture review:
+
+- The artist gate rejects every file not named "Artist - Title" — excluding album rips, the dominant share format for popular music (`trackInfoFromFilename` uses basename only).
+- Timed-out downloads are retried with the *same* file forever: timeouts never enter rejection memory and ranking is deterministic (search → 30min timeout → identical re-search loop).
+- Source selection ignores uploader quality (`hasFreeUploadSlot`, `queueLength`, `uploadSpeed` are discarded when flattening slskd responses).
+- Searches are globally serialized (5s mutex delay + ~15s slskd completion + 4s dead stabilization), ~20s–2.5min per track.
+- Completion detection is filesystem polling (15–60s + 5s stability wait) even though a SignalR hub with COMPLETED/FAILED events already exists.
+
+## Children
+
+Ordered by impact; bg48 and bg49 are the recall fixes, bg52/bg53 the speed fixes.
+
+- [ ] crate-sync-bg48 — Stop infinite retry loop on download timeout
+- [ ] crate-sync-bg49 — Full-path artist inference; empty artist is unknown, not mismatch
+- [ ] crate-sync-bg50 — Rank sources by uploader quality (slots, queue, speed)
+- [ ] crate-sync-bg51 — Multi-candidate download jobs (re-opens slskd-vqmi)
+- [ ] crate-sync-bg52 — Search throughput: concurrency, dead stabilization wait, strategy resume
+- [ ] crate-sync-bg53 — Real-time completion via SignalR + early queued-source switching
+- [ ] crate-sync-bg54 — Duration gate at ranking time
+- [ ] crate-sync-bg55 — Pipeline cleanups (dead batch path, row dedup, scanner guards)
+
+## Testing requirement
+
+Per CLAUDE.md: every bean that touches downloads/rejections DB state or file moves MUST ship with tests (happy path, edge cases, the exact data-loss scenario) before commit. Run `npx vitest run` before each commit.
+
+## Sequencing notes
+
+- bg48 before bg51: candidate rotation only helps once bad candidates are actually excluded.
+- bg50 and bg51 touch the same payload/ranking code — implement together or back-to-back.
+- bg53 supersedes part of the scanner; keep the scanner as fallback (same pattern as webhook fallback in the multi-source epic).
