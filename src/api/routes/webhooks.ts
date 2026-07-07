@@ -105,12 +105,13 @@ webhookRoutes.post("/slskd/download-complete", async (c) => {
     config.matching,
   );
 
-  // Find the file on disk — use localPath hint from webhook or fall back to search
+  // Find the file on disk — use localPath hint from webhook or fall back to
+  // a search constrained to this playlist's folder
   let filePath: string | null = null;
   if (hostPath && existsSync(hostPath)) {
     filePath = hostPath;
   } else {
-    filePath = downloadService.findDownloadedFile(username, filename);
+    filePath = downloadService.findDownloadedFile(username, filename, { playlistName });
   }
 
   if (!filePath) {

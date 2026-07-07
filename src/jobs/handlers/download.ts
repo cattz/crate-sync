@@ -1,4 +1,4 @@
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, ne, sql, desc } from "drizzle-orm";
 import { join, basename } from "node:path";
 import { existsSync } from "node:fs";
 import type { Config } from "../../config.js";
@@ -11,6 +11,8 @@ import { completeJob } from "../runner.js";
 import { createLogger } from "../../utils/logger.js";
 
 const MAX_PER_USER = 2;
+/** Delay before a deferred download job is re-claimed. */
+const DEFER_DELAY_MS = 30_000;
 
 const log = createLogger("download-handler");
 
@@ -62,35 +64,69 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
       active: activeFromUser?.count,
       filename,
     });
-    // Put the job back to queued with lower priority — it'll be picked up
-    // after other jobs run and slots free up from this user
+    // Put the job back to queued with a delay — without runAfter the job is
+    // re-claimed on the next 1s poll and spins until a slot frees up
     db.update(schema.jobs)
       .set({
         status: "queued",
         startedAt: null,
-        priority: Math.max(0, (job.priority ?? 0) - 1),
+        runAfter: Date.now() + DEFER_DELAY_MS,
       })
       .where(eq(schema.jobs.id, job.id))
       .run();
     return; // Exit without calling completeJob — job is back in the queue
   }
 
-  // Record download state
-  const downloadRow = db
-    .insert(schema.downloads)
-    .values({
-      trackId: payload.trackId,
-      playlistId: payload.playlistId,
-      status: "downloading",
-      soulseekPath: filename,
-      slskdUsername: username,
-      slskdFilename: filename,
-      sourceId: "soulseek",
-      sourceKey: `${username}:${filename}`,
-      startedAt: Date.now(),
-    })
-    .returning()
-    .get();
+  // Record download state. Reuse an existing non-done row for this
+  // track+playlist instead of inserting a new one per attempt — retry
+  // cycles used to accumulate failed/wishlisted duplicates (and stale
+  // wishlisted rows kept re-searching already-downloaded tracks).
+  const existingRows = db
+    .select()
+    .from(schema.downloads)
+    .where(
+      and(
+        eq(schema.downloads.trackId, payload.trackId),
+        eq(schema.downloads.playlistId, payload.playlistId),
+        ne(schema.downloads.status, "done"),
+      ),
+    )
+    .orderBy(desc(schema.downloads.createdAt))
+    .all();
+
+  // Converge: drop surplus duplicates beyond the newest
+  for (const stale of existingRows.slice(1)) {
+    db.delete(schema.downloads).where(eq(schema.downloads.id, stale.id)).run();
+  }
+
+  const downloadFields = {
+    status: "downloading" as const,
+    soulseekPath: filename,
+    slskdUsername: username,
+    slskdFilename: filename,
+    sourceId: "soulseek",
+    sourceKey: `${username}:${filename}`,
+    startedAt: Date.now(),
+    error: null,
+    completedAt: null,
+  };
+
+  const downloadRow = existingRows[0]
+    ? db
+        .update(schema.downloads)
+        .set(downloadFields)
+        .where(eq(schema.downloads.id, existingRows[0].id))
+        .returning()
+        .get()
+    : db
+        .insert(schema.downloads)
+        .values({
+          trackId: payload.trackId,
+          playlistId: payload.playlistId,
+          ...downloadFields,
+        })
+        .returning()
+        .get();
 
   // Look up playlist name
   const playlist = await db.query.playlists.findFirst({
@@ -129,9 +165,6 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
   // Use destination = playlist name folder so files are organized (slskd bg02)
   const sanitizedPlaylist = playlistName.replace(/[/:*?"<>|\\]/g, " ").replace(/\s+/g, " ").trim();
   const containerDest = `/app/downloads/${sanitizedPlaylist}`;
-  const hostDest = join(config.soulseek.downloadDir, sanitizedPlaylist);
-  const expectedFilename = basename(filename.replaceAll("\\", "/"));
-  const expectedHostPath = join(hostDest, expectedFilename);
 
   try {
     await soulseek.download(username, filename, size, containerDest);
@@ -140,10 +173,12 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
     log.warn(`Failed to initiate download, may already be queued`, { filename, error: message });
   }
 
-  // 2. Check if file already exists on disk — try expected path first, then fallback search
-  const tempPath = existsSync(expectedHostPath)
-    ? expectedHostPath
-    : downloadService.findDownloadedFile(username, filename);
+  // 2. Check if file already exists on disk (constrained to this playlist's
+  // folder and the expected transfer size)
+  const tempPath = downloadService.findDownloadedFile(username, filename, {
+    playlistName,
+    expectedSize: size,
+  });
 
   if (tempPath) {
     log.debug(`File already on disk, validating immediately`, { filename, tempPath });

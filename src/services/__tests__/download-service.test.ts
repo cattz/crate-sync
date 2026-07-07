@@ -13,8 +13,6 @@ import type {
 
 const mockSoulseekInstance = {
   rateLimitedSearch: vi.fn().mockResolvedValue([]),
-  startSearchBatch: vi.fn().mockResolvedValue(new Map()),
-  waitForSearchBatch: vi.fn().mockResolvedValue(new Map()),
   startSearch: vi.fn().mockResolvedValue("mock-id"),
   download: vi.fn().mockResolvedValue(undefined),
   waitForDownload: vi.fn().mockResolvedValue({
@@ -65,7 +63,6 @@ vi.mock("../../db/client.js", () => ({
 // ---------------------------------------------------------------------------
 
 import { DownloadService } from "../download-service.js";
-import type { DownloadItem } from "../download-service.js";
 import { SoulseekService } from "../soulseek-service.js";
 import { parseFile } from "music-metadata";
 import {
@@ -77,7 +74,6 @@ import {
   readdirSync,
   statSync,
 } from "node:fs";
-import { isShutdownRequested } from "../../utils/shutdown.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -590,215 +586,13 @@ describe("DownloadService", () => {
     });
   });
 
-  // -----------------------------------------------------------------------
-  // downloadBatch
-  // -----------------------------------------------------------------------
-  describe("downloadBatch", () => {
-    it("processes multiple tracks using batch search and returns results", async () => {
-      const service = makeService();
-      const mock = getSoulseekMock();
-
-      const file1 = makeFile({
-        filename: "@@u1\\music\\Artist A\\01 - Song A.flac",
-      });
-      const file2 = makeFile({
-        filename: "@@u2\\music\\Artist B\\01 - Song B.flac",
-        username: "user2",
-      });
-
-      vi.mocked(mock.startSearchBatch).mockResolvedValueOnce(
-        new Map([
-          ["Artist A Song A", { searchId: "s1", startedAt: Date.now() }],
-          ["Artist B Song B", { searchId: "s2", startedAt: Date.now() }],
-        ]),
-      );
-
-      vi.mocked(mock.waitForSearchBatch).mockResolvedValueOnce(
-        new Map([
-          ["Artist A Song A", [file1]],
-          ["Artist B Song B", [file2]],
-        ]),
-      );
-
-      vi.mocked(parseFile)
-        .mockResolvedValueOnce({
-          common: { title: "Song A", artist: "Artist A" },
-          format: { duration: 200, codec: "FLAC" },
-        } as any)
-        .mockResolvedValueOnce({
-          common: { title: "Song B", artist: "Artist B" },
-          format: { duration: 180, codec: "FLAC" },
-        } as any);
-
-      vi.mocked(existsSync).mockImplementation((p) => {
-        return String(p).includes("slskd-downloads");
-      });
-
-      const items: DownloadItem[] = [
-        {
-          track: { title: "Song A", artist: "Artist A" } as TrackInfo,
-          playlistName: "Playlist",
-          dbTrackId: "t1",
-        },
-        {
-          track: { title: "Song B", artist: "Artist B" } as TrackInfo,
-          playlistName: "Playlist",
-          dbTrackId: "t2",
-        },
-      ];
-
-      const results = await service.downloadBatch(items);
-
-      expect(results.length).toBe(2);
-      expect(mock.startSearchBatch).toHaveBeenCalledOnce();
-      expect(mock.waitForSearchBatch).toHaveBeenCalledOnce();
-    });
-
-    it("calls progress callback for each track", async () => {
-      const service = makeService();
-      const mock = getSoulseekMock();
-
-      vi.mocked(mock.startSearchBatch).mockResolvedValueOnce(
-        new Map([
-          ["A A", { searchId: "s1", startedAt: Date.now() }],
-          ["B B", { searchId: "s2", startedAt: Date.now() }],
-        ]),
-      );
-      vi.mocked(mock.waitForSearchBatch).mockResolvedValueOnce(
-        new Map([
-          ["A A", []],
-          ["B B", []],
-        ]),
-      );
-
-      const onProgress = vi.fn();
-
-      const items: DownloadItem[] = [
-        {
-          track: { title: "A", artist: "A" } as TrackInfo,
-          playlistName: "P",
-          dbTrackId: "t1",
-        },
-        {
-          track: { title: "B", artist: "B" } as TrackInfo,
-          playlistName: "P",
-          dbTrackId: "t2",
-        },
-      ];
-
-      await service.downloadBatch(items, onProgress);
-
-      expect(onProgress).toHaveBeenCalledTimes(2);
-      expect(onProgress).toHaveBeenCalledWith(
-        expect.any(Number),
-        2,
-        expect.objectContaining({ trackId: expect.any(String) }),
-      );
-    });
-
-    it("returns empty array for empty input", async () => {
-      const service = makeService();
-      const results = await service.downloadBatch([]);
-      expect(results).toEqual([]);
-    });
-
-    it("creates all playlist folders upfront", async () => {
-      const service = makeService();
-      const mock = getSoulseekMock();
-
-      vi.mocked(mock.startSearchBatch).mockResolvedValueOnce(new Map());
-      vi.mocked(mock.waitForSearchBatch).mockResolvedValueOnce(new Map());
-
-      const items: DownloadItem[] = [
-        { track: { title: "A", artist: "A" }, playlistName: "Playlist1", dbTrackId: "t1" },
-        { track: { title: "B", artist: "B" }, playlistName: "Playlist2", dbTrackId: "t2" },
-        { track: { title: "C", artist: "C" }, playlistName: "Playlist1", dbTrackId: "t3" },
-      ];
-
-      await service.downloadBatch(items);
-
-      // mkdirSync should have been called for both unique playlists
-      const mkdirCalls = vi.mocked(mkdirSync).mock.calls.map((c) => String(c[0]));
-      const playlistDirs = mkdirCalls.filter((p) => p.includes("test-downloads"));
-      expect(playlistDirs.length).toBeGreaterThanOrEqual(2);
-    });
-
-    it("stops on shutdown request", async () => {
-      const service = makeService();
-      const mock = getSoulseekMock();
-
-      vi.mocked(mock.startSearchBatch).mockResolvedValueOnce(new Map());
-      vi.mocked(mock.waitForSearchBatch).mockResolvedValueOnce(new Map());
-
-      // Shutdown requested from the start
-      vi.mocked(isShutdownRequested).mockReturnValue(true);
-
-      const items: DownloadItem[] = [
-        { track: { title: "A", artist: "A" }, playlistName: "P", dbTrackId: "t1" },
-        { track: { title: "B", artist: "B" }, playlistName: "P", dbTrackId: "t2" },
-      ];
-
-      const results = await service.downloadBatch(items);
-
-      // Should have 0 results since shutdown was immediate
-      expect(results.length).toBe(0);
-    });
-  });
-
-  // -----------------------------------------------------------------------
-  // searchAndRankBatch (with fallback)
-  // -----------------------------------------------------------------------
-  describe("searchAndRankBatch fallback", () => {
-    it("falls back to multi-strategy for tracks with 0 batch results", async () => {
-      const service = makeService();
-      const mock = getSoulseekMock();
-
-      const file = makeFile({
-        filename: "@@u1\\music\\Artist\\01 - Found Song.flac",
-      });
-
-      vi.mocked(mock.startSearchBatch).mockResolvedValueOnce(
-        new Map([
-          ["Artist Found Song", { searchId: "s1", startedAt: Date.now() }],
-          ["Unknown Missing", { searchId: "s2", startedAt: Date.now() }],
-        ]),
-      );
-      vi.mocked(mock.waitForSearchBatch).mockResolvedValueOnce(
-        new Map([
-          ["Artist Found Song", [file]],
-          ["Unknown Missing", []],
-        ]),
-      );
-
-      vi.mocked(mock.rateLimitedSearch).mockResolvedValue([]);
-
-      const items: DownloadItem[] = [
-        { track: { title: "Found Song", artist: "Artist" }, dbTrackId: "t1", playlistName: "P" },
-        { track: { title: "Missing", artist: "Unknown" }, dbTrackId: "t2", playlistName: "P" },
-      ];
-
-      const results = await service.searchAndRankBatch(items);
-
-      expect(results.get("t1")!.ranked.length).toBe(1);
-      expect(results.get("t1")!.strategy).toBe("full");
-      expect(results.get("t2")!.ranked.length).toBe(0);
-      expect(mock.rateLimitedSearch).toHaveBeenCalled();
-    });
-  });
-
-  // -----------------------------------------------------------------------
-  // Candidate fallback (slskd-vqmi)
-  // -----------------------------------------------------------------------
   describe("candidate fallback on download failure", () => {
     beforeEach(() => {
       // Reset mocks that other tests may have set with mockImplementation/mockReturnValue
       vi.mocked(existsSync).mockReset().mockReturnValue(false);
       vi.mocked(readdirSync).mockReset().mockReturnValue([]);
       vi.mocked(parseFile).mockReset();
-      vi.mocked(isShutdownRequested).mockReturnValue(false);
       mockSoulseekInstance.download.mockReset().mockResolvedValue(undefined);
-      mockSoulseekInstance.startSearchBatch.mockReset();
-      mockSoulseekInstance.waitForSearchBatch.mockReset();
     });
 
     afterEach(() => {
@@ -905,125 +699,6 @@ describe("DownloadService", () => {
       expect(ranked[0].file.username).toBe("isitme");
     });
 
-    it("loops through viable candidates in downloadFromSearchResults", async () => {
-      // Test the full loop via downloadBatch: first candidate fails, second succeeds
-      const db = mockDb();
-      const service = makeService(db);
-      const mock = getSoulseekMock();
-
-      const file1 = makeFile({
-        username: "user1",
-        filename: "@@user1\\music\\Test Artist\\Album\\01 - Test Song.flac",
-      });
-      const file2 = makeFile({
-        username: "user2",
-        filename: "@@user2\\music\\Test Artist\\Album\\01 - Test Song.flac",
-      });
-
-      vi.mocked(mock.startSearchBatch).mockResolvedValueOnce(
-        new Map([["Test Artist Test Song", { searchId: "s1", startedAt: Date.now() }]]),
-      );
-      vi.mocked(mock.waitForSearchBatch).mockResolvedValueOnce(
-        new Map([["Test Artist Test Song", [file1, file2]]]),
-      );
-
-      // user1 times out, user2 succeeds
-      vi.mocked(mock.download).mockResolvedValue(undefined);
-      vi.mocked(mock.waitForDownload)
-        .mockRejectedValueOnce(new Error("Operation timed out"))
-        .mockResolvedValueOnce({
-          id: "t1", username: "user2", filename: "01 - Test Song.flac",
-          state: "Completed", bytesTransferred: 1000, size: 1000, percentComplete: 100,
-        });
-
-      // findDownloadedFile: user2 file appears after download, user1 never found
-      const foundFiles = new Set<string>();
-      vi.mocked(existsSync).mockImplementation((p) => {
-        const s = String(p);
-        return foundFiles.has(s) || s.includes("test-downloads");
-      });
-      // After user2 download succeeds, mark the file as present
-      vi.mocked(mock.waitForDownload).mockImplementation(async (username: string) => {
-        if (username === "user1") throw new Error("Operation timed out");
-        // user2 succeeds — simulate file appearing in slskd downloads
-        foundFiles.add("/tmp/slskd-downloads/Album/01 - Test Song.flac");
-        return {
-          id: "t1", username: "user2", filename: "01 - Test Song.flac",
-          state: "Completed", bytesTransferred: 1000, size: 1000, percentComplete: 100,
-        };
-      });
-      vi.mocked(readdirSync).mockReturnValue([]);  // no recursive fallback needed
-
-      vi.mocked(parseFile).mockResolvedValue({
-        common: { title: "Test Song", artist: "Test Artist" },
-        format: { duration: 240, codec: "FLAC" },
-      } as any);
-
-      const items: DownloadItem[] = [
-        {
-          track: { title: "Test Song", artist: "Test Artist", durationMs: 240_000 },
-          playlistName: "Playlist",
-          dbTrackId: "t1",
-        },
-      ];
-
-      const results = await service.downloadBatch(items);
-
-      expect(results.length).toBe(1);
-      // user1's failure was recorded as rejection
-      expect(db._insertValues.some((v: any) =>
-        v.fileKey?.includes("user1") && v.reason?.includes("Download failed"),
-      )).toBe(true);
-      // Both candidates were attempted
-      expect(mock.download).toHaveBeenCalledTimes(2);
-    });
-
-    it("returns aggregated error when all candidates fail", async () => {
-      const db = mockDb();
-      const service = makeService(db);
-      const mock = getSoulseekMock();
-
-      const file1 = makeFile({
-        username: "user1",
-        filename: "@@user1\\music\\Test Artist\\Album\\01 - Test Song.flac",
-      });
-      const file2 = makeFile({
-        username: "user2",
-        filename: "@@user2\\music\\Test Artist\\Album\\01 - Test Song.flac",
-      });
-
-      vi.mocked(mock.startSearchBatch).mockResolvedValueOnce(
-        new Map([["Test Artist Test Song", { searchId: "s1", startedAt: Date.now() }]]),
-      );
-      vi.mocked(mock.waitForSearchBatch).mockResolvedValueOnce(
-        new Map([["Test Artist Test Song", [file1, file2]]]),
-      );
-
-      vi.mocked(mock.download).mockResolvedValue(undefined);
-      vi.mocked(mock.waitForDownload).mockImplementation(async (username: string) => {
-        if (username === "user1") throw new Error("Operation timed out");
-        throw new Error("Transfer rejected: Too many files");
-      });
-      vi.mocked(existsSync).mockReturnValue(false);
-      vi.mocked(readdirSync).mockReturnValue([]);
-
-      const items: DownloadItem[] = [
-        {
-          track: { title: "Test Song", artist: "Test Artist" },
-          playlistName: "P",
-          dbTrackId: "t1",
-        },
-      ];
-
-      const results = await service.downloadBatch(items);
-
-      expect(results.length).toBe(1);
-      expect(results[0].success).toBe(false);
-      expect(results[0].error).toContain("All 2 candidate(s) failed");
-      expect(db._insertValues.filter((v: any) =>
-        v.reason?.includes("Download failed"),
-      ).length).toBe(2);
-    });
   });
 
   // -----------------------------------------------------------------------
@@ -1425,6 +1100,71 @@ describe("DownloadService", () => {
       );
 
       expect(mock.download).not.toHaveBeenCalled();
+    });
+
+    it("playlist constraint: finds file in the playlist folder (strategy 0)", () => {
+      const service = makeService();
+
+      vi.mocked(existsSync).mockImplementation((p) => {
+        const s = String(p);
+        return s === "/tmp/slskd-downloads/My Playlist/01 Track.flac" ||
+               s === "/tmp/slskd-downloads/My Playlist";
+      });
+
+      const found = service.findDownloadedFile(
+        "user1",
+        "@@user1\\music\\Artist\\Album\\01 Track.flac",
+        { playlistName: "My Playlist" },
+      );
+
+      expect(found).toBe("/tmp/slskd-downloads/My Playlist/01 Track.flac");
+    });
+
+    it("playlist constraint: does NOT claim a same-named file from another folder", () => {
+      const service = makeService();
+
+      // File exists only in a DIFFERENT playlist's folder
+      vi.mocked(existsSync).mockImplementation((p) => {
+        const s = String(p);
+        return s === "/tmp/slskd-downloads" || s.includes("Other Playlist");
+      });
+      vi.mocked(readdirSync).mockImplementation(((p: any) => {
+        if (String(p) === "/tmp/slskd-downloads") {
+          return [{ name: "Other Playlist", isDirectory: () => true }];
+        }
+        return ["01 Track.flac"];
+      }) as any);
+      vi.mocked(statSync).mockReturnValue({ mtimeMs: Date.now(), size: 100 } as any);
+
+      const found = service.findDownloadedFile(
+        "user1",
+        "@@user1\\music\\Artist\\Album\\01 Track.flac",
+        { playlistName: "My Playlist" },
+      );
+
+      // Without playlist context the recursive scan would have grabbed it —
+      // with context it must stay in its own folder
+      expect(found).toBeNull();
+    });
+
+    it("expectedSize: rejects a file whose size does not match the transfer", () => {
+      const service = makeService();
+
+      vi.mocked(existsSync).mockImplementation((p) => {
+        const s = String(p);
+        return s === "/tmp/slskd-downloads/My Playlist/01 Track.flac" ||
+               s === "/tmp/slskd-downloads/My Playlist";
+      });
+      vi.mocked(readdirSync).mockReturnValue([]);
+      vi.mocked(statSync).mockReturnValue({ mtimeMs: Date.now(), size: 12345 } as any);
+
+      const found = service.findDownloadedFile(
+        "user1",
+        "@@user1\\music\\Artist\\Album\\01 Track.flac",
+        { playlistName: "My Playlist", expectedSize: 99999 },
+      );
+
+      expect(found).toBeNull();
     });
   });
 

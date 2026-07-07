@@ -191,7 +191,7 @@ Soulseek searches are unreliable for remix titles, featured artists, and long tr
 3. **Title only** — handles variant artist spellings on Soulseek
 4. **Keywords** — artist + first 2 significant words from title
 
-The download service tries each strategy sequentially and stops at the first with results. Batch search uses strategy 1 upfront, then falls back to multi-strategy for 0-result tracks.
+The download service tries each strategy sequentially and stops at the first with results. All downloading goes through the job queue (search → download → scan); there is no separate batch-download path.
 
 ### 4. Job queue
 

@@ -1,4 +1,4 @@
-import { eq, and, sql, desc, asc } from "drizzle-orm";
+import { eq, and, or, sql, desc, asc, isNull, lte } from "drizzle-orm";
 import type { HubConnection } from "@microsoft/signalr";
 import type { Config } from "../config.js";
 import { getDb } from "../db/client.js";
@@ -71,12 +71,17 @@ export function emitJobEvent(jobId: string, type: string, status: string, payloa
  * Claim the next queued job atomically.
  * Uses UPDATE ... WHERE status='queued' to prevent double-processing.
  */
-function claimNextJob(db: ReturnType<typeof getDb>): schema.Job | undefined {
-  // Find the next eligible job
+export function claimNextJob(db: ReturnType<typeof getDb>): schema.Job | undefined {
+  // Find the next eligible job (skip jobs deferred via runAfter)
   const candidate = db
     .select()
     .from(schema.jobs)
-    .where(eq(schema.jobs.status, "queued"))
+    .where(
+      and(
+        eq(schema.jobs.status, "queued"),
+        or(isNull(schema.jobs.runAfter), lte(schema.jobs.runAfter, Date.now())),
+      ),
+    )
     .orderBy(desc(schema.jobs.priority), asc(schema.jobs.createdAt))
     .limit(1)
     .get();

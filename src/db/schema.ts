@@ -169,6 +169,9 @@ export const jobs = sqliteTable("jobs", {
     enum: ["queued", "running", "done", "failed"],
   }).notNull(),
   priority: integer("priority").notNull().default(0),
+  // Earliest time (ms epoch) the job may be claimed. NULL = immediately.
+  // Used to defer jobs (e.g. per-user download limit) without busy-looping.
+  runAfter: integer("run_after"),
   payload: text("payload"), // JSON
   result: text("result"), // JSON
   error: text("error"),

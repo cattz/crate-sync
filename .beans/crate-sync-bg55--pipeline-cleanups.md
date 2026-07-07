@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg55
 title: Pipeline cleanups (dead batch path, row dedup, scanner guards)
-status: todo
+status: done
 type: task
 priority: low
 created_at: 2026-07-07T00:00:00Z
@@ -24,3 +24,22 @@ Grab-bag of smaller defects found in the 2026-07-07 architecture review. Each is
 - No duplicate active downloads rows after retry cycles.
 - Scanner never moves a file whose size mismatches the expected transfer.
 - Deferred job not re-claimed before its delay elapses.
+
+## Outcome (2026-07-07)
+
+All four items implemented in one pass:
+1. Dead batch path removed (download-service, soulseek-service batch
+   methods, DownloadItem, ensurePlaylistFolder + their tests);
+   ARCHITECTURE.md §3 updated.
+2. handleDownload reuses/absorbs existing non-done rows per
+   track+playlist and deletes surplus duplicates (also fixes stale
+   wishlisted rows re-searching downloaded tracks).
+3. findDownloadedFile takes {playlistName, expectedSize}: playlist-folder
+   strategy first, recursive scan disabled when playlist context given,
+   exact-size filter. All four callers pass context.
+4. jobs.run_after column (migration 0014) + claim filter; per-user
+   deferral sets runAfter=+30s, no priority decay. Fixes the broken
+   runAfter references in api/routes/jobs.ts.
+Field note: incident on 2026-07-07 showed ×7 duplicate done rows, 40
+flac+mp3 file twins, and 180 duplicate queued search jobs — cleaned
+manually; this bean prevents regrowth. Suite at 553 passing.

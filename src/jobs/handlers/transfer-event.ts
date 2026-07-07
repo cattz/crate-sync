@@ -81,8 +81,11 @@ export async function handleTransferCompleted(
     config.matching,
   );
 
-  // Find the file on disk
-  const filePath = downloadService.findDownloadedFile(username, filename);
+  // Find the file on disk (constrained to the playlist folder + transfer size)
+  const filePath = downloadService.findDownloadedFile(username, filename, {
+    playlistName,
+    expectedSize: transfer.size,
+  });
 
   if (!filePath) {
     log.warn("SignalR COMPLETED but file not found on disk, deferring to scanner", {

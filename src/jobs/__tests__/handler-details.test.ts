@@ -85,6 +85,7 @@ vi.mock("../../services/download-service.js", () => {
 });
 
 const mockCancelDownload = vi.fn().mockResolvedValue(true);
+const mockSlskdDownload = vi.fn().mockResolvedValue(undefined);
 vi.mock("../../services/soulseek-service.js", () => ({
   SoulseekService: vi.fn().mockImplementation(function () {
     return {
@@ -92,6 +93,7 @@ vi.mock("../../services/soulseek-service.js", () => ({
       isConnected: vi.fn().mockResolvedValue(true),
       waitForConnection: vi.fn().mockResolvedValue(true),
       cancelDownload: mockCancelDownload,
+      download: mockSlskdDownload,
     };
   }),
 }));
@@ -141,6 +143,7 @@ vi.mock("../../matching/fuzzy.js", () => ({
   }),
 }));
 
+import { handleDownload } from "../handlers/download.js";
 import { handleDownloadScan } from "../handlers/download-scan.js";
 import { handleLexiconMatch } from "../handlers/lexicon-match.js";
 import { handleLexiconTag } from "../handlers/lexicon-tag.js";
@@ -479,6 +482,129 @@ describe("Handler Details", () => {
         testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!.result!,
       );
       expect(result.timedOut).toBe(1);
+    });
+  });
+
+  // =========================================================================
+  // download handler
+  // =========================================================================
+  describe("handleDownload", () => {
+    function downloadPayload(trackId: string, playlistId: string, username = "uploader1") {
+      return JSON.stringify({
+        trackId,
+        playlistId,
+        title: "Song A",
+        artist: "Artist A",
+        file: {
+          filename: `@@${username}\\music\\Song A.flac`,
+          size: 1000,
+          username,
+        },
+        score: 0.95,
+      });
+    }
+
+    it("inserts a downloading row when none exists", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      mockFindDownloadedFile.mockReturnValue(null);
+
+      const job = makeJob({ type: "download", payload: downloadPayload(trackIds[0], playlistId) });
+      await handleDownload(job, TEST_CONFIG);
+
+      const rows = testDb.select().from(schema.downloads).all();
+      expect(rows.length).toBe(1);
+      expect(rows[0].status).toBe("downloading");
+      expect(rows[0].slskdUsername).toBe("uploader1");
+    });
+
+    it("reuses an existing wishlisted row instead of inserting a duplicate", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      const existingId = seedDownload({
+        trackId: trackIds[0],
+        playlistId,
+        status: "wishlisted",
+        error: "No viable results",
+      });
+      mockFindDownloadedFile.mockReturnValue(null);
+
+      const job = makeJob({ type: "download", payload: downloadPayload(trackIds[0], playlistId) });
+      await handleDownload(job, TEST_CONFIG);
+
+      const rows = testDb.select().from(schema.downloads).all();
+      expect(rows.length).toBe(1);
+      expect(rows[0].id).toBe(existingId);
+      expect(rows[0].status).toBe("downloading");
+      expect(rows[0].error).toBeNull();
+    });
+
+    it("converges duplicate non-done rows down to one", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      seedDownload({ trackId: trackIds[0], playlistId, status: "failed", createdAt: Date.now() - 3000 });
+      seedDownload({ trackId: trackIds[0], playlistId, status: "failed", createdAt: Date.now() - 2000 });
+      seedDownload({ trackId: trackIds[0], playlistId, status: "wishlisted", createdAt: Date.now() - 1000 });
+      mockFindDownloadedFile.mockReturnValue(null);
+
+      const job = makeJob({ type: "download", payload: downloadPayload(trackIds[0], playlistId) });
+      await handleDownload(job, TEST_CONFIG);
+
+      const rows = testDb.select().from(schema.downloads).all();
+      expect(rows.length).toBe(1);
+      expect(rows[0].status).toBe("downloading");
+    });
+
+    it("does not touch done rows", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      seedDownload({ trackId: trackIds[0], playlistId, status: "done", filePath: "/final/song.flac" });
+      mockFindDownloadedFile.mockReturnValue(null);
+
+      const job = makeJob({ type: "download", payload: downloadPayload(trackIds[0], playlistId) });
+      await handleDownload(job, TEST_CONFIG);
+
+      const rows = testDb.select().from(schema.downloads).all();
+      expect(rows.length).toBe(2);
+      const statuses = rows.map((r) => r.status).sort();
+      expect(statuses).toEqual(["done", "downloading"]);
+    });
+
+    it("defers via runAfter when the per-user limit is reached, without decaying priority", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+        { title: "Song B", artist: "Artist B" },
+        { title: "Song C", artist: "Artist C" },
+      ]);
+      // Two active downloads from the same user
+      seedDownload({
+        trackId: trackIds[0], playlistId, status: "downloading",
+        slskdUsername: "busyuser", slskdFilename: "@@busyuser\\a.flac",
+      });
+      seedDownload({
+        trackId: trackIds[1], playlistId, status: "downloading",
+        slskdUsername: "busyuser", slskdFilename: "@@busyuser\\b.flac",
+      });
+
+      const job = makeJob({
+        type: "download",
+        priority: 4,
+        payload: downloadPayload(trackIds[2], playlistId, "busyuser"),
+      });
+      const before = Date.now();
+      await handleDownload(job, TEST_CONFIG);
+
+      const row = testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get();
+      expect(row!.status).toBe("queued");
+      expect(row!.priority).toBe(4); // no decay
+      expect(row!.runAfter).toBeGreaterThan(before); // deferred, not busy-looping
+      // No third download row created for busyuser
+      const dls = testDb.select().from(schema.downloads).all();
+      expect(dls.filter((d) => d.status === "downloading").length).toBe(2);
     });
   });
 

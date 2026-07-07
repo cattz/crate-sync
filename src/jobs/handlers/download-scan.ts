@@ -62,8 +62,20 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
     const username = dl.slskdUsername!;
     const filename = dl.slskdFilename!;
 
+    // Look up playlist name first — it constrains the file search to this
+    // playlist's folder so a same-named file from another download can't be
+    // claimed for the wrong track
+    const playlist = dl.playlistId
+      ? db.query.playlists.findFirst({
+          where: eq(schema.playlists.id, dl.playlistId),
+        })
+      : undefined;
+    const playlistName = (await playlist)?.name ?? "Unknown";
+
     // Check if file exists on disk
-    const filePath = downloadService.findDownloadedFile(username, filename);
+    const filePath = downloadService.findDownloadedFile(username, filename, {
+      playlistName,
+    });
 
     if (filePath) {
       // File found — check if it's stable (not still being written)
@@ -84,14 +96,6 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
         log.warn(`Track not found for download`, { downloadId: dl.id, trackId: dl.trackId });
         continue;
       }
-
-      // Look up playlist name for move
-      const playlist = dl.playlistId
-        ? db.query.playlists.findFirst({
-            where: eq(schema.playlists.id, dl.playlistId),
-          })
-        : undefined;
-      const playlistName = (await playlist)?.name ?? "Unknown";
 
       const slskdFile = {
         filename,

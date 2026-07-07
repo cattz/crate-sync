@@ -20,7 +20,7 @@ vi.mock("../../db/client.js", () => ({
 }));
 
 // Import after mock
-import { createJob, completeJob, failJob, startJobRunner, stopJobRunner } from "../runner.js";
+import { createJob, completeJob, failJob, startJobRunner, stopJobRunner, claimNextJob } from "../runner.js";
 
 function freshDb() {
   sqlite = new Database(":memory:");
@@ -229,6 +229,49 @@ describe("Job Runner", () => {
       expect(all.length).toBe(3);
       const sorted = [...all].sort((a, b) => b.priority - a.priority);
       expect(sorted[0].id).toBe(high.id);
+    });
+  });
+
+  describe("runAfter deferral", () => {
+    it("does not claim a job before its runAfter time", () => {
+      const job = createJob({ type: "download", status: "queued", priority: 5, payload: null });
+      testDb
+        .update(schema.jobs)
+        .set({ runAfter: Date.now() + 60_000 })
+        .where(eq(schema.jobs.id, job.id))
+        .run();
+
+      expect(claimNextJob(testDb)).toBeUndefined();
+
+      // Still queued, untouched
+      const row = testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get();
+      expect(row!.status).toBe("queued");
+    });
+
+    it("claims a job once runAfter has passed", () => {
+      const job = createJob({ type: "download", status: "queued", priority: 5, payload: null });
+      testDb
+        .update(schema.jobs)
+        .set({ runAfter: Date.now() - 1000 })
+        .where(eq(schema.jobs.id, job.id))
+        .run();
+
+      const claimed = claimNextJob(testDb);
+      expect(claimed?.id).toBe(job.id);
+      expect(claimed?.status).toBe("running");
+    });
+
+    it("deferred job does not block claiming other eligible jobs", () => {
+      const deferred = createJob({ type: "download", status: "queued", priority: 10, payload: null });
+      testDb
+        .update(schema.jobs)
+        .set({ runAfter: Date.now() + 60_000 })
+        .where(eq(schema.jobs.id, deferred.id))
+        .run();
+      const eligible = createJob({ type: "search", status: "queued", priority: 1, payload: null });
+
+      const claimed = claimNextJob(testDb);
+      expect(claimed?.id).toBe(eligible.id);
     });
   });
 });
