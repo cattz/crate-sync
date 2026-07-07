@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg49
 title: Full-path artist inference; empty artist is unknown, not mismatch
-status: todo
+status: done
 type: bug
 priority: critical
 created_at: 2026-07-07T00:00:00Z
@@ -41,3 +41,16 @@ Album rips — the dominant share format for popular music — are systematicall
 - Wrong-artist file still rejected (gate keeps working when artist IS parseable).
 - "50 Cent - In Da Club.mp3" parses artist "50 Cent".
 - Untagged downloaded file with artist in path passes moderate validation.
+
+## Outcome (2026-07-07)
+
+Implemented. New `trackInfoCandidatesFromFilename()` in download-service
+builds candidates from the full remote path (basename split, grandparent/
+parent dirs, "Artist - Album" folder split, unknown-artist fallback);
+`rankResults` and `validateDownload` take the best-scoring candidate.
+Only the number-STRIPPED basename decides whether the filename carries an
+artist, so "01 - Title" doesn't parse artist "01" while numeric artists
+("50 Cent", "113") survive via the raw-split candidate. In fuzzy.ts an
+empty artist on one side now scores 0.5 (uncertain) and skips the reject
+gate; both-known mismatches still gate. All bean-required tests added
+(8 in download-service, 3 in fuzzy); suite at 553 passing.

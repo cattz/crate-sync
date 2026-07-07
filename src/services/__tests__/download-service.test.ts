@@ -88,6 +88,8 @@ const soulseekConfig: SoulseekConfig = {
   slskdApiKey: "test-key",
   searchDelayMs: 0,
   downloadDir: "/tmp/slskd-downloads",
+  downloadTimeoutMs: 1_800_000,
+  fileScanIntervalMs: 15_000,
 };
 
 const downloadConfig: DownloadConfig = {
@@ -1515,6 +1517,138 @@ describe("DownloadService", () => {
     it("does not export DownloadReviewFn type", async () => {
       const mod = await import("../download-service.js");
       expect((mod as any).DownloadReviewFn).toBeUndefined();
+    });
+  });
+
+  // -----------------------------------------------------------------------
+  // Path-aware candidate parsing (bg49) — album rips carry the artist in
+  // the directory path, not the filename
+  // -----------------------------------------------------------------------
+  describe("path-aware artist inference", () => {
+    const albumRipTrack: TrackInfo = {
+      title: "One More Time",
+      artist: "Daft Punk",
+    };
+
+    it("ranks Artist/Album/01 Title.flac album rips (artist from grandparent dir)", () => {
+      const service = makeService();
+      const file = makeFile({
+        filename: "@@user1\\Music\\Daft Punk\\Discovery\\01 One More Time.flac",
+      });
+
+      const { ranked, diagnostics } = service.rankResults([file], albumRipTrack, "track-1");
+
+      expect(ranked.length).toBe(1);
+      expect(ranked[0].score).toBeGreaterThan(0.8);
+      expect(diagnostics).not.toContain("artist mismatch");
+    });
+
+    it("passes the gate for '01 - Title.mp3' with artist only in the folder name", () => {
+      const service = makeService();
+      const file = makeFile({
+        filename: "@@user1\\shares\\Daft Punk - Discovery\\01 - One More Time.mp3",
+      });
+
+      const { ranked } = service.rankResults([file], albumRipTrack, "track-1");
+
+      expect(ranked.length).toBe(1);
+      expect(ranked[0].score).toBeGreaterThan(0.8);
+    });
+
+    it("still rejects wrong-artist files when the artist IS parseable from the filename", () => {
+      const service = makeService();
+      const file = makeFile({
+        filename: "@@user1\\music\\Completely Different Band - One More Time.flac",
+      });
+
+      const { ranked, diagnostics } = service.rankResults([file], albumRipTrack, "track-1");
+
+      expect(ranked.length).toBe(0);
+      expect(diagnostics).toContain("rejected by artist mismatch");
+    });
+
+    it("ranks flat files with no artist anywhere at reduced (uncertain) score", () => {
+      const service = makeService();
+      const file = makeFile({
+        filename: "@@user1\\01 One More Time.flac",
+      });
+
+      const { ranked } = service.rankResults([file], albumRipTrack, "track-1");
+
+      // Not rejected — but scored below a path-confirmed artist match
+      expect(ranked.length).toBe(1);
+      expect(ranked[0].score).toBeGreaterThanOrEqual(0.3);
+      expect(ranked[0].score).toBeLessThan(0.9);
+    });
+
+    it("parses numeric artists: '50 Cent - In Da Club.mp3' keeps artist '50 Cent'", async () => {
+      const { trackInfoCandidatesFromFilename } = await import("../download-service.js");
+      const candidates = trackInfoCandidatesFromFilename(
+        "@@user1\\rap\\50 Cent - In Da Club.mp3",
+      );
+
+      expect(candidates[0]).toMatchObject({
+        artist: "50 Cent",
+        title: "In Da Club",
+      });
+    });
+
+    it("parses '01 - Artist - Title' with the track number stripped", async () => {
+      const { trackInfoCandidatesFromFilename } = await import("../download-service.js");
+      const candidates = trackInfoCandidatesFromFilename(
+        "@@user1\\music\\01 - Daft Punk - One More Time.flac",
+      );
+
+      expect(candidates).toContainEqual(
+        expect.objectContaining({ artist: "Daft Punk", title: "One More Time" }),
+      );
+    });
+
+    it("validates untagged album-rip downloads via the directory path (moderate)", async () => {
+      const service = makeService();
+
+      // Untagged file — no metadata at all, only the codec
+      vi.mocked(parseFile).mockResolvedValueOnce({
+        common: { title: "", artist: "" },
+        format: { duration: 240, codec: "FLAC" },
+      } as any);
+
+      const file = makeFile({
+        filename: "@@user1\\Music\\Daft Punk\\Discovery\\01 One More Time.flac",
+      });
+
+      const valid = await service.validateDownload(
+        "/tmp/01 One More Time.flac",
+        { ...albumRipTrack, durationMs: 240_000 },
+        "track-1",
+        file,
+      );
+
+      expect(valid).toBe(true);
+    });
+
+    it("still rejects untagged downloads whose path matches nothing", async () => {
+      const db = mockDb();
+      const service = makeService(db);
+
+      vi.mocked(parseFile).mockResolvedValueOnce({
+        common: { title: "", artist: "" },
+        format: { duration: 240, codec: "FLAC" },
+      } as any);
+
+      const file = makeFile({
+        filename: "@@user1\\stuff\\Some Band\\Live Bootlegs\\07 Anthem.flac",
+      });
+
+      const valid = await service.validateDownload(
+        "/tmp/07 Anthem.flac",
+        { ...albumRipTrack, durationMs: 240_000 },
+        "track-1",
+        file,
+      );
+
+      expect(valid).toBe(false);
+      expect(db.insert).toHaveBeenCalled();
     });
   });
 });

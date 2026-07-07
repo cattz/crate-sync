@@ -294,4 +294,65 @@ describe("FuzzyMatchStrategy", () => {
     expect(results).toHaveLength(1);
     expect(results[0].score).toBeGreaterThan(0.8);
   });
+
+  describe("unknown artist (bg49)", () => {
+    const gatedStrategy = new FuzzyMatchStrategy({
+      ...defaultConfig,
+      context: "soulseek",
+      artistRejectThreshold: 0.3,
+    });
+
+    it("empty candidate artist is uncertain, not gate-rejected", () => {
+      const source = makeTrack({
+        title: "One More Time",
+        artist: "Daft Punk",
+        durationMs: 240_000,
+      });
+      const candidates = [
+        makeTrack({ title: "One More Time", artist: "", durationMs: 240_000 }),
+      ];
+
+      const results = gatedStrategy.match(source, candidates);
+
+      expect(results).toHaveLength(1);
+      // Reduced by the uncertain artist — clearly below a confirmed match
+      expect(results[0].score).toBeGreaterThanOrEqual(0.3);
+      expect(results[0].score).toBeLessThan(0.9);
+    });
+
+    it("known mismatching artist is still gate-rejected", () => {
+      const source = makeTrack({ title: "One More Time", artist: "Daft Punk" });
+      const candidates = [
+        makeTrack({ title: "One More Time", artist: "Completely Different Band" }),
+      ];
+
+      const results = gatedStrategy.match(source, candidates);
+
+      expect(results).toHaveLength(0);
+    });
+
+    it("unknown artist scores below a confirmed artist for the same title", () => {
+      const source = makeTrack({
+        title: "One More Time",
+        artist: "Daft Punk",
+        durationMs: 240_000,
+      });
+      const confirmed = makeTrack({
+        title: "One More Time",
+        artist: "Daft Punk",
+        durationMs: 240_000,
+      });
+      const unknown = makeTrack({
+        title: "One More Time",
+        artist: "",
+        durationMs: 240_000,
+      });
+
+      const results = gatedStrategy.match(source, [confirmed, unknown]);
+
+      expect(results).toHaveLength(2);
+      expect(results[0].candidate).toBe(confirmed);
+      expect(results[0].score).toBeGreaterThan(results[1].score);
+    });
+  });
 });

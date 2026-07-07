@@ -22,6 +22,8 @@ const config: SoulseekConfig = {
   slskdApiKey: "test-api-key",
   searchDelayMs: 100,
   downloadDir: "/tmp/slskd-downloads",
+  downloadTimeoutMs: 1_800_000,
+  fileScanIntervalMs: 15_000,
 };
 
 function jsonResponse(body: unknown, status = 200): Response {

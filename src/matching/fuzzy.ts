@@ -177,9 +177,24 @@ export class FuzzyMatchStrategy implements MatchStrategy {
         ? normalizeBase(candidate.album)
         : undefined;
 
-      // Artist gate: early rejection for soulseek context
-      const artScore = artistSimilarity(srcArtist, candArtist);
+      // Artist score. An empty artist on one side means "unknown" (e.g. a
+      // Soulseek file named "01 Title.flac" with no artist in the filename)
+      // — score it as uncertain like a missing duration, don't treat it as
+      // a mismatch. Both empty = no information, no penalty.
+      const bothArtistsEmpty = srcArtist.length === 0 && candArtist.length === 0;
+      const artistUnknown =
+        !bothArtistsEmpty && (srcArtist.length === 0 || candArtist.length === 0);
+      const artScore = bothArtistsEmpty
+        ? 1
+        : artistUnknown
+          ? 0.5
+          : artistSimilarity(srcArtist, candArtist);
+
+      // Artist gate: early rejection for soulseek context. Only applies when
+      // both artists are actually known — an unknown artist is not a mismatch.
       if (
+        !artistUnknown &&
+        !bothArtistsEmpty &&
         this.config.artistRejectThreshold != null &&
         artScore < this.config.artistRejectThreshold
       ) {
