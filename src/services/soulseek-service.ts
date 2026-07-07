@@ -9,7 +9,10 @@ import { createLogger } from "../utils/logger.js";
 
 const log = createLogger("soulseek");
 
-const DEFAULT_SEARCH_TIMEOUT_MS = 30_000;
+// slskd (0.22+) hardcodes outbound search concurrency to 2 and queues the
+// rest. Under load a search can sit "Queued" well past 30s before its ~15s
+// response window even starts, so the wait must cover queue time + window.
+const DEFAULT_SEARCH_TIMEOUT_MS = 90_000;
 const DEFAULT_DOWNLOAD_TIMEOUT_MS = 300_000;
 const POLL_INTERVAL_MS = 2_000;
 const MIN_SEARCH_WAIT_MS = 10_000;
