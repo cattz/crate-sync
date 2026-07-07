@@ -1,9 +1,14 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, or, isNull, gt } from "drizzle-orm";
 import { rejections, type Rejection } from "../schema.js";
 import type { IRejectionRepository } from "../../ports/repositories.js";
 import type { getDb } from "../client.js";
 
 type Db = ReturnType<typeof getDb>;
+
+/** Active = permanent (no expiry) or cooldown not yet lapsed. */
+function notExpired(now: number) {
+  return or(isNull(rejections.expiresAt), gt(rejections.expiresAt, now));
+}
 
 export class DrizzleRejectionRepository implements IRejectionRepository {
   constructor(private db: Db) {}
@@ -16,6 +21,7 @@ export class DrizzleRejectionRepository implements IRejectionRepository {
         and(
           eq(rejections.trackId, trackId),
           eq(rejections.context, context as Rejection["context"]),
+          notExpired(Date.now()),
         ),
       )
       .all();
@@ -32,6 +38,7 @@ export class DrizzleRejectionRepository implements IRejectionRepository {
           eq(rejections.trackId, trackId),
           eq(rejections.context, context as Rejection["context"]),
           eq(rejections.fileKey, fileKey),
+          notExpired(Date.now()),
         ),
       )
       .get();
@@ -44,19 +51,25 @@ export class DrizzleRejectionRepository implements IRejectionRepository {
     context: string;
     fileKey: string;
     reason?: string | null;
+    expiresAt?: number | null;
   }): void {
-    try {
-      this.db
-        .insert(rejections)
-        .values({
-          trackId: data.trackId,
-          context: data.context as Rejection["context"],
-          fileKey: data.fileKey,
+    this.db
+      .insert(rejections)
+      .values({
+        trackId: data.trackId,
+        context: data.context as Rejection["context"],
+        fileKey: data.fileKey,
+        reason: data.reason,
+        expiresAt: data.expiresAt ?? null,
+      })
+      .onConflictDoUpdate({
+        target: [rejections.trackId, rejections.context, rejections.fileKey],
+        set: {
           reason: data.reason,
-        })
-        .run();
-    } catch {
-      // Ignore unique constraint violation (idempotent insert)
-    }
+          expiresAt: data.expiresAt ?? null,
+          createdAt: Date.now(),
+        },
+      })
+      .run();
   }
 }

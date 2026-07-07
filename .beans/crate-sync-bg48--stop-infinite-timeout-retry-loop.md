@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg48
 title: Stop infinite retry loop on download timeout
-status: todo
+status: done
 type: bug
 priority: critical
 created_at: 2026-07-07T00:00:00Z
@@ -41,3 +41,15 @@ When a download times out, the scanner marks the row failed and enqueues a fresh
 - Validation failure still records a permanent rejection.
 - Transient network error does NOT permanently blacklist a candidate.
 - Timeout cancels the slskd transfer (mock API).
+
+## Outcome (2026-07-07)
+
+Implemented. `expires_at` added to rejections (migration 0013); repository
+insert is now an upsert that refreshes reason/expiry, and both find methods
+exclude expired cooldowns. `SoulseekService.cancelDownload()` cancels the
+stale transfer by id (best-effort). Cooldown rejections (24h,
+`TRANSIENT_REJECTION_COOLDOWN_MS`) recorded on: scan-timeout
+(download-scan.ts), SignalR transfer-failed (transfer-event.ts), and
+transient download errors in `acquireAndMove`. Validation failures remain
+permanent. Covered by new rejection-repository test suite + updated
+handler/service/soulseek tests (542 passing).

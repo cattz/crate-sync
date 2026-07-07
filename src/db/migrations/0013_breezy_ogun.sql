@@ -1,0 +1,1 @@
+ALTER TABLE `rejections` ADD `expires_at` integer;

@@ -193,6 +193,10 @@ export const rejections = sqliteTable(
     context: text("context", { enum: ["soulseek_download", "source_acquisition"] }).notNull(),
     fileKey: text("file_key").notNull(), // source key or username:filepath
     reason: text("reason"),             // "validation_failed", "user_rejected", "wrong_track"
+    // Cooldown expiry (ms epoch). NULL = permanent rejection (validation failure,
+    // user rejection). Set = transient rejection (timeout, network error) that is
+    // ignored once expired, so the candidate becomes eligible again.
+    expiresAt: integer("expires_at"),
     createdAt,
   },
   (table) => [

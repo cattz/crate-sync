@@ -180,17 +180,28 @@ export interface IDownloadRepository {
 // ---------------------------------------------------------------------------
 
 export interface IRejectionRepository {
-  /** Get all rejected fileKeys for a track+context. */
+  /**
+   * Get all rejected fileKeys for a track+context.
+   * Excludes transient rejections whose cooldown has expired.
+   */
   findFileKeysByTrackAndContext(trackId: string, context: string): Set<string>;
 
-  /** Get the rejection reason for a specific track+context+fileKey combo. */
+  /**
+   * Get the rejection reason for a specific track+context+fileKey combo.
+   * Excludes transient rejections whose cooldown has expired.
+   */
   findReason(trackId: string, context: string, fileKey: string): string | null;
 
-  /** Record a rejection (idempotent — ignores conflicts). */
+  /**
+   * Record a rejection (idempotent upsert — re-inserting the same key
+   * refreshes reason and expiry). Omit expiresAt for a permanent rejection;
+   * set it (ms epoch) for a transient cooldown that lapses after that time.
+   */
   insert(data: {
     trackId: string;
     context: string;
     fileKey: string;
     reason?: string | null;
+    expiresAt?: number | null;
   }): void;
 }

@@ -346,6 +346,36 @@ export class SoulseekService {
   }
 
   /**
+   * Cancel a pending/active download in slskd so it stops consuming the
+   * remote user's queue slots. Best-effort: returns false if the transfer
+   * is not found or the cancel request fails.
+   */
+  async cancelDownload(
+    username: string,
+    filename: string,
+    remove = false,
+  ): Promise<boolean> {
+    const transfer = await this.getTransfer(username, filename);
+    if (!transfer) return false;
+
+    try {
+      await this.request(
+        "DELETE",
+        `/transfers/downloads/${encodeURIComponent(username)}/${encodeURIComponent(transfer.id)}?remove=${remove}`,
+      );
+      log.info("Cancelled slskd download", { username, filename: filename.slice(-60) });
+      return true;
+    } catch (err) {
+      log.warn("Failed to cancel slskd download", {
+        username,
+        filename: filename.slice(-60),
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return false;
+    }
+  }
+
+  /**
    * Rate-limited search — ensures minimum delay between searches.
    * Uses the searchDelayMs from config.
    */

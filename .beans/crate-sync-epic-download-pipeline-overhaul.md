@@ -27,7 +27,7 @@ Root causes identified in the 2026-07-07 architecture review:
 
 Ordered by impact; bg48 and bg49 are the recall fixes, bg52/bg53 the speed fixes.
 
-- [ ] crate-sync-bg48 — Stop infinite retry loop on download timeout
+- [x] crate-sync-bg48 — Stop infinite retry loop on download timeout
 - [ ] crate-sync-bg49 — Full-path artist inference; empty artist is unknown, not mismatch
 - [ ] crate-sync-bg50 — Rank sources by uploader quality (slots, queue, speed)
 - [ ] crate-sync-bg51 — Multi-candidate download jobs (re-opens slskd-vqmi)

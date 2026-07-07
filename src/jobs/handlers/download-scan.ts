@@ -3,7 +3,12 @@ import type { Config } from "../../config.js";
 import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
-import { DownloadService } from "../../services/download-service.js";
+import {
+  DownloadService,
+  buildFileKey,
+  TRANSIENT_REJECTION_COOLDOWN_MS,
+} from "../../services/download-service.js";
+import { SoulseekService } from "../../services/soulseek-service.js";
 import { completeJob, createJob } from "../runner.js";
 import { createLogger } from "../../utils/logger.js";
 
@@ -46,6 +51,7 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
     config.download,
     config.lexicon,
   );
+  const soulseek = new SoulseekService(config.soulseek);
 
   const timeoutMs = config.soulseek.downloadTimeoutMs;
   const now = Date.now();
@@ -156,6 +162,19 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
         })
         .where(eq(schema.downloads.id, dl.id))
         .run();
+
+      // Cooldown-reject the timed-out file so the retry search ranks a
+      // different source instead of picking the same one forever.
+      await downloadService.recordRejection(
+        dl.trackId,
+        buildFileKey(username, filename),
+        `Download timed out after ${Math.round(elapsed / 60_000)}min`,
+        Date.now() + TRANSIENT_REJECTION_COOLDOWN_MS,
+      );
+
+      // Best-effort: cancel the stale transfer in slskd so it stops
+      // consuming the remote user's queue slots.
+      await soulseek.cancelDownload(username, filename);
 
       // Auto-retry: create a new search job for this track
       const track = db

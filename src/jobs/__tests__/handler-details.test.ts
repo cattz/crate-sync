@@ -62,6 +62,7 @@ const mockValidateDownload = vi.fn();
 const mockMoveToPlaylistFolder = vi.fn();
 const mockSearchAndRank = vi.fn();
 const mockCleanupEmptyDirs = vi.fn().mockReturnValue(0);
+const mockRecordRejection = vi.fn().mockResolvedValue(undefined);
 vi.mock("../../services/download-service.js", () => {
   function createMockInstance() {
     return {
@@ -71,19 +72,26 @@ vi.mock("../../services/download-service.js", () => {
       moveToPlaylistFolder: mockMoveToPlaylistFolder,
       searchAndRank: mockSearchAndRank,
       cleanupEmptyDirs: mockCleanupEmptyDirs,
+      recordRejection: mockRecordRejection,
     };
   }
   const MockDownloadService = vi.fn().mockImplementation(() => createMockInstance());
   MockDownloadService.fromDb = vi.fn().mockImplementation(() => createMockInstance());
-  return { DownloadService: MockDownloadService };
+  return {
+    DownloadService: MockDownloadService,
+    buildFileKey: (username: string, filepath: string) => `${username}:${filepath}`,
+    TRANSIENT_REJECTION_COOLDOWN_MS: 24 * 3600_000,
+  };
 });
 
+const mockCancelDownload = vi.fn().mockResolvedValue(true);
 vi.mock("../../services/soulseek-service.js", () => ({
   SoulseekService: vi.fn().mockImplementation(function () {
     return {
       rateLimitedSearch: vi.fn().mockResolvedValue([]),
       isConnected: vi.fn().mockResolvedValue(true),
       waitForConnection: vi.fn().mockResolvedValue(true),
+      cancelDownload: mockCancelDownload,
     };
   }),
 }));
@@ -425,6 +433,52 @@ describe("Handler Details", () => {
       const searchPayload = JSON.parse(searchJobs[0].payload!);
       expect(searchPayload.trackId).toBe(trackIds[0]);
       expect(searchPayload.playlistId).toBe(playlistId);
+
+      // The timed-out file must be cooldown-rejected so the retry search
+      // picks a different source (prevents the infinite same-source loop)
+      expect(mockRecordRejection).toHaveBeenCalledWith(
+        trackIds[0],
+        "user1:@@user1\\music\\Song A.flac",
+        expect.stringContaining("timed out"),
+        expect.any(Number),
+      );
+      const expiry = mockRecordRejection.mock.calls[0][3];
+      expect(expiry).toBeGreaterThan(Date.now());
+
+      // The stale slskd transfer must be cancelled
+      expect(mockCancelDownload).toHaveBeenCalledWith(
+        "user1",
+        "@@user1\\music\\Song A.flac",
+      );
+    });
+
+    it("timeout rejection is a cooldown, and scanner proceeds if cancel fails", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song B", artist: "Artist B" },
+      ]);
+
+      const longAgo = Date.now() - 900_000;
+      seedDownload({
+        trackId: trackIds[0],
+        playlistId,
+        slskdUsername: "user2",
+        slskdFilename: "@@user2\\music\\Song B.flac",
+        startedAt: longAgo,
+        createdAt: longAgo,
+      });
+
+      mockFindDownloadedFile.mockReturnValue(null);
+      mockCancelDownload.mockResolvedValueOnce(false); // cancel is best-effort
+
+      const job = makeJob({ type: "download_scan" });
+      await handleDownloadScan(job, TEST_CONFIG);
+
+      // Rejection still recorded and job still completes despite failed cancel
+      expect(mockRecordRejection).toHaveBeenCalled();
+      const result = JSON.parse(
+        testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!.result!,
+      );
+      expect(result.timedOut).toBe(1);
     });
   });
 
@@ -1246,6 +1300,34 @@ describe("Handler Details", () => {
       const payload = JSON.parse(searchJobs[0].payload!);
       expect(payload.trackId).toBe(trackIds[0]);
       expect(payload.playlistId).toBe(playlistId);
+    });
+
+    it("records a cooldown rejection so the retry search skips the failed file", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+
+      seedDownload({
+        trackId: trackIds[0],
+        playlistId,
+        slskdUsername: "user1",
+        slskdFilename: "@@user1\\music\\Song A.flac",
+        startedAt: Date.now(),
+      });
+
+      await handleTransferFailed(
+        { ...baseFailedTransfer, username: "user1", filename: "@@user1\\music\\Song A.flac", exception: "Connection reset" },
+        TEST_CONFIG,
+      );
+
+      const rejectionRows = testDb.select().from(schema.rejections).all();
+      expect(rejectionRows.length).toBe(1);
+      expect(rejectionRows[0].trackId).toBe(trackIds[0]);
+      expect(rejectionRows[0].context).toBe("soulseek_download");
+      expect(rejectionRows[0].fileKey).toBe("user1:@@user1\\music\\Song A.flac");
+      expect(rejectionRows[0].reason).toContain("Connection reset");
+      // Cooldown, not permanent — expiry set in the future
+      expect(rejectionRows[0].expiresAt).toBeGreaterThan(Date.now());
     });
   });
 

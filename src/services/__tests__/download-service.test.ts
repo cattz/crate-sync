@@ -125,7 +125,7 @@ function mockDb(rejectionFileKeys: string[] = []) {
       values: vi.fn().mockImplementation((v: any) => {
         insertValues.push(v);
         return {
-          onConflictDoNothing: vi.fn().mockReturnValue({
+          onConflictDoUpdate: vi.fn().mockReturnValue({
             run: vi.fn(),
           }),
         };
@@ -366,13 +366,24 @@ describe("DownloadService", () => {
   // recordRejection
   // -----------------------------------------------------------------------
   describe("recordRejection", () => {
-    it("inserts into rejections table with onConflictDoNothing", async () => {
+    it("inserts a permanent rejection (no expiry) by default", async () => {
       const db = mockDb();
       const service = makeService(db);
 
       await service.recordRejection("track-1", "user1:@@u\\file.flac", "validation_failed");
 
       expect(db.insert).toHaveBeenCalled();
+      expect(db._insertValues[0].expiresAt).toBeNull();
+    });
+
+    it("passes expiresAt through for transient cooldown rejections", async () => {
+      const db = mockDb();
+      const service = makeService(db);
+      const expiry = Date.now() + 60_000;
+
+      await service.recordRejection("track-1", "user1:@@u\\file.flac", "timeout", expiry);
+
+      expect(db._insertValues[0].expiresAt).toBe(expiry);
     });
   });
 
@@ -826,10 +837,13 @@ describe("DownloadService", () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toContain("Operation timed out");
-      expect(db._insertValues.some((v: any) =>
+      const rejection = db._insertValues.find((v: any) =>
         v.fileKey === "acidzwan:@@acidzwan\\music\\Artist\\01 - Song.flac" &&
         v.reason?.includes("Download failed"),
-      )).toBe(true);
+      );
+      expect(rejection).toBeDefined();
+      // Transient failure — must be a cooldown, not a permanent blacklist
+      expect(rejection.expiresAt).toBeGreaterThan(Date.now());
     });
 
     it("records rejection on peer rejection (Too many files)", async () => {
@@ -854,10 +868,12 @@ describe("DownloadService", () => {
 
       expect(result.success).toBe(false);
       expect(result.error).toContain("Too many files");
-      expect(db._insertValues.some((v: any) =>
+      const rejection = db._insertValues.find((v: any) =>
         v.fileKey === "busyuser:@@busyuser\\music\\song.flac" &&
         v.reason?.includes("Download failed"),
-      )).toBe(true);
+      );
+      expect(rejection).toBeDefined();
+      expect(rejection.expiresAt).toBeGreaterThan(Date.now());
     });
 
     it("rejected candidates are filtered out on subsequent rankResults calls", () => {

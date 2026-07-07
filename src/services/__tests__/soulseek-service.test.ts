@@ -496,6 +496,68 @@ describe("SoulseekService", () => {
     expect(transfer).toBeNull();
   });
 
+  // --- cancelDownload ---
+
+  it("cancelDownload finds the transfer and DELETEs it by id", async () => {
+    const fetchMock = vi.fn()
+      // 1. getTransfer lookup
+      .mockResolvedValueOnce(jsonResponse({
+        username: "user1",
+        directories: [{
+          directory: "Music",
+          files: [
+            { id: "xfer-42", username: "user1", filename: "stuck.flac", state: "Queued, Remotely", bytesTransferred: 0, size: 1000, percentComplete: 0 },
+          ],
+        }],
+      }))
+      // 2. DELETE cancel
+      .mockResolvedValueOnce(jsonResponse(undefined));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await svc.cancelDownload("user1", "stuck.flac");
+
+    expect(result).toBe(true);
+    const [deleteUrl, deleteInit] = fetchMock.mock.calls[1];
+    expect(deleteInit.method).toBe("DELETE");
+    expect(deleteUrl).toContain("/transfers/downloads/user1/xfer-42");
+    expect(deleteUrl).toContain("remove=false");
+  });
+
+  it("cancelDownload returns false when transfer not found", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({
+      username: "user1",
+      directories: [{ directory: "Music", files: [] }],
+    }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await svc.cancelDownload("user1", "gone.flac");
+
+    expect(result).toBe(false);
+    // Only the lookup call — no DELETE attempted
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancelDownload returns false when DELETE fails", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({
+        username: "user1",
+        directories: [{
+          directory: "Music",
+          files: [
+            { id: "xfer-1", username: "user1", filename: "f.flac", state: "InProgress", bytesTransferred: 0, size: 1, percentComplete: 0 },
+          ],
+        }],
+      }))
+      .mockResolvedValueOnce({
+        ok: false, status: 500, statusText: "Server Error",
+        text: () => Promise.resolve("boom"), headers: new Headers(),
+      } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const result = await svc.cancelDownload("user1", "f.flac");
+    expect(result).toBe(false);
+  });
+
   // --- waitForDownload ---
 
   it("waitForDownload returns on completed state", async () => {

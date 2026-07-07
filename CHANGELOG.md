@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- **Infinite retry loop on download timeout (bg48)** — timed-out and SignalR-failed downloads now record a 24h cooldown rejection for the exact file, so the auto-retry search ranks a different source instead of deterministically re-picking the same dead one forever. The stale slskd transfer is also cancelled (best-effort) so it stops consuming the remote user's queue slots. Rejections now support transient cooldowns: new `expires_at` column on `rejections` (NULL = permanent), expired cooldowns are ignored by rejection filtering, and re-recording a rejection refreshes its reason/expiry (upsert). Transient download errors (timeout, network, "Too many files") no longer permanently blacklist candidates; validation failures remain permanent.
+
 ### Added
 - **Backup script** — `scripts/backup.sh` and `mise run backup` task produce a timestamped tarball of the SQLite DB (via online `.backup`, safe while `serve` is running), user config, Spotify tokens, and slskd config. `--with-downloads` includes the audio cache; `--out` overrides the destination (default `~/Backups/crate-sync/`).
 - **Pin Node 24 in mise.toml** — `[tools] node = "24"` so the native `better-sqlite3` binding stays ABI-compatible across global Node upgrades.

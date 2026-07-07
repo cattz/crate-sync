@@ -103,9 +103,17 @@ function getExtension(filename: string): string {
 }
 
 /** Build a rejection file_key from a Soulseek file's username and filepath. */
-function buildFileKey(username: string, filepath: string): string {
+export function buildFileKey(username: string, filepath: string): string {
   return `${username}:${filepath}`;
 }
+
+/**
+ * Cooldown for transient rejections (download timeout, network error,
+ * peer rejection). The candidate becomes eligible again after this window —
+ * the user may simply have been offline or their queue full.
+ * Validation failures remain permanent (no expiry).
+ */
+export const TRANSIENT_REJECTION_COOLDOWN_MS = 24 * 3600_000;
 
 // ---------------------------------------------------------------------------
 // DownloadService
@@ -178,13 +186,20 @@ export class DownloadService {
 
   /**
    * Record a rejection for a Soulseek file so it won't be tried again.
+   * Pass expiresAt (ms epoch) for a transient cooldown; omit for permanent.
    */
-  async recordRejection(trackId: string, fileKey: string, reason: string): Promise<void> {
+  async recordRejection(
+    trackId: string,
+    fileKey: string,
+    reason: string,
+    expiresAt?: number,
+  ): Promise<void> {
     this.rejections.insert({
       trackId,
       context: "soulseek_download",
       fileKey,
       reason,
+      expiresAt: expiresAt ?? null,
     });
   }
 
@@ -723,9 +738,16 @@ export class DownloadService {
       };
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      // Record rejection so this candidate is skipped on fallback/retry
+      // Download errors (timeout, network, peer rejection) are transient —
+      // record a cooldown rejection so the candidate is skipped on
+      // fallback/retry but becomes eligible again after the cooldown.
       const fileKey = buildFileKey(file.username, file.filename);
-      await this.recordRejection(dbTrackId, fileKey, `Download failed: ${message}`);
+      await this.recordRejection(
+        dbTrackId,
+        fileKey,
+        `Download failed: ${message}`,
+        Date.now() + TRANSIENT_REJECTION_COOLDOWN_MS,
+      );
       return {
         trackId: dbTrackId,
         success: false,

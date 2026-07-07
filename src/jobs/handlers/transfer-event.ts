@@ -2,7 +2,12 @@ import { eq, and } from "drizzle-orm";
 import type { Config } from "../../config.js";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
-import { DownloadService } from "../../services/download-service.js";
+import {
+  DownloadService,
+  buildFileKey,
+  TRANSIENT_REJECTION_COOLDOWN_MS,
+} from "../../services/download-service.js";
+import { DrizzleRejectionRepository } from "../../db/repositories/index.js";
 import type { SlskdHubTransfer } from "../../services/slskd-hub.js";
 import { createLogger } from "../../utils/logger.js";
 import { createJob } from "../runner.js";
@@ -191,6 +196,16 @@ export async function handleTransferFailed(
     })
     .where(eq(schema.downloads.id, dl.id))
     .run();
+
+  // Cooldown-reject the failed file so the retry search ranks a different
+  // source instead of deterministically picking the same one again.
+  new DrizzleRejectionRepository(db).insert({
+    trackId: dl.trackId,
+    context: "soulseek_download",
+    fileKey: buildFileKey(username, filename),
+    reason: errorMsg,
+    expiresAt: Date.now() + TRANSIENT_REJECTION_COOLDOWN_MS,
+  });
 
   // Auto-retry: create a new search job for this track
   const track = db
