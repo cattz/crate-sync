@@ -1,4 +1,4 @@
-import type { TrackInfo, MatchResult } from "../types/common.js";
+import type { TrackInfo, MatchResult, TitleFallback } from "../types/common.js";
 import type {
   MatchStrategy,
   FuzzyMatchConfig,
@@ -209,15 +209,17 @@ export class FuzzyMatchStrategy implements MatchStrategy {
 
       // Title score with remix fallback, then DJ suffix fallback
       let titleScore = stringSimilarity(srcTitle, candTitle);
+      let titleFallback: TitleFallback = "plain";
       if (titleScore < this.config.reviewThreshold) {
         // Try stripping remix suffixes
         const strippedSrc = normalizeBase(stripRemixSuffix(source.title));
         const strippedCand = normalizeBase(stripRemixSuffix(candidate.title));
         if (strippedSrc !== srcTitle || strippedCand !== candTitle) {
-          titleScore = Math.max(
-            titleScore,
-            stringSimilarity(strippedSrc, strippedCand),
-          );
+          const stripped = stringSimilarity(strippedSrc, strippedCand);
+          if (stripped > titleScore) {
+            titleScore = stripped;
+            titleFallback = "remix-stripped";
+          }
         }
       }
       if (titleScore < this.config.reviewThreshold) {
@@ -225,10 +227,11 @@ export class FuzzyMatchStrategy implements MatchStrategy {
         const djSrc = normalizeBase(normalizeTitle(source.title));
         const djCand = normalizeBase(normalizeTitle(candidate.title));
         if (djSrc !== srcTitle || djCand !== candTitle) {
-          titleScore = Math.max(
-            titleScore,
-            stringSimilarity(djSrc, djCand),
-          );
+          const dj = stringSimilarity(djSrc, djCand);
+          if (dj > titleScore) {
+            titleScore = dj;
+            titleFallback = "dj-stripped";
+          }
         }
       }
 
@@ -270,8 +273,11 @@ export class FuzzyMatchStrategy implements MatchStrategy {
         source.durationMs != null &&
         candidate.durationMs != null &&
         Math.abs(source.durationMs - candidate.durationMs) > DURATION_CONFLICT_MS;
+      let boosted = false;
       if (titleScore >= 0.9 && artScore >= 0.9 && score < 0.9 && !knownDurationConflict) {
-        score = Math.max(score, 0.9 + (durScore * 0.05));
+        const boostedScore = Math.max(score, 0.9 + (durScore * 0.05));
+        boosted = boostedScore > score;
+        score = boostedScore;
       }
 
       if (score >= MIN_THRESHOLD) {
@@ -280,6 +286,16 @@ export class FuzzyMatchStrategy implements MatchStrategy {
           score,
           confidence: assignConfidence(score, this.config),
           method: this.name,
+          breakdown: {
+            title: titleScore,
+            artist: artScore,
+            album: srcAlbum != null && candAlbum != null ? albumScore : null,
+            duration: durScore,
+            weights: { title: wT, artist: wA, album: wAl, duration: wD },
+            titleFallback,
+            artistUnknown,
+            boosted,
+          },
         });
       }
     }

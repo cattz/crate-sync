@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg57
 title: "Download verification: score persistence, verify job, fingerprinting"
-status: todo
+status: in-progress
 type: task
 priority: high
 created_at: 2026-07-08T00:00:00Z
@@ -20,7 +20,7 @@ so bad auto-assigned matches accumulate silently in playlist folders.
 
 ## Scope
 
-### 1. Persist validation evidence (do first — bg58 depends on it)
+### 1. Persist validation evidence (do first — bg58 depends on it) — DONE 2026-07-08
 
 - New columns on `downloads`: `verifyStatus` (`passed | suspect | failed`),
   `verifyScore`, `verifyMethod` (`tags | path | fingerprint | manual`),

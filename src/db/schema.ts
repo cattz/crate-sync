@@ -146,6 +146,17 @@ export const downloads = sqliteTable("downloads", {
    */
   candidates: text("candidates"),
   error: text("error"),
+  /**
+   * Verification verdict for the placed file (bg57). `passed` = clean
+   * validation, `suspect` = placed but barely passed or validated on weak
+   * evidence (unknown artist), `failed` = a later re-verification rejected it.
+   */
+  verifyStatus: text("verify_status", { enum: ["passed", "suspect", "failed"] }),
+  verifyScore: real("verify_score"),
+  verifyMethod: text("verify_method", { enum: ["tags", "path", "fingerprint", "manual"] }),
+  /** JSON: sub-score breakdown, winning candidate, threshold, strictness, margin. */
+  verifyDetail: text("verify_detail"),
+  verifiedAt: integer("verified_at"),
   startedAt: integer("started_at"),
   completedAt: integer("completed_at"),
   wishlistRetries: integer("wishlist_retries").default(0),

@@ -58,8 +58,23 @@ vi.mock("../../services/playlist-service.js", () => ({
 
 const mockFindDownloadedFile = vi.fn();
 const mockCheckFileStable = vi.fn();
-const mockValidateDownload = vi.fn();
+const mockVerifyDownload = vi.fn();
 const mockMoveToPlaylistFolder = vi.fn();
+/** Minimal passing/failing verdicts for mockVerifyDownload. */
+const passVerdict = {
+  valid: true,
+  status: "passed",
+  score: 0.9,
+  method: "tags",
+  detail: { strictness: "moderate", threshold: 0.5, margin: 0.4, winner: null, tags: null },
+} as const;
+const failVerdict = {
+  valid: false,
+  status: "failed",
+  score: 0.2,
+  method: null,
+  detail: { strictness: "moderate", threshold: 0.5, margin: null, winner: null, tags: null, reason: "test failure" },
+} as const;
 const mockSearchAndRank = vi.fn();
 const mockCleanupEmptyDirs = vi.fn().mockReturnValue(0);
 // Write-through mock: records rejections in the real test DB so
@@ -84,7 +99,7 @@ vi.mock("../../services/download-service.js", () => {
     return {
       findDownloadedFile: mockFindDownloadedFile,
       checkFileStable: mockCheckFileStable,
-      validateDownload: mockValidateDownload,
+      verifyDownload: mockVerifyDownload,
       moveToPlaylistFolder: mockMoveToPlaylistFolder,
       searchAndRank: mockSearchAndRank,
       cleanupEmptyDirs: mockCleanupEmptyDirs,
@@ -96,6 +111,13 @@ vi.mock("../../services/download-service.js", () => {
   return {
     DownloadService: MockDownloadService,
     buildFileKey: (username: string, filepath: string) => `${username}:${filepath}`,
+    verdictColumns: (verdict: any) => ({
+      verifyStatus: verdict.status,
+      verifyScore: verdict.score,
+      verifyMethod: verdict.method,
+      verifyDetail: JSON.stringify(verdict.detail),
+      verifiedAt: Date.now(),
+    }),
     TRANSIENT_REJECTION_COOLDOWN_MS: 24 * 3600_000,
   };
 });
@@ -361,7 +383,7 @@ describe("Handler Details", () => {
 
       mockFindDownloadedFile.mockReturnValue("/tmp/slskd/Song A.flac");
       mockCheckFileStable.mockResolvedValue(true);
-      mockValidateDownload.mockResolvedValue(true);
+      mockVerifyDownload.mockResolvedValue(passVerdict);
       mockMoveToPlaylistFolder.mockReturnValue("/tmp/test-dl/TestPL/Song A.flac");
 
       const job = makeJob({ type: "download_scan" });
@@ -1820,7 +1842,7 @@ describe("Handler Details", () => {
 
       mockFindDownloadedFile.mockReturnValue("/tmp/slskd/Song A.flac");
       mockCheckFileStable.mockResolvedValue(true);
-      mockValidateDownload.mockResolvedValue(true);
+      mockVerifyDownload.mockResolvedValue(passVerdict);
       mockMoveToPlaylistFolder.mockReturnValue("/tmp/test-dl/TestPL/Song A.flac");
 
       await handleTransferCompleted(
@@ -1992,7 +2014,7 @@ describe("Handler Details", () => {
   // =========================================================================
   describe("handleValidate", () => {
     it("returns success for valid file", async () => {
-      mockValidateDownload.mockResolvedValue(true);
+      mockVerifyDownload.mockResolvedValue(passVerdict);
 
       const job = makeJob({
         type: "validate",
@@ -2020,7 +2042,7 @@ describe("Handler Details", () => {
     });
 
     it("returns failure for corrupt file (validation fails)", async () => {
-      mockValidateDownload.mockResolvedValue(false);
+      mockVerifyDownload.mockResolvedValue(failVerdict);
 
       const job = makeJob({
         type: "validate",
@@ -2039,7 +2061,7 @@ describe("Handler Details", () => {
     });
 
     it("returns failure for wrong track (validation fails)", async () => {
-      mockValidateDownload.mockResolvedValue(false);
+      mockVerifyDownload.mockResolvedValue(failVerdict);
 
       const job = makeJob({
         type: "validate",
@@ -2057,8 +2079,8 @@ describe("Handler Details", () => {
       );
     });
 
-    it("passes file info to validateDownload when provided", async () => {
-      mockValidateDownload.mockResolvedValue(true);
+    it("passes file info to verifyDownload when provided", async () => {
+      mockVerifyDownload.mockResolvedValue(passVerdict);
 
       const job = makeJob({
         type: "validate",
@@ -2077,7 +2099,7 @@ describe("Handler Details", () => {
 
       await handleValidate(job, TEST_CONFIG);
 
-      expect(mockValidateDownload).toHaveBeenCalledWith(
+      expect(mockVerifyDownload).toHaveBeenCalledWith(
         "/tmp/slskd/Song.flac",
         expect.objectContaining({ title: "Song", artist: "Artist" }),
         "t1",

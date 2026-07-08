@@ -62,10 +62,17 @@ vi.mock("../../services/lexicon-service.js", () => ({
 }));
 
 vi.mock("../../services/download-service.js", () => {
+  const passVerdict = {
+    valid: true,
+    status: "passed",
+    score: 0.9,
+    method: "tags",
+    detail: { strictness: "moderate", threshold: 0.5, margin: 0.4, winner: null, tags: null },
+  };
   const instance = {
     findDownloadedFile: vi.fn().mockReturnValue(null),
     checkFileStable: vi.fn().mockResolvedValue(true),
-    validateDownload: vi.fn().mockResolvedValue(true),
+    verifyDownload: vi.fn().mockResolvedValue(passVerdict),
     moveToPlaylistFolder: vi.fn().mockReturnValue("/tmp/lexicon/Test Playlist/Artist - Title.flac"),
     cleanupEmptyDirs: vi.fn().mockReturnValue(0),
     deleteDownloadFile: vi.fn().mockReturnValue(true),
@@ -75,7 +82,15 @@ vi.mock("../../services/download-service.js", () => {
       vi.fn().mockImplementation(() => instance),
       { fromDb: vi.fn().mockReturnValue(instance) },
     ),
+    verdictColumns: (verdict: any) => ({
+      verifyStatus: verdict.status,
+      verifyScore: verdict.score,
+      verifyMethod: verdict.method,
+      verifyDetail: JSON.stringify(verdict.detail),
+      verifiedAt: Date.now(),
+    }),
     __mockInstance: instance,
+    __passVerdict: passVerdict,
   };
 });
 
@@ -218,7 +233,13 @@ describe("Webhooks API", () => {
       const mock = downloadMock as any;
       mock.findDownloadedFile.mockReturnValue("/tmp/slskd/downloads/test-file.flac");
       mock.checkFileStable.mockResolvedValue(true);
-      mock.validateDownload.mockResolvedValue(true);
+      mock.verifyDownload.mockResolvedValue({
+        valid: true,
+        status: "passed",
+        score: 0.9,
+        method: "tags",
+        detail: { strictness: "moderate", threshold: 0.5, margin: 0.4, winner: null, tags: null },
+      });
       mock.moveToPlaylistFolder.mockReturnValue("/tmp/lexicon/Deep House/DJ Flow - Sunset.flac");
 
       const { status, body } = await post("/api/webhooks/slskd/download-complete", {

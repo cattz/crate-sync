@@ -3,7 +3,7 @@ import type { Config } from "../../config.js";
 import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
-import { DownloadService } from "../../services/download-service.js";
+import { DownloadService, verdictColumns } from "../../services/download-service.js";
 import { AcquisitionService } from "../../services/acquisition-service.js";
 import { SoulseekService } from "../../services/soulseek-service.js";
 import { DrizzleRejectionRepository } from "../../db/repositories/index.js";
@@ -154,6 +154,7 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
               sourceKey: placed.sourceKey,
               startedAt: Date.now(),
               completedAt: Date.now(),
+              ...verdictColumns(placed.verdict),
             })
             .run();
 

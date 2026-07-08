@@ -3,7 +3,7 @@ import type { Config } from "../../config.js";
 import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
-import { DownloadService } from "../../services/download-service.js";
+import { DownloadService, verdictColumns } from "../../services/download-service.js";
 import { SoulseekService } from "../../services/soulseek-service.js";
 import {
   filterRejectedCandidates,
@@ -216,8 +216,8 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
   if (tempPath) {
     log.debug(`File already on disk, validating immediately`, { filename, tempPath });
 
-    const valid = await downloadService.validateDownload(tempPath, track, payload.trackId, slskdFile);
-    if (valid) {
+    const verdict = await downloadService.verifyDownload(tempPath, track, payload.trackId, slskdFile);
+    if (verdict.valid) {
       const finalPath = downloadService.moveToPlaylistFolder(tempPath, playlistName, track);
 
       db.update(schema.downloads)
@@ -225,6 +225,7 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
           status: "done",
           filePath: finalPath,
           completedAt: Date.now(),
+          ...verdictColumns(verdict),
         })
         .where(eq(schema.downloads.id, downloadRow.id))
         .run();
@@ -238,7 +239,7 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
       return;
     }
 
-    // Validation failed — but we already recorded the rejection in validateDownload.
+    // Validation failed — but we already recorded the rejection in verifyDownload.
     // Leave the download as "downloading" so the scanner can check for the next file,
     // or it will time out and auto-retry.
     log.debug(`File on disk failed validation, leaving for scanner`, { filename });

@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { loadConfig } from "../../config.js";
-import { DownloadService } from "../../services/download-service.js";
+import { DownloadService, verdictColumns } from "../../services/download-service.js";
 import { createLogger } from "../../utils/logger.js";
 
 const log = createLogger("webhook");
@@ -146,8 +146,8 @@ webhookRoutes.post("/slskd/download-complete", async (c) => {
   };
 
   // Validate
-  const valid = await downloadService.validateDownload(filePath, trackInfo, dl.trackId, slskdFile);
-  if (!valid) {
+  const verdict = await downloadService.verifyDownload(filePath, trackInfo, dl.trackId, slskdFile);
+  if (!verdict.valid) {
     log.info("Webhook download failed validation", { filename, filePath });
     return c.json({ ok: false, reason: "File failed validation" });
   }
@@ -160,6 +160,7 @@ webhookRoutes.post("/slskd/download-complete", async (c) => {
       status: "done",
       filePath: finalPath,
       completedAt: Date.now(),
+      ...verdictColumns(verdict),
     })
     .where(eq(schema.downloads.id, dl.id))
     .run();

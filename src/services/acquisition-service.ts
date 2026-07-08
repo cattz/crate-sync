@@ -6,6 +6,11 @@ import type { TrackSource, SourceCandidate } from "../sources/types.js";
 import type { MatchingConfig, DownloadConfig, LexiconConfig } from "../config.js";
 import type { IRejectionRepository } from "../ports/repositories.js";
 import { FuzzyMatchStrategy } from "../matching/fuzzy.js";
+import {
+  SUSPECT_MARGIN,
+  type ValidationVerdict,
+  type VerifyStatus,
+} from "./download-service.js";
 import { createLogger } from "../utils/logger.js";
 
 const log = createLogger("acquisition");
@@ -29,6 +34,8 @@ export interface PlacedFile {
   finalPath: string;
   sourceId: string;
   sourceKey: string;
+  /** Verification verdict for the placed file (bg57). */
+  verdict: ValidationVerdict;
 }
 
 // ---------------------------------------------------------------------------
@@ -212,8 +219,8 @@ export class AcquisitionService {
     }
 
     // Validate audio metadata
-    const valid = await this.validateFile(srcPath, track, trackId, candidate.sourceKey);
-    if (!valid) {
+    const verdict = await this.validateFile(srcPath, track, trackId, candidate.sourceKey);
+    if (!verdict.valid) {
       return null;
     }
 
@@ -227,6 +234,7 @@ export class AcquisitionService {
       finalPath,
       sourceId: candidate.sourceId,
       sourceKey: candidate.sourceKey,
+      verdict,
     };
   }
 
@@ -260,20 +268,43 @@ export class AcquisitionService {
 
   /**
    * Validate a file's audio metadata against expected track info.
+   * Returns a full verdict; failed verdicts also record a rejection.
    */
   private async validateFile(
     filePath: string,
     expected: TrackInfo,
     trackId: string,
     sourceKey: string,
-  ): Promise<boolean> {
-    if (this.validationStrictness === "lenient") {
+  ): Promise<ValidationVerdict> {
+    const strictness = this.validationStrictness;
+
+    const fail = (
+      reason: string,
+      score: number | null = null,
+      extra: Partial<ValidationVerdict["detail"]> = {},
+    ): ValidationVerdict => {
+      this.recordRejection(trackId, sourceKey, reason);
+      return {
+        valid: false,
+        status: "failed",
+        score,
+        method: null,
+        detail: { strictness, threshold: null, margin: null, winner: null, tags: null, reason, ...extra },
+      };
+    };
+
+    if (strictness === "lenient") {
       try {
         await parseFile(filePath);
-        return true;
+        return {
+          valid: true,
+          status: "passed",
+          score: null,
+          method: null,
+          detail: { strictness, threshold: null, margin: null, winner: null, tags: null },
+        };
       } catch {
-        this.recordRejection(trackId, sourceKey, "Corrupt or unreadable audio file (lenient mode)");
-        return false;
+        return fail("Corrupt or unreadable audio file (lenient mode)");
       }
     }
 
@@ -289,50 +320,74 @@ export class AcquisitionService {
           ? Math.round(metadata.format.duration * 1000)
           : undefined,
       };
+      const rawTags = tagTrack.title || tagTrack.artist
+        ? { title: tagTrack.title, artist: tagTrack.artist, album: tagTrack.album }
+        : null;
 
-      if (this.validationStrictness === "strict") {
-        const matches = this.matcher.match(expected, [tagTrack]);
-        const score = matches.length > 0 ? matches[0].score : 0;
+      const matches = this.matcher.match(expected, [tagTrack]);
+      const score = matches.length > 0 ? matches[0].score : 0;
+      const breakdown = matches.length > 0 ? matches[0].breakdown : undefined;
+      const threshold = strictness === "strict" ? 0.7 : 0.5;
+      const failDetail = { threshold, winner: tagTrack, tags: rawTags, breakdown };
 
-        if (score < 0.7) {
+      if (strictness === "strict") {
+        if (score < threshold) {
           const tagInfo = `"${tagTrack.artist} - ${tagTrack.title}"`;
-          this.recordRejection(trackId, sourceKey,
-            `Score ${score.toFixed(2)} below threshold 0.70 (strict) — tags: ${tagInfo}`);
-          return false;
+          return fail(
+            `Score ${score.toFixed(2)} below threshold 0.70 (strict) — tags: ${tagInfo}`,
+            score,
+            failDetail,
+          );
         }
 
         if (expected.durationMs != null && tagTrack.durationMs != null) {
           const diffMs = Math.abs(expected.durationMs - tagTrack.durationMs);
           if (diffMs > 5000) {
             const diffSec = (diffMs / 1000).toFixed(1);
-            this.recordRejection(trackId, sourceKey,
-              `Duration mismatch: ${diffSec}s difference (expected ${(expected.durationMs / 1000).toFixed(0)}s, got ${(tagTrack.durationMs / 1000).toFixed(0)}s)`);
-            return false;
+            return fail(
+              `Duration mismatch: ${diffSec}s difference (expected ${(expected.durationMs / 1000).toFixed(0)}s, got ${(tagTrack.durationMs / 1000).toFixed(0)}s)`,
+              score,
+              failDetail,
+            );
           }
         }
+      } else {
+        // Moderate mode
+        if (!metadata.format.codec) {
+          return fail("No audio codec detected in file metadata");
+        }
 
-        return true;
+        if (matches.length === 0 || score <= threshold) {
+          const tagInfo = `"${tagTrack.artist} - ${tagTrack.title}"`;
+          return fail(
+            `Score ${score.toFixed(2)} below threshold 0.50 (moderate) — tags: ${tagInfo}`,
+            score,
+            failDetail,
+          );
+        }
       }
 
-      // Moderate mode
-      if (!metadata.format.codec) {
-        this.recordRejection(trackId, sourceKey, "No audio codec detected in file metadata");
-        return false;
+      // Passed — same suspect downgrade rules as DownloadService.verifyDownload
+      const margin = score - threshold;
+      let status: VerifyStatus = "passed";
+      let reason: string | undefined;
+      if (margin < SUSPECT_MARGIN) {
+        status = "suspect";
+        reason = `Passed within ${SUSPECT_MARGIN} of threshold (score ${score.toFixed(2)}, threshold ${threshold.toFixed(2)})`;
+      } else if (breakdown?.artistUnknown) {
+        status = "suspect";
+        reason = "File tags have unknown artist — matched on title/duration only";
       }
 
-      const matches = this.matcher.match(expected, [tagTrack]);
-      const score = matches.length > 0 ? matches[0].score : 0;
-      if (matches.length === 0 || score <= 0.5) {
-        const tagInfo = `"${tagTrack.artist} - ${tagTrack.title}"`;
-        this.recordRejection(trackId, sourceKey,
-          `Score ${score.toFixed(2)} below threshold 0.50 (moderate) — tags: ${tagInfo}`);
-        return false;
-      }
-
-      return true;
+      return {
+        valid: true,
+        status,
+        score,
+        method: "tags",
+        detail: { strictness, threshold, margin, winner: tagTrack, tags: rawTags, breakdown, reason },
+      };
     } catch {
-      this.recordRejection(trackId, sourceKey, "Corrupt or unreadable audio file");
-      return false;
+      return fail("Corrupt or unreadable audio file");
     }
   }
 

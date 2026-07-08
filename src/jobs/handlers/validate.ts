@@ -46,16 +46,21 @@ export async function handleValidate(job: Job, config: Config): Promise<void> {
     code: "1",
   };
 
-  const valid = await downloadService.validateDownload(
+  const verdict = await downloadService.verifyDownload(
     payload.filePath,
     track,
     payload.trackId,
     slskdFile as any,
   );
 
-  if (!valid) {
+  if (!verdict.valid) {
     throw new Error(`File failed metadata validation: ${payload.filePath}`);
   }
 
-  completeJob(job.id, { trackId: payload.trackId, valid: true });
+  completeJob(job.id, {
+    trackId: payload.trackId,
+    valid: true,
+    verifyStatus: verdict.status,
+    verifyScore: verdict.score,
+  });
 }

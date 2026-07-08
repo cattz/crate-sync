@@ -62,7 +62,7 @@ vi.mock("../../db/client.js", () => ({
 // Imports (must come after vi.mock calls)
 // ---------------------------------------------------------------------------
 
-import { DownloadService } from "../download-service.js";
+import { DownloadService, verdictColumns, SUSPECT_MARGIN } from "../download-service.js";
 import { SoulseekService } from "../soulseek-service.js";
 import { parseFile } from "music-metadata";
 import {
@@ -718,9 +718,9 @@ describe("DownloadService", () => {
   });
 
   // -----------------------------------------------------------------------
-  // validateDownload (strictness levels)
+  // verifyDownload (strictness levels)
   // -----------------------------------------------------------------------
-  describe("validateDownload", () => {
+  describe("verifyDownload", () => {
     const dummyFile = makeFile();
 
     describe("strict mode", () => {
@@ -733,7 +733,7 @@ describe("DownloadService", () => {
           format: { duration: 200, codec: "FLAC" },
         } as any);
 
-        const valid = await service.validateDownload(
+        const { valid } = await service.verifyDownload(
           "/tmp/file.flac",
           { title: "My Song", artist: "My Artist", durationMs: 200_000 },
           "track-1",
@@ -752,7 +752,7 @@ describe("DownloadService", () => {
           format: { duration: 60, codec: "FLAC" },
         } as any);
 
-        const valid = await service.validateDownload(
+        const { valid } = await service.verifyDownload(
           "/tmp/file.flac",
           { title: "Expected Song", artist: "Expected Artist", durationMs: 300_000 },
           "track-1",
@@ -772,7 +772,7 @@ describe("DownloadService", () => {
           format: { duration: 260, codec: "FLAC" }, // 260s vs expected 240s = 20s diff
         } as any);
 
-        const valid = await service.validateDownload(
+        const { valid } = await service.verifyDownload(
           "/tmp/file.flac",
           { title: "My Song", artist: "My Artist", durationMs: 240_000 },
           "track-1",
@@ -789,7 +789,7 @@ describe("DownloadService", () => {
 
         vi.mocked(parseFile).mockRejectedValueOnce(new Error("corrupt"));
 
-        const valid = await service.validateDownload(
+        const { valid } = await service.verifyDownload(
           "/tmp/bad.flac",
           { title: "Song", artist: "Artist" },
           "track-1",
@@ -810,7 +810,7 @@ describe("DownloadService", () => {
           format: { duration: 200, codec: "FLAC" },
         } as any);
 
-        const valid = await service.validateDownload(
+        const { valid } = await service.verifyDownload(
           "/tmp/file.flac",
           { title: "My Song", artist: "My Artist", durationMs: 200_000 },
           "track-1",
@@ -829,7 +829,7 @@ describe("DownloadService", () => {
           format: { duration: 30, codec: "MP3" },
         } as any);
 
-        const valid = await service.validateDownload(
+        const { valid } = await service.verifyDownload(
           "/tmp/file.flac",
           { title: "Expected Song", artist: "Expected Artist", durationMs: 300_000 },
           "track-1",
@@ -850,7 +850,7 @@ describe("DownloadService", () => {
           format: { duration: 354, codec: "FLAC" },
         } as any);
 
-        const valid = await service.validateDownload(
+        const { valid } = await service.verifyDownload(
           "/tmp/file.flac",
           { title: "House Music Machine", artist: "Pedroz", durationMs: 193_000 },
           "track-1",
@@ -871,7 +871,7 @@ describe("DownloadService", () => {
           format: { duration: 220, codec: "FLAC" },
         } as any);
 
-        const valid = await service.validateDownload(
+        const { valid } = await service.verifyDownload(
           "/tmp/file.flac",
           { title: "My Song", artist: "My Artist", durationMs: 200_000 },
           "track-1",
@@ -887,7 +887,7 @@ describe("DownloadService", () => {
 
         vi.mocked(parseFile).mockRejectedValueOnce(new Error("corrupt"));
 
-        const valid = await service.validateDownload(
+        const { valid } = await service.verifyDownload(
           "/tmp/bad.flac",
           { title: "Song", artist: "Artist" },
           "track-1",
@@ -909,7 +909,7 @@ describe("DownloadService", () => {
           format: { duration: 1 },
         } as any);
 
-        const valid = await service.validateDownload(
+        const { valid } = await service.verifyDownload(
           "/tmp/file.flac",
           { title: "Expected Song", artist: "Expected Artist", durationMs: 300_000 },
           "track-1",
@@ -927,7 +927,7 @@ describe("DownloadService", () => {
 
         vi.mocked(parseFile).mockRejectedValueOnce(new Error("corrupt"));
 
-        const valid = await service.validateDownload(
+        const { valid } = await service.verifyDownload(
           "/tmp/bad.flac",
           { title: "Song", artist: "Artist" },
           "track-1",
@@ -936,6 +936,157 @@ describe("DownloadService", () => {
 
         expect(valid).toBe(false);
         expect(db.insert).toHaveBeenCalled();
+      });
+    });
+
+    describe("verdict evidence (bg57)", () => {
+      it("clean pass returns passed status with score, method and breakdown", async () => {
+        const service = makeService();
+
+        vi.mocked(parseFile).mockResolvedValueOnce({
+          common: { title: "My Song", artist: "My Artist", album: "My Album" },
+          format: { duration: 200, codec: "FLAC" },
+        } as any);
+
+        const verdict = await service.verifyDownload(
+          "/tmp/file.flac",
+          { title: "My Song", artist: "My Artist", durationMs: 200_000 },
+          "track-1",
+          dummyFile,
+        );
+
+        expect(verdict.valid).toBe(true);
+        expect(verdict.status).toBe("passed");
+        expect(verdict.method).toBe("tags");
+        expect(verdict.score).toBeGreaterThan(0.6);
+        expect(verdict.detail.threshold).toBe(0.5);
+        expect(verdict.detail.margin).toBeCloseTo(verdict.score! - 0.5, 10);
+        expect(verdict.detail.winner?.title).toBe("My Song");
+        expect(verdict.detail.tags?.artist).toBe("My Artist");
+        expect(verdict.detail.breakdown?.title).toBeGreaterThan(0.9);
+        expect(verdict.detail.breakdown?.artist).toBeGreaterThan(0.9);
+      });
+
+      it("pass within SUSPECT_MARGIN of the threshold is downgraded to suspect", async () => {
+        const service = makeService(undefined, { validationStrictness: "strict" });
+
+        // Title exact (1.0), artist containment floor (0.7), file duration
+        // unknown (0.5): composite ≈ 0.72 vs strict threshold 0.7 — a pass,
+        // but only just.
+        vi.mocked(parseFile).mockResolvedValueOnce({
+          common: { title: "My Song", artist: "My Artist feat. Someone" },
+          format: { codec: "FLAC" },
+        } as any);
+
+        const verdict = await service.verifyDownload(
+          "/tmp/file.flac",
+          { title: "My Song", artist: "My Artist", durationMs: 200_000 },
+          "track-1",
+          dummyFile,
+        );
+
+        expect(verdict.valid).toBe(true);
+        expect(verdict.status).toBe("suspect");
+        expect(verdict.detail.margin).not.toBeNull();
+        expect(verdict.detail.margin!).toBeLessThan(SUSPECT_MARGIN);
+        expect(verdict.detail.reason).toContain("threshold");
+      });
+
+      it("untagged file passing on unknown-artist path evidence is suspect", async () => {
+        const service = makeService();
+
+        // No tags at all; directories match nothing, so the winning candidate
+        // is the unknown-artist fallback (title + duration only).
+        vi.mocked(parseFile).mockResolvedValueOnce({
+          common: { title: "", artist: "" },
+          format: { duration: 240, codec: "FLAC" },
+        } as any);
+
+        const file = makeFile({
+          filename: "@@user1\\stuff\\XYZ\\ABC\\01 One More Time.flac",
+        });
+
+        const verdict = await service.verifyDownload(
+          "/tmp/01 One More Time.flac",
+          { title: "One More Time", artist: "Daft Punk", durationMs: 240_000 },
+          "track-1",
+          file,
+        );
+
+        expect(verdict.valid).toBe(true);
+        expect(verdict.status).toBe("suspect");
+        expect(verdict.method).toBe("path");
+        expect(verdict.detail.breakdown?.artistUnknown).toBe(true);
+        expect(verdict.detail.reason).toContain("unknown artist");
+      });
+
+      it("failed verdict carries the rejection reason and score", async () => {
+        const db = mockDb();
+        const service = makeService(db);
+
+        vi.mocked(parseFile).mockResolvedValueOnce({
+          common: { title: "Totally Different", artist: "Someone Else" },
+          format: { duration: 30, codec: "MP3" },
+        } as any);
+
+        const verdict = await service.verifyDownload(
+          "/tmp/file.flac",
+          { title: "Expected Song", artist: "Expected Artist", durationMs: 300_000 },
+          "track-1",
+          dummyFile,
+        );
+
+        expect(verdict.valid).toBe(false);
+        expect(verdict.status).toBe("failed");
+        expect(verdict.detail.reason).toContain("below threshold");
+        expect(verdict.score).not.toBeNull();
+      });
+
+      it("verdictColumns serializes a verdict for the downloads row", async () => {
+        const service = makeService();
+
+        vi.mocked(parseFile).mockResolvedValueOnce({
+          common: { title: "My Song", artist: "My Artist" },
+          format: { duration: 200, codec: "FLAC" },
+        } as any);
+
+        const verdict = await service.verifyDownload(
+          "/tmp/file.flac",
+          { title: "My Song", artist: "My Artist", durationMs: 200_000 },
+          "track-1",
+          dummyFile,
+        );
+
+        const cols = verdictColumns(verdict);
+        expect(cols.verifyStatus).toBe(verdict.status);
+        expect(cols.verifyScore).toBe(verdict.score);
+        expect(cols.verifyMethod).toBe(verdict.method);
+        expect(cols.verifiedAt).toBeGreaterThan(0);
+        const detail = JSON.parse(cols.verifyDetail);
+        expect(detail.strictness).toBe("moderate");
+        expect(detail.breakdown.title).toBeGreaterThan(0.9);
+      });
+
+      it("lenient pass carries no score and records nothing", async () => {
+        const db = mockDb();
+        const service = makeService(db, { validationStrictness: "lenient" });
+
+        vi.mocked(parseFile).mockResolvedValueOnce({
+          common: { title: "Whatever", artist: "Whoever" },
+          format: { duration: 1 },
+        } as any);
+
+        const verdict = await service.verifyDownload(
+          "/tmp/file.flac",
+          { title: "Song", artist: "Artist" },
+          "track-1",
+          dummyFile,
+        );
+
+        expect(verdict.status).toBe("passed");
+        expect(verdict.score).toBeNull();
+        expect(verdict.method).toBeNull();
+        expect(db.insert).not.toHaveBeenCalled();
       });
     });
   });
@@ -1439,7 +1590,7 @@ describe("DownloadService", () => {
         filename: "@@user1\\Music\\Daft Punk\\Discovery\\01 One More Time.flac",
       });
 
-      const valid = await service.validateDownload(
+      const { valid } = await service.verifyDownload(
         "/tmp/01 One More Time.flac",
         { ...albumRipTrack, durationMs: 240_000 },
         "track-1",
@@ -1462,7 +1613,7 @@ describe("DownloadService", () => {
         filename: "@@user1\\stuff\\Some Band\\Live Bootlegs\\07 Anthem.flac",
       });
 
-      const valid = await service.validateDownload(
+      const { valid } = await service.verifyDownload(
         "/tmp/07 Anthem.flac",
         { ...albumRipTrack, durationMs: 240_000 },
         "track-1",

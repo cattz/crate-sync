@@ -6,6 +6,7 @@ import * as schema from "../../db/schema.js";
 import {
   DownloadService,
   buildFileKey,
+  verdictColumns,
   TRANSIENT_REJECTION_COOLDOWN_MS,
 } from "../../services/download-service.js";
 import { SoulseekService } from "../../services/soulseek-service.js";
@@ -118,8 +119,8 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
       };
 
       // Validate
-      const valid = await downloadService.validateDownload(filePath, trackInfo, dl.trackId, slskdFile);
-      if (!valid) {
+      const verdict = await downloadService.verifyDownload(filePath, trackInfo, dl.trackId, slskdFile);
+      if (!verdict.valid) {
         log.info(`Downloaded file failed validation`, { filename, filePath });
         // Leave as downloading — might get a different file, or will time out
         continue;
@@ -133,6 +134,7 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
           status: "done",
           filePath: finalPath,
           completedAt: Date.now(),
+          ...verdictColumns(verdict),
         })
         .where(eq(schema.downloads.id, dl.id))
         .run();

@@ -5,6 +5,7 @@ import * as schema from "../../db/schema.js";
 import {
   DownloadService,
   buildFileKey,
+  verdictColumns,
   TRANSIENT_REJECTION_COOLDOWN_MS,
 } from "../../services/download-service.js";
 import { DrizzleRejectionRepository } from "../../db/repositories/index.js";
@@ -121,8 +122,8 @@ export async function handleTransferCompleted(
   };
 
   // Validate
-  const valid = await downloadService.validateDownload(filePath, trackInfo, dl.trackId, slskdFile);
-  if (!valid) {
+  const verdict = await downloadService.verifyDownload(filePath, trackInfo, dl.trackId, slskdFile);
+  if (!verdict.valid) {
     log.info("SignalR completed download failed validation", { filename, filePath });
     // Leave as downloading — scanner may pick up a different file, or it will time out
     return;
@@ -136,6 +137,7 @@ export async function handleTransferCompleted(
       status: "done",
       filePath: finalPath,
       completedAt: Date.now(),
+      ...verdictColumns(verdict),
     })
     .where(eq(schema.downloads.id, dl.id))
     .run();

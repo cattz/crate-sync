@@ -7,11 +7,31 @@ export interface TrackInfo {
   uri?: string;
 }
 
+/** Which title-normalization fallback produced the winning title score. */
+export type TitleFallback = "plain" | "remix-stripped" | "dj-stripped";
+
+/**
+ * Per-field sub-scores behind a composite match score. Weights are the
+ * effective weights after album-weight redistribution; `boosted` marks the
+ * title+artist agreement boost.
+ */
+export interface MatchBreakdown {
+  title: number;
+  artist: number;
+  album: number | null;
+  duration: number;
+  weights: { title: number; artist: number; album: number; duration: number };
+  titleFallback: TitleFallback;
+  artistUnknown: boolean;
+  boosted: boolean;
+}
+
 export interface MatchResult {
   candidate: TrackInfo;
   score: number;
   confidence: "high" | "review" | "low";
   method: string;
+  breakdown?: MatchBreakdown;
 }
 
 export type SyncPhase = "match" | "review" | "download";
