@@ -1,4 +1,4 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import type { Config } from "../../config.js";
 import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
@@ -54,6 +54,51 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
   }
 
   const db = getDb();
+
+  // -------------------------------------------------------------------------
+  // Phase 0: Skip tracks that already have a CONFIRMED Lexicon match — the
+  // library has them; searching/downloading again only imports a duplicate.
+  // The match may have been confirmed after this job was queued (review UI,
+  // library growth). Rejected matches don't block ("Reject & Download").
+  // -------------------------------------------------------------------------
+  const confirmedMatch = db
+    .select({ id: schema.matches.id })
+    .from(schema.matches)
+    .where(
+      and(
+        eq(schema.matches.sourceId, payload.trackId),
+        eq(schema.matches.targetType, "lexicon"),
+        eq(schema.matches.status, "confirmed"),
+      ),
+    )
+    .limit(1)
+    .get();
+
+  if (confirmedMatch) {
+    // Clean up any active download rows for this track+playlist
+    const cleaned = db
+      .delete(schema.downloads)
+      .where(
+        and(
+          eq(schema.downloads.trackId, payload.trackId),
+          eq(schema.downloads.playlistId, payload.playlistId),
+          sql`${schema.downloads.status} IN ('wishlisted','pending','searching')`,
+        ),
+      )
+      .run();
+
+    log.info(`Skipping search — track already has a confirmed Lexicon match`, {
+      trackId: payload.trackId,
+      title: payload.title,
+      artist: payload.artist,
+      rowsCleaned: cleaned.changes,
+    });
+    completeJob(job.id, {
+      skipped: "already_matched",
+      rowsCleaned: cleaned.changes,
+    });
+    return;
+  }
 
   // -------------------------------------------------------------------------
   // Phase 1: Try local sources via AcquisitionService

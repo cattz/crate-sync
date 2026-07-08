@@ -880,6 +880,42 @@ describe("Handler Details", () => {
   // wishlist-run handler — done guard
   // =========================================================================
   describe("handleWishlistRun done guard", () => {
+    it("skips and deletes wishlisted rows whose track has a confirmed Lexicon match (bg56)", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      testDb.insert(schema.matches).values({
+        id: crypto.randomUUID(),
+        sourceType: "spotify",
+        sourceId: trackIds[0],
+        targetType: "lexicon",
+        targetId: "lex-9",
+        score: 1.0,
+        confidence: "high",
+        method: "fuzzy",
+        status: "confirmed",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      }).run();
+      seedDownload({
+        trackId: trackIds[0], playlistId, status: "wishlisted",
+        wishlistRetries: 1, nextRetryAt: Date.now() - 1000,
+      });
+
+      const job = makeJob({ type: "wishlist_run" });
+      await handleWishlistRun(job, TEST_CONFIG);
+
+      expect(testDb.select().from(schema.downloads).all().length).toBe(0);
+      const searchJobs = testDb
+        .select().from(schema.jobs)
+        .where(eq(schema.jobs.type, "search")).all();
+      expect(searchJobs.length).toBe(0);
+      const result = JSON.parse(
+        testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!.result!,
+      );
+      expect(result.alreadyMatched).toBe(1);
+    });
+
     it("skips and deletes wishlisted rows whose track+playlist already has a done row", async () => {
       const { trackIds, playlistId } = seedPlaylist("TestPL", [
         { title: "Song A", artist: "Artist A" },
@@ -1230,6 +1266,73 @@ describe("Handler Details", () => {
         "u1", "u2", "u3", "u4", "u5",
       ]);
       expect(dlPayload.file.username).toBe("u1");
+    });
+
+    it("skips the search when the track has a confirmed Lexicon match (bg56)", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Lou's Tune - Live Version", artist: "DARGZ" },
+      ]);
+      testDb.insert(schema.matches).values({
+        id: crypto.randomUUID(),
+        sourceType: "spotify",
+        sourceId: trackIds[0],
+        targetType: "lexicon",
+        targetId: "lex-1",
+        score: 1.0,
+        confidence: "high",
+        method: "fuzzy",
+        status: "confirmed",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      }).run();
+      // Stale wishlisted row that should be cleaned
+      seedDownload({ trackId: trackIds[0], playlistId, status: "wishlisted" });
+
+      const job = makeJob({
+        type: "search",
+        payload: JSON.stringify({
+          trackId: trackIds[0], playlistId, title: "Lou's Tune - Live Version", artist: "DARGZ", queryIndex: 0,
+        }),
+      });
+      await handleSearch(job, TEST_CONFIG);
+
+      expect(mockSearchAndRank).not.toHaveBeenCalled();
+      const result = JSON.parse(
+        testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!.result!,
+      );
+      expect(result.skipped).toBe("already_matched");
+      expect(result.rowsCleaned).toBe(1);
+      expect(testDb.select().from(schema.downloads).all().length).toBe(0);
+    });
+
+    it("a rejected match does NOT block the search (Reject & Download flow)", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Title", artist: "Artist" },
+      ]);
+      testDb.insert(schema.matches).values({
+        id: crypto.randomUUID(),
+        sourceType: "spotify",
+        sourceId: trackIds[0],
+        targetType: "lexicon",
+        targetId: "lex-2",
+        score: 0.8,
+        confidence: "review",
+        method: "fuzzy",
+        status: "rejected",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      }).run();
+      mockSearchAndRank.mockResolvedValue({ ranked: [], diagnostics: "0 results", strategyLog: [] });
+
+      const job = makeJob({
+        type: "search",
+        payload: JSON.stringify({
+          trackId: trackIds[0], playlistId, title: "Title", artist: "Artist", queryIndex: 0,
+        }),
+      });
+      await handleSearch(job, TEST_CONFIG);
+
+      expect(mockSearchAndRank).toHaveBeenCalled();
     });
 
     it("passes queryIndex to searchAndRank as the resume start index", async () => {

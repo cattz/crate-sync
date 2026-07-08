@@ -33,6 +33,7 @@ export async function handleWishlistRun(job: Job, config: Config): Promise<void>
   let searchesCreated = 0;
   let givenUp = 0;
   let alreadyDone = 0;
+  let alreadyMatched = 0;
 
   for (const dl of readyForRetry) {
     // Skip (and clean up) wishlist entries whose track+playlist already has
@@ -57,6 +58,29 @@ export async function handleWishlistRun(job: Job, config: Config): Promise<void>
     if (doneRow) {
       db.delete(schema.downloads).where(eq(schema.downloads.id, dl.id)).run();
       alreadyDone++;
+      continue;
+    }
+
+    // Skip (and clean up) entries whose track has since been CONFIRMED as
+    // matching a Lexicon track — the library already has it; downloading
+    // again just imports a duplicate. Rejected matches don't block
+    // downloads (that's the "Reject & Download" flow).
+    const confirmedMatch = db
+      .select({ id: schema.matches.id })
+      .from(schema.matches)
+      .where(
+        and(
+          eq(schema.matches.sourceId, dl.trackId),
+          eq(schema.matches.targetType, "lexicon"),
+          eq(schema.matches.status, "confirmed"),
+        ),
+      )
+      .limit(1)
+      .get();
+
+    if (confirmedMatch) {
+      db.delete(schema.downloads).where(eq(schema.downloads.id, dl.id)).run();
+      alreadyMatched++;
       continue;
     }
 
@@ -151,6 +175,6 @@ export async function handleWishlistRun(job: Job, config: Config): Promise<void>
     requeued++;
   }
 
-  log.info(`Wishlist run complete`, { readyForRetry: readyForRetry.length, searchesCreated, givenUp, alreadyDone, failedRequeued: requeued });
-  completeJob(job.id, { wishlistProcessed: readyForRetry.length, searchesCreated, givenUp, alreadyDone, failedRequeued: requeued });
+  log.info(`Wishlist run complete`, { readyForRetry: readyForRetry.length, searchesCreated, givenUp, alreadyDone, alreadyMatched, failedRequeued: requeued });
+  completeJob(job.id, { wishlistProcessed: readyForRetry.length, searchesCreated, givenUp, alreadyDone, alreadyMatched, failedRequeued: requeued });
 }
