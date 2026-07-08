@@ -27,6 +27,16 @@ const jobStatusBadge: Record<string, string> = {
   failed: "badge-red",
 };
 
+function parseTargetMeta(json: string | null): { title?: string; artist?: string; durationMs?: number } | null {
+  if (!json) return null;
+  try {
+    const m = JSON.parse(json);
+    return m && typeof m === "object" ? m : null;
+  } catch {
+    return null;
+  }
+}
+
 function formatDuration(ms: number | null | undefined) {
   if (!ms) return "—";
   const totalSec = Math.round(ms / 1000);
@@ -185,7 +195,24 @@ export function TrackDetail() {
               {matches.map((m) => (
                 <tr key={m.id}>
                   <td style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={`${m.targetType}: ${m.targetId}`}>
-                    <span className="text-muted text-sm">{m.targetType}:</span> {m.targetId.slice(0, 12)}
+                    {(() => {
+                      const meta = parseTargetMeta(m.targetMeta);
+                      if (!meta?.title) {
+                        return (
+                          <>
+                            <span className="text-muted text-sm">{m.targetType}:</span> {m.targetId.slice(0, 12)}
+                          </>
+                        );
+                      }
+                      return (
+                        <>
+                          {meta.artist ? `${meta.artist} — ` : ""}{meta.title}
+                          {meta.durationMs != null && (
+                            <span className="text-muted text-sm"> · {formatDuration(meta.durationMs)}</span>
+                          )}
+                        </>
+                      );
+                    })()}
                   </td>
                   <td>
                     <span

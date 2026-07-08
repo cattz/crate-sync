@@ -252,6 +252,8 @@ export interface Match {
   confidence: "high" | "review" | "low";
   method: string;
   status: "pending" | "confirmed" | "rejected";
+  /** JSON snapshot of the matched target ({title, artist, album?, durationMs?}). */
+  targetMeta: string | null;
   parkedAt: number | null;
   createdAt: number;
   updatedAt: number;
