@@ -105,6 +105,15 @@ export interface SourcesConfig {
   local?: Record<string, LocalSourceConfig>;
 }
 
+export interface VerificationConfig {
+  /** Enable AcoustID fingerprint verification in the library_verify job. */
+  enabled: boolean;
+  /** AcoustID application API key (https://acoustid.org/new-application). */
+  acoustidApiKey: string;
+  /** Path to the Chromaprint fpcalc binary. Default: "fpcalc" on PATH. */
+  fpcalcPath: string;
+}
+
 export interface Config {
   spotify: SpotifyConfig;
   lexicon: LexiconConfig;
@@ -115,6 +124,7 @@ export interface Config {
   wishlist: WishlistConfig;
   logging: LoggingConfig;
   sources: SourcesConfig;
+  verification?: VerificationConfig;
 }
 
 type DeepPartial<T> = {
@@ -175,6 +185,11 @@ const defaults: Config = {
     priority: ["soulseek"],
     local: {},
   },
+  verification: {
+    enabled: false,
+    acoustidApiKey: "",
+    fpcalcPath: "fpcalc",
+  },
 };
 
 export function getConfigPath(): string {
@@ -219,6 +234,7 @@ function mergeDefaults(
       priority: (partial as any).sources?.priority ?? base.sources.priority,
       local: { ...base.sources.local, ...(partial as any).sources?.local },
     },
+    verification: { ...base.verification!, ...(partial as any).verification },
   };
 
   // Expand ~ in path-like config values

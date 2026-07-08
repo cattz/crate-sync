@@ -5,6 +5,7 @@ import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { DownloadService, verdictColumns } from "../../services/download-service.js";
+import { FingerprintService } from "../../services/fingerprint-service.js";
 import { completeJob } from "../runner.js";
 import { createLogger } from "../../utils/logger.js";
 
@@ -69,6 +70,14 @@ export async function handleLibraryVerify(job: Job, config: Config): Promise<voi
     config.matching,
   );
 
+  // Independent audio evidence (bg57 pt3): when configured, fingerprints can
+  // settle what string matching can't — confirmed upgrades to passed,
+  // contradicted forces failed. Inconclusive/unavailable keep the string verdict.
+  const fingerprinter = config.verification
+    ? new FingerprintService(config.verification)
+    : null;
+  const useFingerprints = fingerprinter?.isConfigured ?? false;
+
   const trackIds = Array.from(new Set(rows.map((r) => r.trackId)));
   const tracks = db
     .select()
@@ -111,21 +120,50 @@ export async function handleLibraryVerify(job: Job, config: Config): Promise<voi
       code: "1",
     };
 
+    const trackInfo = {
+      title: track.title,
+      artist: track.artist,
+      album: track.album ?? undefined,
+      durationMs: track.durationMs,
+      isrc: track.isrc ?? undefined,
+    };
+
     // recordRejection: false — a verify verdict is a review candidate, not
     // an enforcement decision. Rejection memory is written only when the
     // user rejects the file in review.
-    const verdict = await downloadService.verifyDownload(
+    let verdict = await downloadService.verifyDownload(
       filePath,
-      {
-        title: track.title,
-        artist: track.artist,
-        album: track.album ?? undefined,
-        durationMs: track.durationMs,
-      },
+      trackInfo,
       dl.trackId,
       slskdFile as any,
       { recordRejection: false },
     );
+
+    // Escalate non-clean verdicts to audio fingerprinting when available
+    if (verdict.status !== "passed" && useFingerprints && fingerprinter) {
+      const fp = await fingerprinter.verify(filePath, trackInfo);
+      if (fp.status === "confirmed") {
+        verdict = {
+          ...verdict,
+          valid: true,
+          status: "passed",
+          method: "fingerprint",
+          detail: {
+            ...verdict.detail,
+            reason: `Fingerprint confirmed via ${fp.via}${fp.recording ? ` (${fp.recording.artist} - ${fp.recording.title})` : ""}`,
+          },
+        };
+      } else if (fp.status === "contradicted") {
+        verdict = {
+          ...verdict,
+          valid: false,
+          status: "failed",
+          method: "fingerprint",
+          detail: { ...verdict.detail, reason: fp.detail },
+        };
+      }
+      // inconclusive / unavailable: keep the string verdict
+    }
 
     db.update(schema.downloads)
       .set(verdictColumns(verdict))

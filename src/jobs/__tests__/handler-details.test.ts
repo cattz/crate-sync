@@ -164,6 +164,13 @@ vi.mock("node:fs", () => ({
   rmdirSync: vi.fn(),
 }));
 
+const mockFingerprintVerify = vi.fn();
+vi.mock("../../services/fingerprint-service.js", () => ({
+  FingerprintService: vi.fn().mockImplementation(function () {
+    return { isConfigured: true, verify: mockFingerprintVerify };
+  }),
+}));
+
 vi.mock("../../search/query-builder.js", () => ({
   generateSearchQueries: vi.fn().mockReturnValue([
     { label: "full", query: "artist title" },
@@ -2353,6 +2360,66 @@ describe("Handler Details", () => {
       expect(vi.mocked(fs.renameSync)).not.toHaveBeenCalled();
       expect(vi.mocked(fs.copyFileSync)).not.toHaveBeenCalled();
       expect(mockMoveToPlaylistFolder).not.toHaveBeenCalled();
+    });
+
+    it("fingerprint confirmation upgrades a failed string verdict to passed (no review row)", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      const dlId = seedDoneDownload(trackIds[0], playlistId);
+      vi.mocked(existsSync).mockReturnValue(true);
+      mockVerifyDownload.mockResolvedValue(failVerdict);
+      mockFingerprintVerify.mockResolvedValue({
+        status: "confirmed",
+        via: "isrc",
+        recording: { id: "mbid-1", title: "Song A", artist: "Artist A" },
+      });
+
+      const cfg = {
+        ...TEST_CONFIG,
+        verification: { enabled: true, acoustidApiKey: "key", fpcalcPath: "fpcalc" },
+      };
+      const job = makeJob({ type: "library_verify", payload: JSON.stringify({ scope: "all" }) });
+      await handleLibraryVerify(job, cfg);
+
+      const dl = testDb.select().from(schema.downloads).where(eq(schema.downloads.id, dlId)).get();
+      expect(dl!.verifyStatus).toBe("passed");
+      expect(dl!.verifyMethod).toBe("fingerprint");
+      expect(testDb.select().from(schema.matches).all()).toHaveLength(0);
+    });
+
+    it("fingerprint contradiction forces failed and routes to review", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      const dlId = seedDoneDownload(trackIds[0], playlistId);
+      vi.mocked(existsSync).mockReturnValue(true);
+      // String verdict was merely suspect — audio proves it wrong
+      mockVerifyDownload.mockResolvedValue({
+        ...passVerdict,
+        status: "suspect",
+        detail: { ...passVerdict.detail, reason: "slim margin" },
+      });
+      mockFingerprintVerify.mockResolvedValue({
+        status: "contradicted",
+        recording: { id: "mbid-x", title: "Other Song", artist: "Other Artist" },
+        detail: 'Audio identifies as "Other Artist - Other Song" (similarity 0.10)',
+      });
+
+      const cfg = {
+        ...TEST_CONFIG,
+        verification: { enabled: true, acoustidApiKey: "key", fpcalcPath: "fpcalc" },
+      };
+      await handleLibraryVerify(
+        makeJob({ type: "library_verify", payload: JSON.stringify({ scope: "all" }) }),
+        cfg,
+      );
+
+      const dl = testDb.select().from(schema.downloads).where(eq(schema.downloads.id, dlId)).get();
+      expect(dl!.verifyStatus).toBe("failed");
+      expect(dl!.verifyMethod).toBe("fingerprint");
+      expect(JSON.parse(dl!.verifyDetail!).reason).toContain("Other Artist");
+      expect(testDb.select().from(schema.matches).all()).toHaveLength(1);
     });
 
     it("re-running upserts the existing review match instead of duplicating", async () => {

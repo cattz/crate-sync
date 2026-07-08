@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg57
 title: "Download verification: score persistence, verify job, fingerprinting"
-status: in-progress
+status: done
 type: task
 priority: high
 created_at: 2026-07-08T00:00:00Z
@@ -53,7 +53,7 @@ so bad auto-assigned matches accumulate silently in playlist folders.
 - API endpoint + button (Downloads page bulk toolbar, per design rules — no
   per-row buttons).
 
-### 3. Independent verification via audio fingerprinting
+### 3. Independent verification via audio fingerprinting — DONE 2026-07-08
 
 The "every downloaded song corresponds to a Spotify track" guarantee — evidence
 from audio content, not uploader-typed strings:
