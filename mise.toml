@@ -42,3 +42,7 @@ run = "pnpm exec drizzle-kit migrate"
 [tasks.backup]
 description = "Back up DB + config to ~/Backups/crate-sync (pass --with-downloads to include audio)"
 run = "scripts/backup.sh"
+
+[tasks."labels:backfill"]
+description = "Backfill match_labels corpus from historical rejections"
+run = "pnpm exec tsx scripts/backfill-match-labels.ts"

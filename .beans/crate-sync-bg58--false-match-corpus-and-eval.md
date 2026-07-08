@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg58
 title: "False-match corpus and matcher eval harness"
-status: todo
+status: in-progress
 type: task
 priority: high
 created_at: 2026-07-08T00:00:00Z
@@ -22,7 +22,7 @@ useful.
 
 ## Scope
 
-### 1. Labeled match corpus (do early — it grows over time)
+### 1. Labeled match corpus (do early — it grows over time) — DONE 2026-07-08
 
 - New `match_labels` table: `label` (`false_positive | confirmed_good`),
   expected TrackInfo (Spotify side: title/artist/album/durationMs/isrc/spotifyId),

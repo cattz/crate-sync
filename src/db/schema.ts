@@ -109,6 +109,8 @@ export const matches = sqliteTable("matches", {
   method: text("method", { enum: ["isrc", "fuzzy", "manual", "placed"] }).notNull(),
   status: text("status", { enum: ["pending", "confirmed", "rejected"] }).notNull(),
   targetMeta: text("target_meta"),  // JSON: { title, artist, album?, durationMs? }
+  /** JSON MatchBreakdown captured at decision time (bg58) — sub-scores, weights, fallbacks. */
+  breakdown: text("breakdown"),
   parkedAt: integer("parked_at"),
   createdAt,
   updatedAt,
@@ -117,6 +119,42 @@ export const matches = sqliteTable("matches", {
     table.sourceType, table.sourceId, table.targetType, table.targetId,
   ),
 ]);
+
+// ---------------------------------------------------------------------------
+// match_labels — labeled corpus of match decisions (bg58)
+//
+// Every manual confirm/reject (and later library_verify verdicts) records a
+// labeled example with the full feature payload, so matcher changes can be
+// evaluated against real historical outcomes. This is also the project's
+// central false-match list: `rejections` stays the enforcement mechanism,
+// this table is the evidence.
+// ---------------------------------------------------------------------------
+export const matchLabels = sqliteTable("match_labels", {
+  id,
+  label: text("label", { enum: ["false_positive", "confirmed_good"] }).notNull(),
+  /** Matching context the decision was made in. */
+  context: text("context", { enum: ["lexicon", "soulseek", "post-download"] }),
+  /** Spotify-side track id, when known. */
+  trackId: text("track_id"),
+  /** JSON TrackInfo — the expected (Spotify) side. */
+  expected: text("expected").notNull(),
+  /** JSON TrackInfo — the candidate that was accepted/rejected (tags/path/lexicon meta). */
+  candidate: text("candidate").notNull(),
+  score: real("score"),
+  /** JSON MatchBreakdown at decision time, when available. */
+  breakdown: text("breakdown"),
+  threshold: real("threshold"),
+  strictness: text("strictness"),
+  /** Match method (isrc/fuzzy/manual/placed) or verify method (tags/path/fingerprint). */
+  method: text("method"),
+  /** Where the label came from. */
+  source: text("source", { enum: ["review", "library_verify", "manual", "backfill"] }).notNull(),
+  /** Originating matches row, if any. */
+  matchId: text("match_id"),
+  /** Originating downloads row, if any. */
+  downloadId: text("download_id"),
+  createdAt,
+});
 
 // ---------------------------------------------------------------------------
 // downloads
@@ -252,6 +290,9 @@ export type NewLexiconTrack = InferInsertModel<typeof lexiconTracks>;
 
 export type Match = InferSelectModel<typeof matches>;
 export type NewMatch = InferInsertModel<typeof matches>;
+
+export type MatchLabel = InferSelectModel<typeof matchLabels>;
+export type NewMatchLabel = InferInsertModel<typeof matchLabels>;
 
 export type Download = InferSelectModel<typeof downloads>;
 export type NewDownload = InferInsertModel<typeof downloads>;

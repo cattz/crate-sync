@@ -2,14 +2,17 @@ import type { Config } from "../config.js";
 import type { TrackInfo } from "../types/common.js";
 import type {
   IMatchRepository,
+  IMatchLabelRepository,
   ITrackRepository,
   IPlaylistRepository,
   IPlaylistTrackRepository,
   IDownloadRepository,
 } from "../ports/repositories.js";
+import type { Match } from "../db/schema.js";
 import { getDb } from "../db/client.js";
 import {
   DrizzleMatchRepository,
+  DrizzleMatchLabelRepository,
   DrizzleTrackRepository,
   DrizzlePlaylistRepository,
   DrizzlePlaylistTrackRepository,
@@ -43,6 +46,8 @@ export interface ReviewStats {
 
 export interface ReviewServiceDeps {
   matches: IMatchRepository;
+  /** Optional: labeled corpus of match decisions (bg58). */
+  matchLabels?: IMatchLabelRepository;
   tracks: ITrackRepository;
   playlists: IPlaylistRepository;
   playlistTracks: IPlaylistTrackRepository;
@@ -55,6 +60,7 @@ export interface ReviewServiceDeps {
 
 export class ReviewService {
   private matches: IMatchRepository;
+  private matchLabels?: IMatchLabelRepository;
   private trackRepo: ITrackRepository;
   private playlistRepo: IPlaylistRepository;
   private playlistTrackRepo: IPlaylistTrackRepository;
@@ -65,6 +71,7 @@ export class ReviewService {
     deps: ReviewServiceDeps,
   ) {
     this.matches = deps.matches;
+    this.matchLabels = deps.matchLabels;
     this.trackRepo = deps.tracks;
     this.playlistRepo = deps.playlists;
     this.playlistTrackRepo = deps.playlistTracks;
@@ -76,11 +83,49 @@ export class ReviewService {
     const database = db ?? getDb();
     return new ReviewService(config, {
       matches: new DrizzleMatchRepository(database),
+      matchLabels: new DrizzleMatchLabelRepository(database),
       tracks: new DrizzleTrackRepository(database),
       playlists: new DrizzlePlaylistRepository(database),
       playlistTracks: new DrizzlePlaylistTrackRepository(database),
       downloads: new DrizzleDownloadRepository(database),
     });
+  }
+
+  /**
+   * Record a labeled example for the match corpus (bg58). A re-decided match
+   * supersedes its earlier label. Labeling must never block the review
+   * action itself — failures are swallowed.
+   */
+  private recordLabel(match: Match, label: "confirmed_good" | "false_positive"): void {
+    if (!this.matchLabels) return;
+    try {
+      const trackRow = this.trackRepo.findById(match.sourceId);
+      const expected: TrackInfo = trackRow
+        ? {
+            title: trackRow.title,
+            artist: trackRow.artist,
+            album: trackRow.album ?? undefined,
+            durationMs: trackRow.durationMs,
+            isrc: trackRow.isrc ?? undefined,
+          }
+        : { title: "", artist: "" };
+
+      this.matchLabels.deleteByMatchId(match.id);
+      this.matchLabels.insert({
+        label,
+        context: "lexicon",
+        trackId: match.sourceId,
+        expected: JSON.stringify(expected),
+        candidate: match.targetMeta ?? JSON.stringify({ title: "", artist: "" }),
+        score: match.score,
+        breakdown: match.breakdown,
+        method: match.method,
+        source: "review",
+        matchId: match.id,
+      });
+    } catch {
+      // Corpus writes are best-effort
+    }
   }
 
   /**
@@ -167,6 +212,7 @@ export class ReviewService {
     }
 
     this.matches.updateStatus(matchId, "confirmed");
+    this.recordLabel(match, "confirmed_good");
   }
 
   /** Reject a single pending match and auto-queue a download. Idempotent on already-rejected. */
@@ -185,6 +231,9 @@ export class ReviewService {
     }
 
     this.matches.updateStatus(matchId, "rejected", { method: "manual" as const });
+    // Label with the ORIGINAL method/score — the false positive being
+    // recorded is the matcher's decision, not the manual override.
+    this.recordLabel(match, "false_positive");
 
     // Auto-queue download — use try/catch to avoid duplicates
     try {

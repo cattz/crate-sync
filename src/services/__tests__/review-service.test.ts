@@ -307,6 +307,106 @@ describe("ReviewService", () => {
   });
 
   // =========================================================================
+  // match labels corpus (bg58)
+  // =========================================================================
+  describe("match labels (bg58)", () => {
+    it("confirm records a confirmed_good label with the full feature payload", async () => {
+      const trackId = seedTrack(db, "My Song", "My Artist");
+      const matchId = seedMatch(db, trackId, "lex-1", "pending");
+
+      await svc.confirm(matchId);
+
+      const labels = db.select().from(schema.matchLabels).all();
+      expect(labels).toHaveLength(1);
+      expect(labels[0].label).toBe("confirmed_good");
+      expect(labels[0].source).toBe("review");
+      expect(labels[0].context).toBe("lexicon");
+      expect(labels[0].matchId).toBe(matchId);
+      expect(labels[0].trackId).toBe(trackId);
+      expect(labels[0].score).toBe(0.82);
+      expect(labels[0].method).toBe("fuzzy");
+
+      const expected = JSON.parse(labels[0].expected);
+      expect(expected.title).toBe("My Song");
+      expect(expected.artist).toBe("My Artist");
+      expect(expected.durationMs).toBe(200_000);
+
+      const candidate = JSON.parse(labels[0].candidate);
+      expect(candidate.title).toBe("Lex Track");
+      expect(candidate.artist).toBe("Lex Artist");
+    });
+
+    it("reject records a false_positive label with the original matcher method", async () => {
+      const trackId = seedTrack(db, "My Song", "My Artist");
+      const matchId = seedMatch(db, trackId, "lex-1", "pending");
+
+      await svc.reject(matchId);
+
+      const labels = db.select().from(schema.matchLabels).all();
+      expect(labels).toHaveLength(1);
+      expect(labels[0].label).toBe("false_positive");
+      // The label must carry the ORIGINAL method (fuzzy), not the manual
+      // override the rejection writes to the match row.
+      expect(labels[0].method).toBe("fuzzy");
+      expect(labels[0].score).toBe(0.82);
+    });
+
+    it("idempotent re-confirm does not duplicate labels", async () => {
+      const trackId = seedTrack(db, "My Song", "My Artist");
+      const matchId = seedMatch(db, trackId, "lex-1", "pending");
+
+      await svc.confirm(matchId);
+      await svc.confirm(matchId); // no-op
+
+      const labels = db.select().from(schema.matchLabels).all();
+      expect(labels).toHaveLength(1);
+    });
+
+    it("carries the match breakdown into the label when present", async () => {
+      const trackId = seedTrack(db, "My Song", "My Artist");
+      const matchId = seedMatch(db, trackId, "lex-1", "pending");
+      const breakdown = JSON.stringify({ title: 0.95, artist: 0.9, album: null, duration: 0.8 });
+      db.update(schema.matches)
+        .set({ breakdown })
+        .where(eq(schema.matches.id, matchId))
+        .run();
+
+      await svc.confirm(matchId);
+
+      const labels = db.select().from(schema.matchLabels).all();
+      expect(labels[0].breakdown).toBe(breakdown);
+    });
+
+    it("labeling failure does not block the review action", async () => {
+      const trackId = seedTrack(db, "My Song", "My Artist");
+      const matchId = seedMatch(db, trackId, "lex-1", "pending");
+
+      // Service with a broken label repo — confirm must still succeed
+      const broken = new ReviewService(TEST_CONFIG, {
+        matches: (svc as any).matches,
+        matchLabels: {
+          insert: () => { throw new Error("boom"); },
+          deleteByMatchId: () => { throw new Error("boom"); },
+          findByLabel: () => [],
+          findAll: () => [],
+        },
+        tracks: (svc as any).trackRepo,
+        playlists: (svc as any).playlistRepo,
+        playlistTracks: (svc as any).playlistTrackRepo,
+        downloads: (svc as any).downloadRepo,
+      });
+
+      await broken.confirm(matchId);
+
+      const match = await db.query.matches.findFirst({
+        where: eq(schema.matches.id, matchId),
+      });
+      expect(match!.status).toBe("confirmed");
+      expect(db.select().from(schema.matchLabels).all()).toHaveLength(0);
+    });
+  });
+
+  // =========================================================================
   // bulkConfirm
   // =========================================================================
   describe("bulkConfirm", () => {

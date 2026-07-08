@@ -9,6 +9,8 @@ import type {
   Track,
   Match,
   NewMatch,
+  MatchLabel,
+  NewMatchLabel,
   Download,
   Rejection,
 } from "../db/schema.js";
@@ -204,4 +206,20 @@ export interface IRejectionRepository {
     reason?: string | null;
     expiresAt?: number | null;
   }): void;
+}
+
+// ---------------------------------------------------------------------------
+// IMatchLabelRepository (bg58 — labeled corpus of match decisions)
+// ---------------------------------------------------------------------------
+
+export interface IMatchLabelRepository {
+  /** Record a labeled example (append-only; use deleteByMatchId to supersede). */
+  insert(data: NewMatchLabel): void;
+
+  findByLabel(label: MatchLabel["label"]): MatchLabel[];
+
+  findAll(): MatchLabel[];
+
+  /** Remove prior labels for a match (a re-decided review supersedes them). */
+  deleteByMatchId(matchId: string): void;
 }

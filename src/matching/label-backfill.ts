@@ -1,0 +1,108 @@
+/**
+ * Best-effort parser turning historical rejection reasons into approximate
+ * match labels (bg58). A validation rejection means the search-time ranking
+ * picked a candidate that post-download validation refused — i.e. a ranking
+ * false positive that cost a download cycle.
+ *
+ * Only permanent rejections are worth parsing (transient timeout/network
+ * cooldowns say nothing about match quality).
+ */
+
+export interface ParsedScoreRejection {
+  kind: "score";
+  score: number;
+  threshold: number;
+  strictness: "strict" | "moderate";
+  /** Artist/title read from the file's audio tags, when present in the reason. */
+  tags?: { artist: string; title: string };
+  /** Artist/title derived from the filename, when present in the reason. */
+  file?: { artist: string; title: string };
+}
+
+export interface ParsedDurationRejection {
+  kind: "duration";
+  expectedS: number;
+  gotS: number;
+}
+
+export type ParsedRejection = ParsedScoreRejection | ParsedDurationRejection;
+
+const SCORE_RE =
+  /^Score (\d+(?:\.\d+)?) below threshold (\d+(?:\.\d+)?) \((strict|moderate)\)/;
+const TAGS_RE = /tags: "(.*?) - (.*?)"(?:,|$)/;
+const FILE_RE = /file: "(.*?) - (.*?)"$/;
+const DURATION_RE =
+  /^Duration mismatch: (\d+(?:\.\d+)?)s difference \(expected (\d+)s, got (\d+)s\)/;
+
+/**
+ * Parse a rejection reason string. Returns null for anything that isn't a
+ * recognizable validation failure — unparseable rows are skipped, never
+ * invented.
+ */
+export function parseRejectionReason(reason: string | null | undefined): ParsedRejection | null {
+  if (!reason) return null;
+
+  const score = reason.match(SCORE_RE);
+  if (score) {
+    const parsed: ParsedScoreRejection = {
+      kind: "score",
+      score: Number(score[1]),
+      threshold: Number(score[2]),
+      strictness: score[3] as "strict" | "moderate",
+    };
+    const tags = reason.match(TAGS_RE);
+    if (tags && (tags[1] || tags[2])) {
+      parsed.tags = { artist: tags[1], title: tags[2] };
+    }
+    const file = reason.match(FILE_RE);
+    if (file && (file[1] || file[2])) {
+      parsed.file = { artist: file[1], title: file[2] };
+    }
+    return parsed;
+  }
+
+  const duration = reason.match(DURATION_RE);
+  if (duration) {
+    return {
+      kind: "duration",
+      expectedS: Number(duration[2]),
+      gotS: Number(duration[3]),
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Build the candidate-side JSON for a backfilled label. `fileKey` is
+ * "username:remote\\path" for soulseek rejections — the path is kept as
+ * extra evidence alongside whatever artist/title the reason preserved.
+ */
+export function candidateFromParsed(
+  parsed: ParsedRejection,
+  fileKey: string,
+): Record<string, unknown> | null {
+  const path = fileKey.includes(":") ? fileKey.slice(fileKey.indexOf(":") + 1) : fileKey;
+
+  if (parsed.kind === "score") {
+    const best = parsed.tags ?? parsed.file;
+    if (!best) return null;
+    return {
+      title: best.title,
+      artist: best.artist,
+      path,
+      tagArtistTitle: parsed.tags ? `${parsed.tags.artist} - ${parsed.tags.title}` : undefined,
+      fileArtistTitle: parsed.file ? `${parsed.file.artist} - ${parsed.file.title}` : undefined,
+    };
+  }
+
+  // Duration rejections: title/artist passed validation (the string match was
+  // fine) — the candidate was the wrong VERSION. Keep the duration evidence.
+  return {
+    title: "",
+    artist: "",
+    path,
+    durationMs: parsed.gotS * 1000,
+    expectedDurationMs: parsed.expectedS * 1000,
+  };
+}
