@@ -180,9 +180,13 @@ downloadRoutes.post("/:id/retry", (c) => {
     return c.json({ error: "Track not found" }, 404);
   }
 
-  // Reset wishlist state to pending so the search pipeline picks it up
+  // Keep the row wishlisted — a "pending" status is a dead end no pipeline
+  // path ever updates (it used to strand orphan rows). The download handler
+  // absorbs this row if the search succeeds; the search handler increments
+  // it if the search fails. Push nextRetryAt out so the hourly wishlist run
+  // doesn't double-fire a search while this manual one is in flight.
   db.update(downloads)
-    .set({ status: "pending", error: null, nextRetryAt: null })
+    .set({ error: null, nextRetryAt: Date.now() + 3600_000 })
     .where(eq(downloads.id, id))
     .run();
 
@@ -197,6 +201,9 @@ downloadRoutes.post("/:id/retry", (c) => {
       playlistId: download.playlistId,
       title: track.title,
       artist: track.artist,
+      album: track.album,
+      durationMs: track.durationMs,
+      queryIndex: 0,
     }),
   });
 

@@ -254,4 +254,46 @@ describe("Downloads API", () => {
       expect(body.reason).toBe("No file path recorded");
     });
   });
+
+  describe("POST /api/downloads/:id/retry", () => {
+    it("keeps the row wishlisted (no orphan pending state) and queues a search", async () => {
+      const track = insertTrack({ title: "Song", artist: "Artist" });
+      const dl = insertDownload(track.id, {
+        status: "wishlisted",
+        wishlistRetries: 2,
+        nextRetryAt: Date.now() + 86_400_000,
+        error: "No viable results",
+      });
+
+      const res = await app.request(`/api/downloads/${dl.id}/retry`, { method: "POST" });
+      expect(res.status).toBe(200);
+
+      const row = testDb
+        .select()
+        .from(schema.downloads)
+        .where(eq(schema.downloads.id, dl.id))
+        .get();
+      // Must stay wishlisted — "pending" was a dead-end state nothing updates
+      expect(row!.status).toBe("wishlisted");
+      expect(row!.error).toBeNull();
+
+      const searchJobs = testDb
+        .select()
+        .from(schema.jobs)
+        .where(eq(schema.jobs.type, "search"))
+        .all();
+      expect(searchJobs.length).toBe(1);
+      const payload = JSON.parse(searchJobs[0].payload!);
+      expect(payload.trackId).toBe(track.id);
+      expect(payload.queryIndex).toBe(0);
+    });
+
+    it("rejects retry for non-wishlisted downloads", async () => {
+      const track = insertTrack();
+      const dl = insertDownload(track.id, { status: "done" });
+
+      const res = await app.request(`/api/downloads/${dl.id}/retry`, { method: "POST" });
+      expect(res.status).toBe(400);
+    });
+  });
 });

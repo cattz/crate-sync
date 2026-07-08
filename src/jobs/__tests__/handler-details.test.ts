@@ -145,6 +145,7 @@ vi.mock("../../matching/fuzzy.js", () => ({
 
 import { handleDownload } from "../handlers/download.js";
 import { handleDownloadScan } from "../handlers/download-scan.js";
+import { handleWishlistRun } from "../handlers/wishlist-run.js";
 import { handleLexiconMatch } from "../handlers/lexicon-match.js";
 import { handleLexiconTag } from "../handlers/lexicon-tag.js";
 import { handleSearch } from "../handlers/search.js";
@@ -605,6 +606,61 @@ describe("Handler Details", () => {
       // No third download row created for busyuser
       const dls = testDb.select().from(schema.downloads).all();
       expect(dls.filter((d) => d.status === "downloading").length).toBe(2);
+    });
+  });
+
+  // =========================================================================
+  // wishlist-run handler — done guard
+  // =========================================================================
+  describe("handleWishlistRun done guard", () => {
+    it("skips and deletes wishlisted rows whose track+playlist already has a done row", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+        { title: "Song B", artist: "Artist B" },
+      ]);
+
+      // Track A: stale wishlisted row + a done row (already downloaded)
+      seedDownload({
+        trackId: trackIds[0], playlistId, status: "wishlisted",
+        wishlistRetries: 1, nextRetryAt: Date.now() - 1000,
+      });
+      seedDownload({
+        trackId: trackIds[0], playlistId, status: "done",
+        filePath: "/final/Song A.flac", completedAt: Date.now() - 5000,
+      });
+
+      // Track B: legitimately wishlisted, due for retry
+      seedDownload({
+        trackId: trackIds[1], playlistId, status: "wishlisted",
+        wishlistRetries: 1, nextRetryAt: Date.now() - 1000,
+      });
+
+      const job = makeJob({ type: "wishlist_run" });
+      await handleWishlistRun(job, TEST_CONFIG);
+
+      // Track A's stale wishlisted row deleted; done row untouched
+      const aRows = testDb
+        .select()
+        .from(schema.downloads)
+        .where(eq(schema.downloads.trackId, trackIds[0]))
+        .all();
+      expect(aRows.length).toBe(1);
+      expect(aRows[0].status).toBe("done");
+
+      // Only track B got a search job
+      const searchJobs = testDb
+        .select()
+        .from(schema.jobs)
+        .where(eq(schema.jobs.type, "search"))
+        .all();
+      expect(searchJobs.length).toBe(1);
+      expect(JSON.parse(searchJobs[0].payload!).trackId).toBe(trackIds[1]);
+
+      const result = JSON.parse(
+        testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!.result!,
+      );
+      expect(result.alreadyDone).toBe(1);
+      expect(result.searchesCreated).toBe(1);
     });
   });
 

@@ -32,8 +32,34 @@ export async function handleWishlistRun(job: Job, config: Config): Promise<void>
 
   let searchesCreated = 0;
   let givenUp = 0;
+  let alreadyDone = 0;
 
   for (const dl of readyForRetry) {
+    // Skip (and clean up) wishlist entries whose track+playlist already has
+    // a successful download — stale rows from the era when a successful
+    // retry inserted a new row instead of updating the wishlisted one.
+    // Without this guard they re-search and re-download tracks we own.
+    const doneRow = db
+      .select({ id: schema.downloads.id })
+      .from(schema.downloads)
+      .where(
+        and(
+          eq(schema.downloads.trackId, dl.trackId),
+          dl.playlistId != null
+            ? eq(schema.downloads.playlistId, dl.playlistId)
+            : sql`${schema.downloads.playlistId} IS NULL`,
+          eq(schema.downloads.status, "done"),
+        ),
+      )
+      .limit(1)
+      .get();
+
+    if (doneRow) {
+      db.delete(schema.downloads).where(eq(schema.downloads.id, dl.id)).run();
+      alreadyDone++;
+      continue;
+    }
+
     const retries = (dl.wishlistRetries ?? 0) + 1;
 
     if (retries > maxRetries) {
@@ -125,6 +151,6 @@ export async function handleWishlistRun(job: Job, config: Config): Promise<void>
     requeued++;
   }
 
-  log.info(`Wishlist run complete`, { readyForRetry: readyForRetry.length, searchesCreated, givenUp, failedRequeued: requeued });
-  completeJob(job.id, { wishlistProcessed: readyForRetry.length, searchesCreated, givenUp, failedRequeued: requeued });
+  log.info(`Wishlist run complete`, { readyForRetry: readyForRetry.length, searchesCreated, givenUp, alreadyDone, failedRequeued: requeued });
+  completeJob(job.id, { wishlistProcessed: readyForRetry.length, searchesCreated, givenUp, alreadyDone, failedRequeued: requeued });
 }

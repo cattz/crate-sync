@@ -43,3 +43,12 @@ All four items implemented in one pass:
 Field note: incident on 2026-07-07 showed ×7 duplicate done rows, 40
 flac+mp3 file twins, and 180 duplicate queued search jobs — cleaned
 manually; this bean prevents regrowth. Suite at 553 passing.
+
+Follow-up (2026-07-08): two remaining leak paths closed. (a) wishlist-run
+now skips + deletes wishlisted rows whose track+playlist already has a
+done row (stale entries were re-searching/re-downloading owned tracks —
+the actual ×7 driver). (b) the Retry endpoint no longer sets the dead-end
+'pending' status (nothing ever processed it; 475 orphans had accumulated)
+— rows stay wishlisted and are absorbed by the download handler. Live DB
+cleaned: 386 stale + 92 duplicate pending deleted, 130 stranded pending
+converted back to wishlisted and re-queued. Suite at 556 passing.
