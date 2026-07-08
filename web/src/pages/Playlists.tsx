@@ -10,7 +10,7 @@ function parseTags(tags: string | null): string[] {
   try { return JSON.parse(tags); } catch { return []; }
 }
 
-type SortKey = "name" | "trackCount" | "ownerName" | "lastSynced";
+type SortKey = "name" | "trackCount" | "ownerName" | "lastSynced" | "createdAt" | "updatedAt";
 type SortDir = "asc" | "desc";
 type OwnershipFilter = "all" | "own" | "followed";
 type SourceFilter = "all" | "spotify" | "file" | "local";
@@ -706,6 +706,10 @@ export function Playlists() {
         cmp = a.trackCount - b.trackCount;
       } else if (sortKey === "ownerName") {
         cmp = (a.ownerName ?? "").localeCompare(b.ownerName ?? "");
+      } else if (sortKey === "createdAt") {
+        cmp = (a.createdAt ?? 0) - (b.createdAt ?? 0);
+      } else if (sortKey === "updatedAt") {
+        cmp = (a.updatedAt ?? 0) - (b.updatedAt ?? 0);
       } else {
         cmp = (a.lastSynced ?? 0) - (b.lastSynced ?? 0);
       }
@@ -799,6 +803,8 @@ export function Playlists() {
             <col style={{ width: 60 }} />
             <col style={{ width: 60 }} />
             {ownership !== "own" && <col style={{ width: 100 }} />}
+            <col style={{ width: 90 }} />
+            <col style={{ width: 90 }} />
             <col style={{ width: 110 }} />
           </colgroup>
           <thead>
@@ -823,6 +829,8 @@ export function Playlists() {
               <SortHeader label="Tracks" sortKey="trackCount" active={sortKey === "trackCount"} direction={sortDir} onSort={handleSort} />
               <th className="text-muted text-sm">Source</th>
               {ownership !== "own" && <SortHeader label="Owner" sortKey="ownerName" active={sortKey === "ownerName"} direction={sortDir} onSort={handleSort} />}
+              <SortHeader label="Added" sortKey="createdAt" active={sortKey === "createdAt"} direction={sortDir} onSort={handleSort} />
+              <SortHeader label="Updated" sortKey="updatedAt" active={sortKey === "updatedAt"} direction={sortDir} onSort={handleSort} />
               <SortHeader label="Last Synced" sortKey="lastSynced" active={sortKey === "lastSynced"} direction={sortDir} onSort={handleSort} />
             </tr>
           </thead>
@@ -859,12 +867,18 @@ export function Playlists() {
                     {p.isOwned === 1 ? "You" : (p.ownerName ?? "—")}
                   </td>
                 )}
+                <td className="text-muted text-sm" title="First seen by crate-sync (Spotify does not expose playlist creation dates)">
+                  {formatDate(p.createdAt)}
+                </td>
+                <td className="text-muted text-sm" title="Last change detected (snapshot/meta)">
+                  {formatDate(p.updatedAt)}
+                </td>
                 <td className="text-muted text-sm">{formatDate(p.lastSynced)}</td>
               </tr>
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={ownership === "own" ? 5 : 6} className="text-muted">
+                <td colSpan={ownership === "own" ? 7 : 8} className="text-muted">
                   {search || ownership !== "own"
                     ? "No playlists match your filters."
                     : <>No playlists. Run <code>crate-sync db sync</code> to import from Spotify.</>}
