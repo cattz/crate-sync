@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { eq, and, inArray } from "drizzle-orm";
 import * as schema from "../db/schema.js";
 import type { getDb } from "../db/client.js";
@@ -123,4 +124,90 @@ export function cleanupSupersededPendingMatches(
   }
 
   return { cleaned: superseded.length };
+}
+
+/**
+ * Reconcile a playlist's completed downloads against the live Lexicon
+ * library. For done downloads whose track no longer has a live confirmed
+ * lexicon match:
+ *
+ * - file still on disk → leave it (Lexicon re-imports from Incoming; the
+ *   next match run re-links it) — counted as awaitingImport.
+ * - file gone → the acquisition is lost; flip the row back to `wishlisted`
+ *   (fresh retry budget, due immediately) so the pipeline re-downloads.
+ *
+ * fileExists is injectable for tests.
+ */
+export function reconcilePlaylistDownloads(
+  db: ReturnType<typeof getDb>,
+  playlistId: string,
+  liveLexiconIds: Set<string>,
+  fileExists: (p: string) => boolean = existsSync,
+): { requeued: number; awaitingImport: number } {
+  const doneRows = db
+    .select({
+      id: schema.downloads.id,
+      trackId: schema.downloads.trackId,
+      filePath: schema.downloads.filePath,
+    })
+    .from(schema.downloads)
+    .where(
+      and(
+        eq(schema.downloads.playlistId, playlistId),
+        eq(schema.downloads.status, "done"),
+      ),
+    )
+    .all();
+
+  if (doneRows.length === 0) return { requeued: 0, awaitingImport: 0 };
+
+  const confirmed = db
+    .select({
+      sourceId: schema.matches.sourceId,
+      targetId: schema.matches.targetId,
+    })
+    .from(schema.matches)
+    .where(
+      and(
+        eq(schema.matches.targetType, "lexicon"),
+        eq(schema.matches.status, "confirmed"),
+      ),
+    )
+    .all();
+  const sourcesWithLiveConfirmed = new Set(
+    confirmed
+      .filter((m) => liveLexiconIds.has(String(m.targetId)))
+      .map((m) => m.sourceId),
+  );
+
+  let requeued = 0;
+  let awaitingImport = 0;
+
+  for (const dl of doneRows) {
+    if (sourcesWithLiveConfirmed.has(dl.trackId)) continue;
+
+    if (dl.filePath && fileExists(dl.filePath)) {
+      awaitingImport++;
+      continue;
+    }
+
+    db.update(schema.downloads)
+      .set({
+        status: "wishlisted",
+        wishlistRetries: 0,
+        nextRetryAt: Date.now(),
+        error: "Re-queued by playlist re-scan: file and Lexicon entry gone",
+        completedAt: null,
+        filePath: null,
+      })
+      .where(eq(schema.downloads.id, dl.id))
+      .run();
+    requeued++;
+  }
+
+  if (requeued > 0 || awaitingImport > 0) {
+    log.info(`Reconciled playlist downloads`, { playlistId, requeued, awaitingImport });
+  }
+
+  return { requeued, awaitingImport };
 }

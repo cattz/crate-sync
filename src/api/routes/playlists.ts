@@ -7,10 +7,10 @@ import { LexiconService } from "../../services/lexicon-service.js";
 import { pushPlaylist } from "../../services/spotify-push.js";
 import { repairPlaylist, acceptRepair } from "../../services/repair-service.js";
 import { parseM3U, parseCSV, parseTXT, type ImportFormat } from "../../services/playlist-import.js";
-import { revalidateLexiconMatches, cleanupSupersededPendingMatches } from "../../services/match-health.js";
+import { revalidateLexiconMatches, cleanupSupersededPendingMatches, reconcilePlaylistDownloads } from "../../services/match-health.js";
 import { playlists, playlistTracks, tracks, matches } from "../../db/schema.js";
 import { eq, and, sql, inArray } from "drizzle-orm";
-import { emitJobEvent } from "../../jobs/runner.js";
+import { emitJobEvent, createJob } from "../../jobs/runner.js";
 
 export const playlistRoutes = new Hono();
 
@@ -480,6 +480,46 @@ playlistRoutes.post("/:id/push", async (c) => {
   });
 
   return c.json(summary);
+});
+
+// POST /api/playlists/:id/rescan — reconcile this playlist with the live
+// Lexicon library: reset stale matches, clean phantom pendings, re-queue
+// downloads whose file AND Lexicon entry are gone, then re-match + re-tag.
+playlistRoutes.post("/:id/rescan", async (c) => {
+  const config = loadConfig();
+  const svc = getService();
+  const db = getDb();
+  const playlist = svc.getPlaylist(c.req.param("id"));
+
+  if (!playlist) return c.json({ error: "Playlist not found" }, 404);
+
+  const lexicon = new LexiconService(config.lexicon);
+  const liveIds = new Set((await lexicon.getTracks()).map((t) => String(t.id)));
+
+  const heal = revalidateLexiconMatches(db, liveIds);
+  const cleanup = cleanupSupersededPendingMatches(db, liveIds);
+  const reconcile = reconcilePlaylistDownloads(db, playlist.id, liveIds);
+
+  // Re-match + re-tag the playlist (handler also re-runs phantom cleanup)
+  createJob({
+    type: "lexicon_match",
+    status: "queued",
+    priority: 3,
+    payload: JSON.stringify({ playlistId: playlist.id, playlistName: playlist.name }),
+  });
+
+  // Kick the wishlist so re-queued tracks start downloading now
+  if (reconcile.requeued > 0) {
+    createJob({ type: "wishlist_run", status: "queued", priority: 3 });
+  }
+
+  return c.json({
+    ok: true,
+    staleMatchesReset: heal.invalidated,
+    phantomsCleaned: cleanup.cleaned,
+    requeuedForDownload: reconcile.requeued,
+    awaitingLexiconImport: reconcile.awaitingImport,
+  });
 });
 
 // POST /api/playlists/:id/lexicon — create Lexicon playlist from Spotify playlist

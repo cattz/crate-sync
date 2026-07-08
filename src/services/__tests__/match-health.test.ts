@@ -10,6 +10,7 @@ import * as schema from "../../db/schema.js";
 import {
   revalidateLexiconMatches,
   cleanupSupersededPendingMatches,
+  reconcilePlaylistDownloads,
 } from "../match-health.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
@@ -179,5 +180,87 @@ describe("cleanupSupersededPendingMatches", () => {
     expect(remaining).toHaveLength(1);
     expect(remaining[0].targetId).toBe("6727");
     expect(remaining[0].status).toBe("confirmed");
+  });
+});
+
+describe("reconcilePlaylistDownloads", () => {
+  function seedPlaylist(): string {
+    const id = crypto.randomUUID();
+    db.insert(schema.playlists).values({ id, name: "PL" }).run();
+    return id;
+  }
+
+  function seedDone(playlistId: string, sourceId: string, filePath: string): string {
+    const id = crypto.randomUUID();
+    db.insert(schema.downloads)
+      .values({
+        id,
+        trackId: sourceId,
+        playlistId,
+        status: "done",
+        origin: "not_found",
+        filePath,
+        completedAt: Date.now(),
+        createdAt: Date.now(),
+      })
+      .run();
+    return id;
+  }
+
+  function getDownload(id: string) {
+    return db.select().from(schema.downloads).all().find((d) => d.id === id)!;
+  }
+
+  it("re-queues done rows whose file and Lexicon presence are both gone", () => {
+    const playlistId = seedPlaylist();
+    const sourceId = seedTrack();
+    seedMatch({ sourceId, targetId: "5180", status: "confirmed" }); // dead target
+    const dl = seedDone(playlistId, sourceId, "/gone/file.flac");
+
+    const result = reconcilePlaylistDownloads(db, playlistId, new Set(["6727"]), () => false);
+
+    expect(result).toEqual({ requeued: 1, awaitingImport: 0 });
+    const row = getDownload(dl);
+    expect(row.status).toBe("wishlisted");
+    expect(row.wishlistRetries).toBe(0);
+    expect(row.nextRetryAt).toBeLessThanOrEqual(Date.now());
+    expect(row.filePath).toBeNull();
+  });
+
+  it("leaves rows whose file is still on disk (awaiting Lexicon re-import)", () => {
+    const playlistId = seedPlaylist();
+    const sourceId = seedTrack();
+    const dl = seedDone(playlistId, sourceId, "/still/here.flac");
+
+    const result = reconcilePlaylistDownloads(db, playlistId, new Set(), () => true);
+
+    expect(result).toEqual({ requeued: 0, awaitingImport: 1 });
+    expect(getDownload(dl).status).toBe("done");
+  });
+
+  it("does not touch rows whose track has a live confirmed match", () => {
+    const playlistId = seedPlaylist();
+    const sourceId = seedTrack();
+    seedMatch({ sourceId, targetId: "6727", status: "confirmed" }); // live
+    const dl = seedDone(playlistId, sourceId, "/gone/file.flac");
+
+    const result = reconcilePlaylistDownloads(db, playlistId, new Set(["6727"]), () => false);
+
+    expect(result).toEqual({ requeued: 0, awaitingImport: 0 });
+    expect(getDownload(dl).status).toBe("done");
+  });
+
+  it("scopes to the given playlist only", () => {
+    const target = seedPlaylist();
+    const other = seedPlaylist();
+    const s1 = seedTrack();
+    const s2 = seedTrack();
+    seedDone(target, s1, "/gone/a.flac");
+    const otherDl = seedDone(other, s2, "/gone/b.flac");
+
+    const result = reconcilePlaylistDownloads(db, target, new Set(), () => false);
+
+    expect(result.requeued).toBe(1);
+    expect(getDownload(otherDl).status).toBe("done");
   });
 });

@@ -32,6 +32,8 @@ export const api = {
     request<{ ok: boolean; added: number; updated: number; removed: number }>(`/playlists/${id}/pull`, { method: "POST" }),
   createLexiconPlaylist: (id: string) =>
     request<LexiconPlaylistResult>(`/playlists/${id}/lexicon`, { method: "POST" }),
+  rescanPlaylist: (id: string) =>
+    request<RescanResult>(`/playlists/${id}/rescan`, { method: "POST" }),
   updatePlaylistMeta: (id: string, meta: PlaylistMeta) =>
     request<{ ok: boolean }>(`/playlists/${id}`, { method: "PATCH", body: JSON.stringify(meta) }),
   mergePlaylists: (params: MergePlaylistsParams) =>
@@ -417,6 +419,14 @@ export interface JobListResponse {
 export interface JobStats {
   byStatus: Record<string, number>;
   byType: Record<string, number>;
+}
+
+export interface RescanResult {
+  ok: boolean;
+  staleMatchesReset: number;
+  phantomsCleaned: number;
+  requeuedForDownload: number;
+  awaitingLexiconImport: number;
 }
 
 export interface LexiconPlaylistResult {

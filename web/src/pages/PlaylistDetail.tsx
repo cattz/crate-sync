@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useMutation } from "@tanstack/react-query";
 import { useParams, Link, useNavigate, useSearchParams } from "react-router";
 import { usePlaylist, usePlaylistTracks, usePlaylists, useStartSync, useRenamePlaylist, useDeletePlaylist, usePushPlaylist, usePullPlaylist, useUpdatePlaylistMeta, useCreateLexiconPlaylist, useRepairPlaylist, useAcceptRepair } from "../api/hooks.js";
 import { api, type TrackStatus, type RepairReport } from "../api/client.js";
@@ -66,6 +67,7 @@ export function PlaylistDetail() {
   const push = usePushPlaylist();
   const pull = usePullPlaylist();
   const createLexicon = useCreateLexiconPlaylist();
+  const rescan = useMutation({ mutationFn: (pid: string) => api.rescanPlaylist(pid) });
   const updateMeta = useUpdatePlaylistMeta();
   const { data: allPlaylists } = usePlaylists();
 
@@ -253,7 +255,7 @@ export function PlaylistDetail() {
   }, [tracks]);
 
   // Disable all action buttons when any operation is in progress
-  const anyBusy = pull.isPending || push.isPending || repair.isPending || startSync.isPending || createLexicon.isPending;
+  const anyBusy = pull.isPending || push.isPending || repair.isPending || startSync.isPending || createLexicon.isPending || rescan.isPending;
 
   const handleRepair = useCallback(async () => {
     if (!id) return;
@@ -394,6 +396,13 @@ export function PlaylistDetail() {
             {createLexicon.isPending ? "Creating..." : "Create Lexicon Playlist"}
           </button>
           <button
+            onClick={() => rescan.mutate(playlist.id)}
+            disabled={anyBusy}
+            title="Reconcile with Lexicon: reset stale matches, re-queue lost downloads, re-match and re-tag"
+          >
+            {rescan.isPending ? "Re-scanning..." : "Re-scan"}
+          </button>
+          <button
             onClick={() => { setNewName(playlist.name); setRenameOpen(true); }}
             disabled={anyBusy || playlist.isOwned === 0}
           >
@@ -446,6 +455,17 @@ export function PlaylistDetail() {
       {createLexicon.isError && (
         <div className="text-sm" style={{ color: "var(--danger)", marginBottom: "0.5rem" }}>
           Lexicon playlist failed: {createLexicon.error.message}
+        </div>
+      )}
+      {rescan.isSuccess && (
+        <div className="text-sm" style={{ color: "var(--accent)", marginBottom: "0.5rem" }}>
+          Re-scan: {rescan.data.staleMatchesReset} stale matches reset, {rescan.data.phantomsCleaned} phantoms cleaned,{" "}
+          {rescan.data.requeuedForDownload} re-queued for download, {rescan.data.awaitingLexiconImport} awaiting Lexicon import — re-match queued
+        </div>
+      )}
+      {rescan.isError && (
+        <div className="text-sm" style={{ color: "var(--danger)", marginBottom: "0.5rem" }}>
+          Re-scan failed: {rescan.error.message}
         </div>
       )}
 
