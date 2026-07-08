@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useDownloads, useWishlistRun, useClearDownloads, useDeleteDownloadFile, useCleanEmptyDirs, useRescueOrphanDownloads } from "../api/hooks.js";
+import { useDownloads, useWishlistRun, useClearDownloads, useDeleteDownloadFile, useCleanEmptyDirs, useRescueOrphanDownloads, useVerifyLibrary } from "../api/hooks.js";
 import { api } from "../api/client.js";
 import type { DownloadWithTrack } from "../api/client.js";
 
@@ -189,6 +189,7 @@ export function Downloads() {
   const deleteFile = useDeleteDownloadFile();
   const cleanDirs = useCleanEmptyDirs();
   const rescue = useRescueOrphanDownloads();
+  const verify = useVerifyLibrary();
   const progressMap = useDownloadProgress();
 
   if (isLoading) return <p className="text-muted">Loading downloads...</p>;
@@ -236,6 +237,17 @@ export function Downloads() {
               : rescue.isSuccess
                 ? `Queued (job ${rescue.data.jobId.slice(0, 8)})`
                 : "Rescue Orphans"}
+          </button>
+          <button
+            onClick={() => verify.mutate("unverified")}
+            disabled={verify.isPending}
+            title="Re-check placed files against their Spotify tracks; failures go to Review"
+          >
+            {verify.isPending
+              ? "Verifying..."
+              : verify.isSuccess
+                ? `Queued (job ${verify.data.jobId.slice(0, 8)})`
+                : "Verify Library"}
           </button>
           <button
             onClick={() => wishlist.mutate()}

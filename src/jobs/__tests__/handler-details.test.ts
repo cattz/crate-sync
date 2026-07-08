@@ -193,6 +193,7 @@ import { handleSpotifySync } from "../handlers/spotify-sync.js";
 import { handleOrphanRescue } from "../handlers/orphan-rescue.js";
 import { handleTransferCompleted, handleTransferFailed } from "../handlers/transfer-event.js";
 import { handleValidate } from "../handlers/validate.js";
+import { handleLibraryVerify } from "../handlers/library-verify.js";
 import { handleWishlistRun } from "../handlers/wishlist-run.js";
 import { existsSync, readdirSync } from "node:fs";
 
@@ -2207,6 +2208,165 @@ describe("Handler Details", () => {
         .get();
       const result = JSON.parse(updated!.result!);
       expect(result.searchesCreated).toBe(1);
+    });
+  });
+
+  // =========================================================================
+  // library-verify handler (bg57)
+  // =========================================================================
+  describe("handleLibraryVerify", () => {
+    function seedDoneDownload(trackId: string, playlistId: string, overrides: Partial<schema.NewDownload> = {}) {
+      return seedDownload({
+        trackId,
+        playlistId,
+        status: "done",
+        filePath: `/tmp/lexicon/TestPL/${trackId}.flac`,
+        slskdUsername: "user1",
+        slskdFilename: `@@user1\\music\\${trackId}.flac`,
+        completedAt: Date.now(),
+        ...overrides,
+      });
+    }
+
+    it("completes with zero counts when nothing to verify", async () => {
+      const job = makeJob({ type: "library_verify" });
+      await handleLibraryVerify(job, TEST_CONFIG);
+
+      const updated = testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get();
+      expect(updated!.status).toBe("done");
+      expect(JSON.parse(updated!.result!).scanned).toBe(0);
+    });
+
+    it("passed verdicts persist on the row and create no review match", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      const dlId = seedDoneDownload(trackIds[0], playlistId);
+      vi.mocked(existsSync).mockReturnValue(true);
+      mockVerifyDownload.mockResolvedValue(passVerdict);
+
+      const job = makeJob({ type: "library_verify", payload: JSON.stringify({ scope: "all" }) });
+      await handleLibraryVerify(job, TEST_CONFIG);
+
+      const dl = testDb.select().from(schema.downloads).where(eq(schema.downloads.id, dlId)).get();
+      expect(dl!.verifyStatus).toBe("passed");
+      expect(dl!.verifyScore).toBe(0.9);
+      expect(testDb.select().from(schema.matches).all()).toHaveLength(0);
+
+      // recordRejection must be disabled for verify runs
+      expect(mockVerifyDownload).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.any(Object),
+        trackIds[0],
+        expect.any(Object),
+        { recordRejection: false },
+      );
+    });
+
+    it("failed verdicts create a pending spotify->soulseek review match", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      const dlId = seedDoneDownload(trackIds[0], playlistId);
+      vi.mocked(existsSync).mockReturnValue(true);
+      mockVerifyDownload.mockResolvedValue({
+        ...failVerdict,
+        detail: { ...failVerdict.detail, winner: { title: "Wrong Song", artist: "Wrong Artist" } },
+      });
+
+      const job = makeJob({ type: "library_verify", payload: JSON.stringify({ scope: "all" }) });
+      await handleLibraryVerify(job, TEST_CONFIG);
+
+      const dl = testDb.select().from(schema.downloads).where(eq(schema.downloads.id, dlId)).get();
+      expect(dl!.verifyStatus).toBe("failed");
+      // Status stays done — the file is still placed; only review can change that
+      expect(dl!.status).toBe("done");
+
+      const matches = testDb.select().from(schema.matches).all();
+      expect(matches).toHaveLength(1);
+      expect(matches[0].sourceType).toBe("spotify");
+      expect(matches[0].sourceId).toBe(trackIds[0]);
+      expect(matches[0].targetType).toBe("soulseek");
+      expect(matches[0].targetId).toBe(dlId);
+      expect(matches[0].status).toBe("pending");
+      expect(matches[0].method).toBe("placed");
+      const meta = JSON.parse(matches[0].targetMeta!);
+      expect(meta.title).toBe("Wrong Song");
+      expect(meta.filePath).toContain("/tmp/lexicon/TestPL/");
+    });
+
+    it("missing files get a failed verdict but no review match, and verifyDownload is not called", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      const dlId = seedDoneDownload(trackIds[0], playlistId);
+      vi.mocked(existsSync).mockReturnValue(false);
+
+      const job = makeJob({ type: "library_verify", payload: JSON.stringify({ scope: "all" }) });
+      await handleLibraryVerify(job, TEST_CONFIG);
+
+      const dl = testDb.select().from(schema.downloads).where(eq(schema.downloads.id, dlId)).get();
+      expect(dl!.verifyStatus).toBe("failed");
+      expect(JSON.parse(dl!.verifyDetail!).reason).toContain("missing");
+      expect(testDb.select().from(schema.matches).all()).toHaveLength(0);
+      expect(mockVerifyDownload).not.toHaveBeenCalled();
+
+      const result = JSON.parse(
+        testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!.result!,
+      );
+      expect(result.missing).toBe(1);
+    });
+
+    it("scope 'unverified' skips rows that already carry a verdict", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+        { title: "Song B", artist: "Artist B" },
+      ]);
+      seedDoneDownload(trackIds[0], playlistId, { verifyStatus: "passed", verifiedAt: Date.now() });
+      seedDoneDownload(trackIds[1], playlistId);
+      vi.mocked(existsSync).mockReturnValue(true);
+      mockVerifyDownload.mockResolvedValue(passVerdict);
+
+      const job = makeJob({ type: "library_verify" }); // default scope: unverified
+      await handleLibraryVerify(job, TEST_CONFIG);
+
+      const result = JSON.parse(
+        testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!.result!,
+      );
+      expect(result.scanned).toBe(1);
+      expect(mockVerifyDownload).toHaveBeenCalledTimes(1);
+    });
+
+    it("NEVER touches files — no delete, no move (the data-loss scenario)", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      seedDoneDownload(trackIds[0], playlistId);
+      vi.mocked(existsSync).mockReturnValue(true);
+      mockVerifyDownload.mockResolvedValue(failVerdict);
+
+      const job = makeJob({ type: "library_verify", payload: JSON.stringify({ scope: "all" }) });
+      await handleLibraryVerify(job, TEST_CONFIG);
+
+      const fs = await import("node:fs");
+      expect(vi.mocked(fs.unlinkSync)).not.toHaveBeenCalled();
+      expect(vi.mocked(fs.renameSync)).not.toHaveBeenCalled();
+      expect(vi.mocked(fs.copyFileSync)).not.toHaveBeenCalled();
+      expect(mockMoveToPlaylistFolder).not.toHaveBeenCalled();
+    });
+
+    it("re-running upserts the existing review match instead of duplicating", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      seedDoneDownload(trackIds[0], playlistId);
+      vi.mocked(existsSync).mockReturnValue(true);
+      mockVerifyDownload.mockResolvedValue(failVerdict);
+
+      await handleLibraryVerify(makeJob({ type: "library_verify", payload: JSON.stringify({ scope: "all" }) }), TEST_CONFIG);
+      await handleLibraryVerify(makeJob({ type: "library_verify", payload: JSON.stringify({ scope: "all" }) }), TEST_CONFIG);
+
+      expect(testDb.select().from(schema.matches).all()).toHaveLength(1);
     });
   });
 });

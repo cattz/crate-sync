@@ -279,6 +279,20 @@ export function useRescueOrphanDownloads() {
   });
 }
 
+export function useVerifyLibrary() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (scope: "unverified" | "suspect" | "all" = "unverified") =>
+      api.verifyLibrary(scope),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["jobs"] });
+      qc.invalidateQueries({ queryKey: ["job-stats"] });
+      qc.invalidateQueries({ queryKey: ["downloads"] });
+      qc.invalidateQueries({ queryKey: ["review"] });
+    },
+  });
+}
+
 // Wishlist
 
 export function useWishlist() {

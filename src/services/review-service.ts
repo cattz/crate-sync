@@ -7,6 +7,7 @@ import type {
   IPlaylistRepository,
   IPlaylistTrackRepository,
   IDownloadRepository,
+  IRejectionRepository,
 } from "../ports/repositories.js";
 import type { Match } from "../db/schema.js";
 import { getDb } from "../db/client.js";
@@ -17,7 +18,9 @@ import {
   DrizzlePlaylistRepository,
   DrizzlePlaylistTrackRepository,
   DrizzleDownloadRepository,
+  DrizzleRejectionRepository,
 } from "../db/repositories/index.js";
+import { buildFileKey } from "./download-service.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -26,12 +29,18 @@ import {
 export interface PendingReview {
   matchId: string;
   spotifyTrack: TrackInfo;
+  /** The proposed counterpart: a Lexicon track, or a placed file's metadata. */
   lexiconTrack: TrackInfo;
   score: number;
   confidence: string;
   method: string;
   playlistName: string;
   parkedAt: number;
+  /** "lexicon" for sync matches; "soulseek" for placed-file verification (bg57). */
+  targetType: "lexicon" | "soulseek";
+  /** For placed-file reviews: where the file lives and why it was flagged. */
+  filePath?: string;
+  note?: string;
 }
 
 export interface ReviewStats {
@@ -52,6 +61,8 @@ export interface ReviewServiceDeps {
   playlists: IPlaylistRepository;
   playlistTracks: IPlaylistTrackRepository;
   downloads: IDownloadRepository;
+  /** Optional: rejection memory, written when a placed file is rejected (bg57). */
+  rejections?: IRejectionRepository;
 }
 
 // ---------------------------------------------------------------------------
@@ -65,6 +76,7 @@ export class ReviewService {
   private playlistRepo: IPlaylistRepository;
   private playlistTrackRepo: IPlaylistTrackRepository;
   private downloadRepo: IDownloadRepository;
+  private rejectionRepo?: IRejectionRepository;
 
   constructor(
     private config: Config,
@@ -76,6 +88,7 @@ export class ReviewService {
     this.playlistRepo = deps.playlists;
     this.playlistTrackRepo = deps.playlistTracks;
     this.downloadRepo = deps.downloads;
+    this.rejectionRepo = deps.rejections;
   }
 
   /** Create a ReviewService from a raw DB handle (convenience factory). */
@@ -88,6 +101,7 @@ export class ReviewService {
       playlists: new DrizzlePlaylistRepository(database),
       playlistTracks: new DrizzlePlaylistTrackRepository(database),
       downloads: new DrizzleDownloadRepository(database),
+      rejections: new DrizzleRejectionRepository(database),
     });
   }
 
@@ -113,7 +127,7 @@ export class ReviewService {
       this.matchLabels.deleteByMatchId(match.id);
       this.matchLabels.insert({
         label,
-        context: "lexicon",
+        context: match.targetType === "soulseek" ? "post-download" : "lexicon",
         trackId: match.sourceId,
         expected: JSON.stringify(expected),
         candidate: match.targetMeta ?? JSON.stringify({ title: "", artist: "" }),
@@ -133,8 +147,12 @@ export class ReviewService {
    * Sorted by parkedAt ASC (FIFO).
    */
   async getPending(playlistId?: string): Promise<PendingReview[]> {
-    // Get all pending spotify→lexicon matches
-    let matchRows = this.matches.findByStatus("pending", "spotify", "lexicon");
+    // Pending spotify→lexicon sync matches + spotify→soulseek placed-file
+    // verifications (bg57) reviewed through the same flow
+    let matchRows = [
+      ...this.matches.findByStatus("pending", "spotify", "lexicon"),
+      ...this.matches.findByStatus("pending", "spotify", "soulseek"),
+    ];
 
     // Filter by playlist if provided
     if (playlistId) {
@@ -163,16 +181,23 @@ export class ReviewService {
         uri: trackRow.spotifyUri ?? undefined,
       };
 
-      // Build lexicon track from stored target metadata
+      // Build counterpart track from stored target metadata
       let lexiconTrack: TrackInfo;
+      let filePath: string | undefined;
+      let note: string | undefined;
       if (match.targetMeta) {
-        const meta = JSON.parse(match.targetMeta) as Partial<TrackInfo>;
+        const meta = JSON.parse(match.targetMeta) as Partial<TrackInfo> & {
+          filePath?: string;
+          verifyReason?: string;
+        };
         lexiconTrack = {
           title: meta.title ?? "",
           artist: meta.artist ?? "",
           album: meta.album,
           durationMs: meta.durationMs,
         };
+        filePath = meta.filePath;
+        note = meta.verifyReason;
       } else {
         lexiconTrack = { title: "", artist: "" };
       }
@@ -190,6 +215,9 @@ export class ReviewService {
         method: match.method,
         playlistName,
         parkedAt: match.parkedAt ?? 0,
+        targetType: match.targetType === "soulseek" ? "soulseek" : "lexicon",
+        filePath,
+        note,
       });
     }
 
@@ -213,6 +241,20 @@ export class ReviewService {
 
     this.matches.updateStatus(matchId, "confirmed");
     this.recordLabel(match, "confirmed_good");
+
+    // Placed-file verification (bg57): a confirm means "this file IS the
+    // track" — settle the download's verdict manually.
+    if (match.targetType === "soulseek") {
+      try {
+        this.downloadRepo.updateFields(match.targetId, {
+          verifyStatus: "passed",
+          verifyMethod: "manual",
+          verifiedAt: Date.now(),
+        });
+      } catch {
+        // Verdict bookkeeping must not block the confirm
+      }
+    }
   }
 
   /** Reject a single pending match and auto-queue a download. Idempotent on already-rejected. */
@@ -234,6 +276,31 @@ export class ReviewService {
     // Label with the ORIGINAL method/score — the false positive being
     // recorded is the matcher's decision, not the manual override.
     this.recordLabel(match, "false_positive");
+
+    // Placed-file verification (bg57): the user says this file is NOT the
+    // track. Settle the verdict, remember the source file so re-search never
+    // picks it again, and fall through to the re-download queue below.
+    // The file itself is NEVER deleted here — only through the downloads UI.
+    if (match.targetType === "soulseek") {
+      try {
+        this.downloadRepo.updateFields(match.targetId, {
+          verifyStatus: "failed",
+          verifyMethod: "manual",
+          verifiedAt: Date.now(),
+        });
+        const dl = this.downloadRepo.findById(match.targetId);
+        if (dl?.slskdUsername && dl.slskdFilename && this.rejectionRepo) {
+          this.rejectionRepo.insert({
+            trackId: match.sourceId,
+            context: "soulseek_download",
+            fileKey: buildFileKey(dl.slskdUsername, dl.slskdFilename),
+            reason: "User rejected placed file in review",
+          });
+        }
+      } catch {
+        // Verdict bookkeeping must not block the reject
+      }
+    }
 
     // Auto-queue download — use try/catch to avoid duplicates
     try {

@@ -307,6 +307,115 @@ describe("ReviewService", () => {
   });
 
   // =========================================================================
+  // placed-file reviews (bg57 — spotify→soulseek matches from library_verify)
+  // =========================================================================
+  describe("placed-file reviews (bg57)", () => {
+    function seedPlacedReview(trackId: string) {
+      const downloadId = crypto.randomUUID();
+      const now = Date.now();
+      db.insert(schema.downloads)
+        .values({
+          id: downloadId,
+          trackId,
+          status: "done",
+          origin: "not_found",
+          filePath: "/tmp/lexicon/TestPL/file.flac",
+          slskdUsername: "user1",
+          slskdFilename: "@@user1\\music\\file.flac",
+          verifyStatus: "suspect",
+          createdAt: now,
+        })
+        .run();
+
+      const matchId = crypto.randomUUID();
+      db.insert(schema.matches)
+        .values({
+          id: matchId,
+          sourceType: "spotify",
+          sourceId: trackId,
+          targetType: "soulseek",
+          targetId: downloadId,
+          score: 0.55,
+          confidence: "review",
+          method: "placed",
+          status: "pending",
+          targetMeta: JSON.stringify({
+            title: "Wrong Song",
+            artist: "Wrong Artist",
+            filePath: "/tmp/lexicon/TestPL/file.flac",
+            verifyReason: "Passed within 0.1 of threshold",
+          }),
+          parkedAt: now,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .run();
+      return { matchId, downloadId };
+    }
+
+    it("getPending includes placed-file reviews with targetType, filePath and note", async () => {
+      const trackId = seedTrack(db, "My Song", "My Artist");
+      seedPlacedReview(trackId);
+
+      const pending = await svc.getPending();
+      expect(pending).toHaveLength(1);
+      expect(pending[0].targetType).toBe("soulseek");
+      expect(pending[0].filePath).toBe("/tmp/lexicon/TestPL/file.flac");
+      expect(pending[0].note).toContain("threshold");
+      expect(pending[0].lexiconTrack.title).toBe("Wrong Song");
+    });
+
+    it("confirm settles the download verdict as manually passed", async () => {
+      const trackId = seedTrack(db, "My Song", "My Artist");
+      const { matchId, downloadId } = seedPlacedReview(trackId);
+
+      await svc.confirm(matchId);
+
+      const dl = db.select().from(schema.downloads).where(eq(schema.downloads.id, downloadId)).get();
+      expect(dl!.verifyStatus).toBe("passed");
+      expect(dl!.verifyMethod).toBe("manual");
+      expect(dl!.status).toBe("done");
+
+      const labels = db.select().from(schema.matchLabels).all();
+      expect(labels).toHaveLength(1);
+      expect(labels[0].label).toBe("confirmed_good");
+      expect(labels[0].context).toBe("post-download");
+    });
+
+    it("reject fails the verdict, records rejection memory, labels, and re-queues", async () => {
+      const trackId = seedTrack(db, "My Song", "My Artist");
+      const { matchId, downloadId } = seedPlacedReview(trackId);
+
+      await svc.reject(matchId);
+
+      const dl = db.select().from(schema.downloads).where(eq(schema.downloads.id, downloadId)).get();
+      expect(dl!.verifyStatus).toBe("failed");
+      expect(dl!.verifyMethod).toBe("manual");
+      // File path untouched — deletion only happens through the downloads UI
+      expect(dl!.filePath).toBe("/tmp/lexicon/TestPL/file.flac");
+
+      const rejections = db.select().from(schema.rejections).all();
+      expect(rejections).toHaveLength(1);
+      expect(rejections[0].trackId).toBe(trackId);
+      expect(rejections[0].fileKey).toBe("user1:@@user1\\music\\file.flac");
+      expect(rejections[0].expiresAt).toBeNull(); // permanent
+
+      const labels = db.select().from(schema.matchLabels).all();
+      expect(labels[0].label).toBe("false_positive");
+      expect(labels[0].context).toBe("post-download");
+
+      // Re-download queued
+      const requeued = db
+        .select()
+        .from(schema.downloads)
+        .where(eq(schema.downloads.origin, "review_rejected"))
+        .all();
+      expect(requeued).toHaveLength(1);
+      expect(requeued[0].status).toBe("pending");
+    });
+  });
+
+  // =========================================================================
   // match labels corpus (bg58)
   // =========================================================================
   describe("match labels (bg58)", () => {

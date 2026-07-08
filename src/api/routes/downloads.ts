@@ -117,6 +117,28 @@ downloadRoutes.post("/rescue", (c) => {
   return c.json({ ok: true, jobId: job.id });
 });
 
+// POST /api/downloads/verify — re-verify placed downloads against their
+// tracks (bg57). Body: { playlistId?, scope?: "unverified"|"suspect"|"all" }.
+// Writes verdicts and routes failures/suspects to review; never touches files.
+downloadRoutes.post("/verify", async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const scope = ["unverified", "suspect", "all"].includes(body.scope)
+    ? body.scope
+    : "unverified";
+
+  const job = createJob({
+    type: "library_verify",
+    status: "queued",
+    priority: 2,
+    payload: JSON.stringify({
+      playlistId: typeof body.playlistId === "string" ? body.playlistId : undefined,
+      scope,
+    }),
+  });
+
+  return c.json({ ok: true, jobId: job.id, scope });
+});
+
 // GET /api/downloads/wishlist — wishlisted downloads with track + playlist info
 downloadRoutes.get("/wishlist", (c) => {
   const db = getDb();

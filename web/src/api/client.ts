@@ -105,6 +105,11 @@ export const api = {
     request<{ removed: number }>("/downloads/clean-empty-dirs", { method: "POST" }),
   rescueOrphanDownloads: () =>
     request<{ ok: boolean; jobId: string }>("/downloads/rescue", { method: "POST" }),
+  verifyLibrary: (scope: "unverified" | "suspect" | "all" = "unverified") =>
+    request<{ ok: boolean; jobId: string; scope: string }>("/downloads/verify", {
+      method: "POST",
+      body: JSON.stringify({ scope }),
+    }),
 
   // Wishlist
   getWishlist: () => request<WishlistItem[]>("/downloads/wishlist"),
@@ -274,6 +279,10 @@ export interface PendingReviewItem {
   method: string;
   playlistName: string;
   parkedAt: number;
+  /** "lexicon" for sync matches; "soulseek" for placed-file verification. */
+  targetType?: "lexicon" | "soulseek";
+  filePath?: string;
+  note?: string;
 }
 
 export interface ReviewStats {

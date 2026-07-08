@@ -13,6 +13,7 @@ import { handleValidate } from "./handlers/validate.js";
 import { handleLexiconTag } from "./handlers/lexicon-tag.js";
 import { handleWishlistRun } from "./handlers/wishlist-run.js";
 import { handleOrphanRescue } from "./handlers/orphan-rescue.js";
+import { handleLibraryVerify } from "./handlers/library-verify.js";
 import {
   connectTransferHub,
   disconnectTransferHub,
@@ -39,6 +40,7 @@ const handlers: Record<string, JobHandler> = {
   lexicon_tag: handleLexiconTag,
   wishlist_run: handleWishlistRun,
   orphan_rescue: handleOrphanRescue,
+  library_verify: handleLibraryVerify,
 };
 
 /** Emit a job event for SSE listeners. */

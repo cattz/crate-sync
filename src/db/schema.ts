@@ -218,6 +218,7 @@ export const jobs = sqliteTable("jobs", {
       "lexicon_tag",
       "wishlist_run",
       "orphan_rescue",
+      "library_verify",
     ],
   }).notNull(),
   status: text("status", {

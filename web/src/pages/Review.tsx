@@ -140,6 +140,15 @@ function ReviewCard({ item }: { item: PendingReviewItem }) {
           {score}%
         </span>
         <span className="badge badge-gray">{item.method}</span>
+        {item.targetType === "soulseek" && (
+          <span
+            className="badge badge-yellow"
+            style={{ fontSize: "0.7rem" }}
+            title={item.filePath ? `${item.note ?? "Flagged by library verify"} — ${item.filePath}` : item.note}
+          >
+            placed file
+          </span>
+        )}
         <span className="text-muted text-sm">{formatRelativeTime(item.parkedAt)}</span>
         <span className="badge badge-blue" style={{ fontSize: "0.7rem" }}>{item.playlistName}</span>
         <div style={{ marginLeft: "auto" }} className="flex gap-1">

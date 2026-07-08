@@ -1,0 +1,185 @@
+import { existsSync } from "node:fs";
+import { eq, and, isNotNull, isNull, inArray } from "drizzle-orm";
+import type { Config } from "../../config.js";
+import type { Job } from "../../db/schema.js";
+import { getDb } from "../../db/client.js";
+import * as schema from "../../db/schema.js";
+import { DownloadService, verdictColumns } from "../../services/download-service.js";
+import { completeJob } from "../runner.js";
+import { createLogger } from "../../utils/logger.js";
+
+const log = createLogger("library-verify");
+
+export interface LibraryVerifyPayload {
+  /** Restrict to a single playlist. */
+  playlistId?: string;
+  /**
+   * Which done downloads to check:
+   * - "unverified" (default): rows without a verdict yet
+   * - "suspect": rows previously flagged suspect
+   * - "all": every done download with a file
+   */
+  scope?: "unverified" | "suspect" | "all";
+}
+
+/**
+ * Re-verify placed downloads against their track's current metadata (bg57).
+ *
+ * Writes fresh verify verdicts on the download rows and routes failures and
+ * suspects into the review flow as pending spotify→soulseek matches
+ * (method "placed"). NEVER touches files — deletion/replacement only happens
+ * through the reviewed rejection flow.
+ */
+export async function handleLibraryVerify(job: Job, config: Config): Promise<void> {
+  const payload: LibraryVerifyPayload = JSON.parse(job.payload ?? "{}");
+  const scope = payload.scope ?? "unverified";
+  const db = getDb();
+
+  const conditions = [
+    eq(schema.downloads.status, "done" as const),
+    isNotNull(schema.downloads.filePath),
+  ];
+  if (payload.playlistId) {
+    conditions.push(eq(schema.downloads.playlistId, payload.playlistId));
+  }
+  if (scope === "unverified") {
+    conditions.push(isNull(schema.downloads.verifyStatus));
+  } else if (scope === "suspect") {
+    conditions.push(eq(schema.downloads.verifyStatus, "suspect" as const));
+  }
+
+  const rows = db
+    .select()
+    .from(schema.downloads)
+    .where(and(...conditions))
+    .all();
+
+  if (rows.length === 0) {
+    completeJob(job.id, { scanned: 0, passed: 0, suspect: 0, failed: 0, missing: 0 });
+    return;
+  }
+
+  log.info(`Verifying ${rows.length} placed downloads`, { scope, playlistId: payload.playlistId });
+
+  const downloadService = DownloadService.fromDb(
+    db,
+    config.soulseek,
+    config.download,
+    config.lexicon,
+    config.matching,
+  );
+
+  const trackIds = Array.from(new Set(rows.map((r) => r.trackId)));
+  const tracks = db
+    .select()
+    .from(schema.tracks)
+    .where(inArray(schema.tracks.id, trackIds))
+    .all();
+  const trackById = new Map(tracks.map((t) => [t.id, t]));
+
+  let passed = 0;
+  let suspect = 0;
+  let failed = 0;
+  let missing = 0;
+
+  for (const dl of rows) {
+    const track = trackById.get(dl.trackId);
+    if (!track) continue;
+
+    const filePath = dl.filePath!;
+    if (!existsSync(filePath)) {
+      // Broken file, not a bad match — record the verdict, leave repair to
+      // the broken-tracks tooling. No review row.
+      db.update(schema.downloads)
+        .set({
+          verifyStatus: "failed",
+          verifyScore: null,
+          verifyMethod: null,
+          verifyDetail: JSON.stringify({ reason: "File missing on disk" }),
+          verifiedAt: Date.now(),
+        })
+        .where(eq(schema.downloads.id, dl.id))
+        .run();
+      missing++;
+      continue;
+    }
+
+    const slskdFile = {
+      filename: dl.slskdFilename ?? filePath,
+      username: dl.slskdUsername ?? "unknown",
+      size: 0,
+      code: "1",
+    };
+
+    // recordRejection: false — a verify verdict is a review candidate, not
+    // an enforcement decision. Rejection memory is written only when the
+    // user rejects the file in review.
+    const verdict = await downloadService.verifyDownload(
+      filePath,
+      {
+        title: track.title,
+        artist: track.artist,
+        album: track.album ?? undefined,
+        durationMs: track.durationMs,
+      },
+      dl.trackId,
+      slskdFile as any,
+      { recordRejection: false },
+    );
+
+    db.update(schema.downloads)
+      .set(verdictColumns(verdict))
+      .where(eq(schema.downloads.id, dl.id))
+      .run();
+
+    if (verdict.status === "passed") {
+      passed++;
+      continue;
+    }
+    if (verdict.status === "suspect") suspect++;
+    else failed++;
+
+    // Route to review: pending spotify→soulseek match, presented file vs track
+    const targetMeta = JSON.stringify({
+      title: verdict.detail.winner?.title ?? verdict.detail.tags?.title ?? "",
+      artist: verdict.detail.winner?.artist ?? verdict.detail.tags?.artist ?? "",
+      album: verdict.detail.winner?.album ?? verdict.detail.tags?.album,
+      durationMs: verdict.detail.winner?.durationMs,
+      filePath,
+      verifyStatus: verdict.status,
+      verifyReason: verdict.detail.reason,
+    });
+
+    db.insert(schema.matches)
+      .values({
+        sourceType: "spotify",
+        sourceId: dl.trackId,
+        targetType: "soulseek",
+        targetId: dl.id,
+        score: verdict.score ?? 0,
+        confidence: "review",
+        method: "placed",
+        status: "pending",
+        targetMeta,
+        breakdown: verdict.detail.breakdown ? JSON.stringify(verdict.detail.breakdown) : undefined,
+        parkedAt: Date.now(),
+      })
+      .onConflictDoUpdate({
+        target: [
+          schema.matches.sourceType,
+          schema.matches.sourceId,
+          schema.matches.targetType,
+          schema.matches.targetId,
+        ],
+        set: {
+          score: verdict.score ?? 0,
+          targetMeta,
+          updatedAt: Date.now(),
+        },
+      })
+      .run();
+  }
+
+  log.info(`Library verify complete`, { scanned: rows.length, passed, suspect, failed, missing });
+  completeJob(job.id, { scanned: rows.length, passed, suspect, failed, missing });
+}

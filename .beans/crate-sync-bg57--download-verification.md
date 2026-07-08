@@ -35,7 +35,7 @@ so bad auto-assigned matches accumulate silently in playlist folders.
   + 0.1), or whose winning candidate had an unknown artist, are marked
   `suspect` — still placed (behavior unchanged), but queued for verification.
 
-### 2. `library_verify` job (manual trigger + optional schedule)
+### 2. `library_verify` job (manual trigger + optional schedule) — DONE 2026-07-08
 
 - New job type `library_verify`: walks `downloads` with `status = done`
   (filterable by playlist / by `verifyStatus IS NULL` / by suspect), re-runs
