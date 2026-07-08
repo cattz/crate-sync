@@ -14,6 +14,9 @@ import { createLogger } from "../../utils/logger.js";
 
 const log = createLogger("search-handler");
 
+/** How many ranked candidates to hand to the download job for rotation. */
+const MAX_CANDIDATES = 5;
+
 interface SearchPayload {
   trackId: string;
   playlistId: string;
@@ -46,7 +49,7 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
 
   if (startIndex >= strategies.length) {
     // All strategies exhausted
-    failJob(job.id, `All ${strategies.length} search strategies exhausted`, false);
+    failJob(job.id, `All ${strategies.length} search strategies exhausted`);
     return;
   }
 
@@ -153,8 +156,19 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
   const { ranked, diagnostics, strategy, strategyLog } = await downloadService.searchAndRank(track, payload.trackId);
 
   if (ranked.length > 0 && ranked[0].score >= 0.3) {
-    // Found a good result — create download job
+    // Found results — pass the top candidates to the download job so a
+    // failed/timed-out attempt rotates to the next source without a
+    // full re-search.
     const best = ranked[0];
+    const candidates = ranked
+      .filter((r) => r.score >= 0.3)
+      .slice(0, MAX_CANDIDATES)
+      .map((r) => ({
+        filename: r.file.filename,
+        size: r.file.size,
+        username: r.file.username,
+        bitRate: r.file.bitRate,
+      }));
     createJob({
       type: "download",
       status: "queued",
@@ -166,12 +180,8 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
         artist: payload.artist,
         album: payload.album,
         durationMs: payload.durationMs,
-        file: {
-          filename: best.file.filename,
-          size: best.file.size,
-          username: best.file.username,
-          bitRate: best.file.bitRate,
-        },
+        candidates,
+        file: candidates[0],
         score: best.score,
         strategy,
       }),

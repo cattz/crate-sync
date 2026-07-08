@@ -62,7 +62,23 @@ const mockValidateDownload = vi.fn();
 const mockMoveToPlaylistFolder = vi.fn();
 const mockSearchAndRank = vi.fn();
 const mockCleanupEmptyDirs = vi.fn().mockReturnValue(0);
-const mockRecordRejection = vi.fn().mockResolvedValue(undefined);
+// Write-through mock: records rejections in the real test DB so
+// candidate-rotation filtering behaves like production
+const mockRecordRejection = vi.fn(
+  async (trackId: string, fileKey: string, reason: string, expiresAt?: number) => {
+    testDb
+      .insert(schema.rejections)
+      .values({
+        trackId,
+        context: "soulseek_download",
+        fileKey,
+        reason,
+        expiresAt: expiresAt ?? null,
+      })
+      .onConflictDoNothing()
+      .run();
+  },
+);
 vi.mock("../../services/download-service.js", () => {
   function createMockInstance() {
     return {
@@ -456,6 +472,44 @@ describe("Handler Details", () => {
       );
     });
 
+    it("rotates to the next stored candidate on timeout instead of re-searching", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+
+      const longAgo = Date.now() - 900_000;
+      seedDownload({
+        trackId: trackIds[0],
+        playlistId,
+        slskdUsername: "user1",
+        slskdFilename: "@@user1\\music\\Song A.flac",
+        startedAt: longAgo,
+        createdAt: longAgo,
+        candidates: JSON.stringify([
+          { filename: "@@user1\\music\\Song A.flac", size: 1000, username: "user1" },
+          { filename: "@@user2\\music\\Song A.flac", size: 1200, username: "user2" },
+        ]),
+      });
+      mockFindDownloadedFile.mockReturnValue(null);
+
+      const job = makeJob({ type: "download_scan" });
+      await handleDownloadScan(job, TEST_CONFIG);
+
+      // Download job for the NEXT candidate — no re-search
+      const downloadJobs = testDb
+        .select().from(schema.jobs)
+        .where(eq(schema.jobs.type, "download")).all();
+      expect(downloadJobs.length).toBe(1);
+      const payload = JSON.parse(downloadJobs[0].payload!);
+      expect(payload.candidates.map((c: any) => c.username)).toEqual(["user2"]);
+      expect(payload.file.username).toBe("user2");
+
+      const searchJobs = testDb
+        .select().from(schema.jobs)
+        .where(eq(schema.jobs.type, "search")).all();
+      expect(searchJobs.length).toBe(0);
+    });
+
     it("timeout rejection is a cooldown, and scanner proceeds if cancel fails", async () => {
       const { trackIds, playlistId } = seedPlaylist("TestPL", [
         { title: "Song B", artist: "Artist B" },
@@ -573,6 +627,115 @@ describe("Handler Details", () => {
       expect(rows.length).toBe(2);
       const statuses = rows.map((r) => r.status).sort();
       expect(statuses).toEqual(["done", "downloading"]);
+    });
+
+    it("skips rejected candidates and downloads the next viable one", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      // u1's file was cooldown-rejected (e.g. earlier timeout)
+      testDb.insert(schema.rejections).values({
+        trackId: trackIds[0],
+        context: "soulseek_download",
+        fileKey: "u1:@@u1\\music\\Song A.flac",
+        reason: "Download timed out",
+        expiresAt: Date.now() + 3600_000,
+      }).run();
+      mockFindDownloadedFile.mockReturnValue(null);
+
+      const job = makeJob({
+        type: "download",
+        payload: JSON.stringify({
+          trackId: trackIds[0], playlistId,
+          title: "Song A", artist: "Artist A",
+          candidates: [
+            { filename: "@@u1\\music\\Song A.flac", size: 1000, username: "u1" },
+            { filename: "@@u2\\music\\Song A.flac", size: 1200, username: "u2" },
+          ],
+        }),
+      });
+      await handleDownload(job, TEST_CONFIG);
+
+      // u2 was picked; the stored candidate list excludes the rejected u1
+      const row = testDb.select().from(schema.downloads).all()[0];
+      expect(row.slskdUsername).toBe("u2");
+      expect(JSON.parse(row.candidates!).map((c: any) => c.username)).toEqual(["u2"]);
+      expect(mockSlskdDownload).toHaveBeenCalledWith(
+        "u2", "@@u2\\music\\Song A.flac", 1200, expect.any(String),
+      );
+    });
+
+    it("creates a search job when every candidate is rejected", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      testDb.insert(schema.rejections).values({
+        trackId: trackIds[0],
+        context: "soulseek_download",
+        fileKey: "u1:@@u1\\music\\Song A.flac",
+        reason: "validation_failed",
+      }).run();
+
+      const job = makeJob({
+        type: "download",
+        payload: JSON.stringify({
+          trackId: trackIds[0], playlistId,
+          title: "Song A", artist: "Artist A",
+          candidates: [
+            { filename: "@@u1\\music\\Song A.flac", size: 1000, username: "u1" },
+          ],
+        }),
+      });
+      await handleDownload(job, TEST_CONFIG);
+
+      // No download row; search job created instead
+      expect(testDb.select().from(schema.downloads).all().length).toBe(0);
+      const searchJobs = testDb
+        .select().from(schema.jobs)
+        .where(eq(schema.jobs.type, "search")).all();
+      expect(searchJobs.length).toBe(1);
+      const result = JSON.parse(
+        testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!.result!,
+      );
+      expect(result.rotatedTo).toBe("search");
+    });
+
+    it("picks a candidate from another user when the first is at the per-user limit", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+        { title: "Song B", artist: "Artist B" },
+        { title: "Song C", artist: "Artist C" },
+      ]);
+      seedDownload({
+        trackId: trackIds[0], playlistId, status: "downloading",
+        slskdUsername: "busyuser", slskdFilename: "@@busyuser\\a.flac",
+      });
+      seedDownload({
+        trackId: trackIds[1], playlistId, status: "downloading",
+        slskdUsername: "busyuser", slskdFilename: "@@busyuser\\b.flac",
+      });
+      mockFindDownloadedFile.mockReturnValue(null);
+
+      const job = makeJob({
+        type: "download",
+        payload: JSON.stringify({
+          trackId: trackIds[2], playlistId,
+          title: "Song C", artist: "Artist C",
+          candidates: [
+            { filename: "@@busyuser\\music\\Song C.flac", size: 1000, username: "busyuser" },
+            { filename: "@@calmuser\\music\\Song C.flac", size: 1100, username: "calmuser" },
+          ],
+        }),
+      });
+      await handleDownload(job, TEST_CONFIG);
+
+      // No deferral — the calm user's candidate was picked directly
+      const jobRow = testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get();
+      expect(jobRow!.status).toBe("done");
+      const dl = testDb
+        .select().from(schema.downloads)
+        .where(eq(schema.downloads.trackId, trackIds[2])).get();
+      expect(dl!.slskdUsername).toBe("calmuser");
     });
 
     it("defers via runAfter when the per-user limit is reached, without decaying priority", async () => {
@@ -918,6 +1081,51 @@ describe("Handler Details", () => {
       const dlPayload = JSON.parse(downloadJobs[0].payload!);
       expect(dlPayload.trackId).toBe("t1");
       expect(dlPayload.file.username).toBe("user1");
+    });
+
+    it("passes top candidates (max 5) to the download job for rotation", async () => {
+      const makeRanked = (username: string, score: number) => ({
+        file: {
+          filename: `@@${username}\\music\\Artist - Title.flac`,
+          size: 1000,
+          username,
+          bitRate: 320,
+        },
+        score,
+      });
+      mockSearchAndRank.mockResolvedValue({
+        ranked: [
+          makeRanked("u1", 0.95),
+          makeRanked("u2", 0.9),
+          makeRanked("u3", 0.85),
+          makeRanked("u4", 0.8),
+          makeRanked("u5", 0.75),
+          makeRanked("u6", 0.7),
+          makeRanked("low", 0.2), // below viability — must be excluded
+        ],
+        diagnostics: "",
+        strategy: "full",
+        strategyLog: [],
+      });
+
+      const job = makeJob({
+        type: "search",
+        payload: JSON.stringify({
+          trackId: "t1", playlistId: "p1", title: "Title", artist: "Artist", queryIndex: 0,
+        }),
+      });
+      await handleSearch(job, TEST_CONFIG);
+
+      const dlJob = testDb
+        .select()
+        .from(schema.jobs)
+        .where(eq(schema.jobs.type, "download"))
+        .get();
+      const dlPayload = JSON.parse(dlJob!.payload!);
+      expect(dlPayload.candidates.map((c: any) => c.username)).toEqual([
+        "u1", "u2", "u3", "u4", "u5",
+      ]);
+      expect(dlPayload.file.username).toBe("u1");
     });
 
     it("no results fails the job", async () => {
@@ -1482,6 +1690,40 @@ describe("Handler Details", () => {
       const payload = JSON.parse(searchJobs[0].payload!);
       expect(payload.trackId).toBe(trackIds[0]);
       expect(payload.playlistId).toBe(playlistId);
+    });
+
+    it("rotates to the next stored candidate instead of re-searching", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+
+      seedDownload({
+        trackId: trackIds[0],
+        playlistId,
+        slskdUsername: "user1",
+        slskdFilename: "@@user1\\music\\Song A.flac",
+        startedAt: Date.now(),
+        candidates: JSON.stringify([
+          { filename: "@@user1\\music\\Song A.flac", size: 1000, username: "user1" },
+          { filename: "@@user2\\music\\Song A.flac", size: 1200, username: "user2" },
+        ]),
+      });
+
+      await handleTransferFailed(
+        { ...baseFailedTransfer, username: "user1", filename: "@@user1\\music\\Song A.flac", exception: "Connection reset" },
+        TEST_CONFIG,
+      );
+
+      const downloadJobs = testDb
+        .select().from(schema.jobs)
+        .where(eq(schema.jobs.type, "download")).all();
+      expect(downloadJobs.length).toBe(1);
+      expect(JSON.parse(downloadJobs[0].payload!).file.username).toBe("user2");
+
+      const searchJobs = testDb
+        .select().from(schema.jobs)
+        .where(eq(schema.jobs.type, "search")).all();
+      expect(searchJobs.length).toBe(0);
     });
 
     it("records a cooldown rejection so the retry search skips the failed file", async () => {

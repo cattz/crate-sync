@@ -1,12 +1,15 @@
 import { eq, and, ne, sql, desc } from "drizzle-orm";
-import { join, basename } from "node:path";
-import { existsSync } from "node:fs";
 import type { Config } from "../../config.js";
 import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { DownloadService } from "../../services/download-service.js";
 import { SoulseekService } from "../../services/soulseek-service.js";
+import {
+  filterRejectedCandidates,
+  createNextAttemptJob,
+  type StoredCandidate,
+} from "../candidate-rotation.js";
 import { completeJob } from "../runner.js";
 import { createLogger } from "../../utils/logger.js";
 
@@ -23,46 +26,71 @@ interface DownloadPayload {
   artist: string;
   album?: string;
   durationMs?: number;
-  file: {
-    filename: string;
-    size: number;
-    username: string;
-    bitRate?: number;
-  };
-  score: number;
+  /** Ranked candidates for rotation. Older payloads carry only `file`. */
+  candidates?: StoredCandidate[];
+  file?: StoredCandidate;
+  score?: number;
   strategy?: string;
 }
 
 /**
  * Fire-and-forget download handler.
  *
- * Initiates the slskd transfer, checks if the file already exists on disk,
- * and either completes immediately (file found + valid) or records the
- * download as "downloading" for the background scanner to pick up.
+ * Picks the best viable candidate (skipping rejected files and users at the
+ * per-user limit), initiates the slskd transfer, checks if the file already
+ * exists on disk, and either completes immediately (file found + valid) or
+ * records the download as "downloading" for the background scanner.
  */
 export async function handleDownload(job: Job, config: Config): Promise<void> {
   const payload: DownloadPayload = JSON.parse(job.payload ?? "{}");
   const db = getDb();
 
-  const { username, filename, size } = payload.file;
+  // Candidate list — new payloads carry several; old ones just `file`
+  const allCandidates: StoredCandidate[] =
+    payload.candidates && payload.candidates.length > 0
+      ? payload.candidates
+      : payload.file
+        ? [payload.file]
+        : [];
 
-  // Per-user concurrency limit — avoid "Too many files" rejection from remote peers
-  const activeFromUser = db
-    .select({ count: sql<number>`count(*)` })
-    .from(schema.downloads)
-    .where(
-      and(
-        eq(schema.downloads.slskdUsername, username),
-        eq(schema.downloads.status, "downloading"),
-      ),
-    )
-    .get();
+  // Drop candidates rejected since the search ran (validation failures,
+  // timeout cooldowns)
+  const viable = filterRejectedCandidates(db, payload.trackId, allCandidates);
 
-  if ((activeFromUser?.count ?? 0) >= MAX_PER_USER) {
-    log.info(`Per-user limit reached (${MAX_PER_USER}), deferring download from ${username}`, {
-      username,
-      active: activeFromUser?.count,
-      filename,
+  if (viable.length === 0) {
+    // Nothing usable left — hand back to the search pipeline
+    createNextAttemptJob(db, payload, []);
+    completeJob(job.id, {
+      trackId: payload.trackId,
+      status: "no_viable_candidates",
+      rotatedTo: "search",
+    });
+    return;
+  }
+
+  // Per-user concurrency limit — avoid "Too many files" rejection from remote
+  // peers. With multiple candidates, prefer one from a user with a free slot
+  // instead of deferring.
+  const userAtLimit = (user: string): boolean => {
+    const active = db
+      .select({ count: sql<number>`count(*)` })
+      .from(schema.downloads)
+      .where(
+        and(
+          eq(schema.downloads.slskdUsername, user),
+          eq(schema.downloads.status, "downloading"),
+        ),
+      )
+      .get();
+    return (active?.count ?? 0) >= MAX_PER_USER;
+  };
+
+  const selected = viable.find((c) => !userAtLimit(c.username));
+
+  if (!selected) {
+    log.info(`All candidate users at per-user limit (${MAX_PER_USER}), deferring`, {
+      trackId: payload.trackId,
+      candidates: viable.length,
     });
     // Put the job back to queued with a delay — without runAfter the job is
     // re-claimed on the next 1s poll and spins until a slot frees up
@@ -76,6 +104,8 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
       .run();
     return; // Exit without calling completeJob — job is back in the queue
   }
+
+  const { username, filename, size } = selected;
 
   // Record download state. Reuse an existing non-done row for this
   // track+playlist instead of inserting a new one per attempt — retry
@@ -106,6 +136,9 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
     slskdFilename: filename,
     sourceId: "soulseek",
     sourceKey: `${username}:${filename}`,
+    // Persist the full viable list so the scanner / transfer-failed handler
+    // can rotate to the next candidate without a re-search
+    candidates: JSON.stringify(viable),
     startedAt: Date.now(),
     error: null,
     completedAt: null,
@@ -154,7 +187,7 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
     filename,
     size,
     username,
-    bitRate: payload.file.bitRate,
+    bitRate: selected.bitRate,
     sampleRate: undefined as number | undefined,
     bitDepth: undefined as number | undefined,
     length: undefined as number | undefined,

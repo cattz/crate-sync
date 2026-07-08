@@ -10,7 +10,7 @@ import {
 import { DrizzleRejectionRepository } from "../../db/repositories/index.js";
 import type { SlskdHubTransfer } from "../../services/slskd-hub.js";
 import { createLogger } from "../../utils/logger.js";
-import { createJob } from "../runner.js";
+import { createNextAttemptJob, parseCandidates } from "../candidate-rotation.js";
 
 const log = createLogger("transfer-event");
 
@@ -210,7 +210,8 @@ export async function handleTransferFailed(
     expiresAt: Date.now() + TRANSIENT_REJECTION_COOLDOWN_MS,
   });
 
-  // Auto-retry: create a new search job for this track
+  // Auto-retry: rotate to the next stored candidate, or re-search when
+  // none remain (the just-rejected file is excluded by its cooldown)
   const track = db
     .select()
     .from(schema.tracks)
@@ -218,25 +219,23 @@ export async function handleTransferFailed(
     .get();
 
   if (track && dl.playlistId) {
-    createJob({
-      type: "search",
-      status: "queued",
-      priority: 3,
-      payload: JSON.stringify({
+    const created = createNextAttemptJob(
+      db,
+      {
         trackId: dl.trackId,
         playlistId: dl.playlistId,
         title: track.title,
         artist: track.artist,
         album: track.album,
         durationMs: track.durationMs,
-        queryIndex: 0,
-      }),
-    });
+      },
+      parseCandidates(dl.candidates),
+    );
 
-    log.info("Auto-retry: created search job for SignalR-failed download", {
+    log.info("Auto-retry after SignalR-failed download", {
       trackId: dl.trackId,
       title: track.title,
-      artist: track.artist,
+      via: created,
     });
   }
 }

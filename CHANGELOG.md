@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- **Multi-candidate download jobs (bg51)** — the search handler now hands the top 5 ranked candidates to the download job, and a new `candidates` column on `downloads` persists them. On timeout or SignalR failure the pipeline rotates directly to the next untried candidate (filtered against rejection memory) instead of burning a full re-search per attempt; only when all candidates are exhausted does it fall back to search → wishlist. The download handler also skips candidates rejected since the search ran, and when the top candidate's user is at the per-user limit it picks the next candidate from another user instead of deferring the whole job. Backward compatible with old single-`file` job payloads. Also fixed the search handler's `failJob` call passing a stale third argument.
 - **Uploader-quality ranking (bg50)** — Soulseek search results now carry `hasFreeUploadSlot`, `queueLength`, and `uploadSpeed` from the response envelope (previously discarded). Ranking still puts fuzzy score first, but near-ties (0.05 score bucket) are broken by free slot, then shorter queue, then higher upload speed — so a popular track with dozens of perfect-scoring sources picks one that will actually send the file instead of stalling behind a 500-deep queue. Missing fields (older slskd) degrade gracefully to score order.
 
 ### Fixed

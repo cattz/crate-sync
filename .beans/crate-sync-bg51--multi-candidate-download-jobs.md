@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg51
 title: Multi-candidate download jobs (re-opens slskd-vqmi)
-status: todo
+status: done
 type: bug
 priority: high
 created_at: 2026-07-07T00:00:00Z
@@ -35,3 +35,15 @@ The job path sends exactly ONE file per download job (`ranked[0]`). Any candidat
 - Rejected candidates skipped during rotation.
 - All candidates exhausted → re-search created once, then wishlist path engages.
 - Downloads row transitions stay consistent across rotations (no duplicate active rows per track — coordinate with bg55).
+
+## Outcome (2026-07-08)
+
+Implemented. New src/jobs/candidate-rotation.ts hosts the shared logic:
+parseCandidates / filterRejectedCandidates / createNextAttemptJob. Search
+handler passes top-5 candidates in the download payload; download handler
+filters rejections, prefers a candidate whose user has a free per-user
+slot (deferring only when ALL are limited), and persists the viable list
+in the new downloads.candidates column (migration 0015). Scan-timeout and
+SignalR transfer-failed paths rotate via createNextAttemptJob — a re-search
+only happens once all candidates are rejected. Old single-file payloads
+still work. All bean tests added; suite at 566 passing.

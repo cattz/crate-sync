@@ -139,6 +139,12 @@ export const downloads = sqliteTable("downloads", {
   sourceId: text("source_id"),
   /** Source-specific key for the candidate (for rejection tracking). */
   sourceKey: text("source_key"),
+  /**
+   * JSON array of ranked Soulseek candidates ({filename,size,username,bitRate})
+   * from the search that produced this download. On failure/timeout the next
+   * untried candidate is attempted directly — no re-search needed.
+   */
+  candidates: text("candidates"),
   error: text("error"),
   startedAt: integer("started_at"),
   completedAt: integer("completed_at"),

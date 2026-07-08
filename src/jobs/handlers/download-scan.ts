@@ -9,7 +9,8 @@ import {
   TRANSIENT_REJECTION_COOLDOWN_MS,
 } from "../../services/download-service.js";
 import { SoulseekService } from "../../services/soulseek-service.js";
-import { completeJob, createJob } from "../runner.js";
+import { completeJob } from "../runner.js";
+import { createNextAttemptJob, parseCandidates } from "../candidate-rotation.js";
 import { createLogger } from "../../utils/logger.js";
 
 const log = createLogger("download-scan");
@@ -180,7 +181,8 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
       // consuming the remote user's queue slots.
       await soulseek.cancelDownload(username, filename);
 
-      // Auto-retry: create a new search job for this track
+      // Auto-retry: rotate to the next stored candidate, or re-search when
+      // none remain (the just-rejected file is excluded by its cooldown)
       const track = db
         .select()
         .from(schema.tracks)
@@ -188,25 +190,23 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
         .get();
 
       if (track && dl.playlistId) {
-        createJob({
-          type: "search",
-          status: "queued",
-          priority: 3,
-          payload: JSON.stringify({
+        const created = createNextAttemptJob(
+          db,
+          {
             trackId: dl.trackId,
             playlistId: dl.playlistId,
             title: track.title,
             artist: track.artist,
             album: track.album,
             durationMs: track.durationMs,
-            queryIndex: 0,
-          }),
-        });
+          },
+          parseCandidates(dl.candidates),
+        );
 
-        log.info(`Auto-retry: created search job for timed-out download`, {
+        log.info(`Auto-retry after timeout`, {
           trackId: dl.trackId,
           title: track.title,
-          artist: track.artist,
+          via: created,
         });
       }
 
