@@ -99,6 +99,9 @@ describe("SoulseekService", () => {
       responses: [
         {
           username: "user1",
+          hasFreeUploadSlot: true,
+          queueLength: 0,
+          uploadSpeed: 250_000,
           files: [
             { filename: "a.mp3", size: 1000, code: "OK" },
             { filename: "b.flac", size: 2000, code: "OK" },
@@ -106,6 +109,9 @@ describe("SoulseekService", () => {
         },
         {
           username: "user2",
+          hasFreeUploadSlot: false,
+          queueLength: 42,
+          uploadSpeed: 90_000,
           files: [{ filename: "c.mp3", size: 3000, code: "OK" }],
         },
       ],
@@ -121,6 +127,13 @@ describe("SoulseekService", () => {
     expect(result.files[0].filename).toBe("a.mp3");
     expect(result.files[2].username).toBe("user2");
     expect(result.state).toBe("Completed");
+
+    // Uploader quality copied from the response envelope onto every file
+    expect(result.files[0].hasFreeUploadSlot).toBe(true);
+    expect(result.files[0].queueLength).toBe(0);
+    expect(result.files[0].uploadSpeed).toBe(250_000);
+    expect(result.files[2].hasFreeUploadSlot).toBe(false);
+    expect(result.files[2].queueLength).toBe(42);
   });
 
   it("getSearchResults handles empty responses", async () => {

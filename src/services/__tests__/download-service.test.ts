@@ -1261,6 +1261,72 @@ describe("DownloadService", () => {
   });
 
   // -----------------------------------------------------------------------
+  // Uploader-quality ranking (bg50)
+  // -----------------------------------------------------------------------
+  describe("uploader-quality tie-breaking", () => {
+    const track: TrackInfo = { title: "Test Title", artist: "Test Artist" };
+
+    function qualityFile(username: string, quality: Partial<SlskdFile>) {
+      return makeFile({
+        filename: `@@${username}\\music\\Test Artist\\Album\\01 - Test Title.flac`,
+        username,
+        ...quality,
+      });
+    }
+
+    it("equal-score candidates: free-slot user wins over queued user", () => {
+      const service = makeService();
+      const queued = qualityFile("busy", { hasFreeUploadSlot: false, queueLength: 500, uploadSpeed: 999_999 });
+      const free = qualityFile("free", { hasFreeUploadSlot: true, queueLength: 0, uploadSpeed: 50_000 });
+
+      const { ranked } = service.rankResults([queued, free], track, "t1");
+
+      expect(ranked.length).toBe(2);
+      expect(ranked[0].file.username).toBe("free");
+    });
+
+    it("same slot status: shorter queue wins, then higher speed", () => {
+      const service = makeService();
+      const slowShortQueue = qualityFile("shortq", { hasFreeUploadSlot: false, queueLength: 2, uploadSpeed: 10_000 });
+      const fastLongQueue = qualityFile("longq", { hasFreeUploadSlot: false, queueLength: 90, uploadSpeed: 900_000 });
+      const fastShortQueue = qualityFile("fastshort", { hasFreeUploadSlot: false, queueLength: 2, uploadSpeed: 800_000 });
+
+      const { ranked } = service.rankResults(
+        [fastLongQueue, slowShortQueue, fastShortQueue], track, "t1",
+      );
+
+      expect(ranked.map((r) => r.file.username)).toEqual(["fastshort", "shortq", "longq"]);
+    });
+
+    it("clearly better fuzzy score still beats better queue stats", () => {
+      const service = makeService();
+      // Weak title match (extra noise words drag the score well below the
+      // exact match's bucket) but perfect uploader quality
+      const weakMatch = qualityFile("free", {
+        filename: "@@free\\music\\Test Artist\\Album\\01 - Test Title Anthology Club Megamix.flac",
+        hasFreeUploadSlot: true,
+        queueLength: 0,
+        uploadSpeed: 900_000,
+      });
+      const exact = qualityFile("busy", { hasFreeUploadSlot: false, queueLength: 300 });
+
+      const { ranked } = service.rankResults([weakMatch, exact], track, "t1");
+
+      expect(ranked[0].file.username).toBe("busy");
+      expect(ranked[0].score).toBeGreaterThan(ranked[1].score);
+    });
+
+    it("missing quality fields degrade gracefully to score order", () => {
+      const service = makeService();
+      const a = qualityFile("legacy1", {});
+      const b = qualityFile("legacy2", {});
+
+      const { ranked } = service.rankResults([a, b], track, "t1");
+      expect(ranked.length).toBe(2);
+    });
+  });
+
+  // -----------------------------------------------------------------------
   // Path-aware candidate parsing (bg49) — album rips carry the artist in
   // the directory path, not the filename
   // -----------------------------------------------------------------------

@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg50
 title: Rank sources by uploader quality (slots, queue, speed)
-status: todo
+status: done
 type: feature
 priority: high
 created_at: 2026-07-07T00:00:00Z
@@ -38,3 +38,12 @@ For a popular track with 300 results, dozens of candidates tie at score ~1.0 and
 - Equal-score candidates: free-slot user wins over queued user.
 - Clearly better fuzzy score still beats better queue stats.
 - Missing quality fields (older slskd) degrade gracefully to current behavior.
+
+## Outcome (2026-07-08)
+
+Implemented. SlskdFile carries hasFreeUploadSlot/queueLength/uploadSpeed
+(copied per-file from the response envelope in flattenSearchResponse).
+rankResults sorts by 0.05-bucketed score, then free slot, queue length,
+upload speed, then exact score — bucketing keeps the comparator
+transitive. Unknown queueLength ranks worst-in-bucket (unknown = risk).
+All bean tests added; suite at 560 passing.

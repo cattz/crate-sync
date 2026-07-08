@@ -7,6 +7,12 @@ export interface SlskdFile {
   length?: number;
   username: string;
   code: string;
+  // Uploader quality, copied from the search response envelope. Used to
+  // break ranking ties: a perfect-scoring file behind a 500-deep queue is
+  // a worse pick than the same file from a user with a free slot.
+  hasFreeUploadSlot?: boolean;
+  queueLength?: number;
+  uploadSpeed?: number;
 }
 
 export interface SlskdSearchResult {

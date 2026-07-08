@@ -25,6 +25,9 @@ interface SlskdSearchResponse {
   state: string;
   responses: Array<{
     username: string;
+    hasFreeUploadSlot?: boolean;
+    queueLength?: number;
+    uploadSpeed?: number;
     files: Array<{
       filename: string;
       size: number;
@@ -410,6 +413,9 @@ export class SoulseekService {
           length: file.length,
           username: response.username,
           code: file.code,
+          hasFreeUploadSlot: response.hasFreeUploadSlot,
+          queueLength: response.queueLength,
+          uploadSpeed: response.uploadSpeed,
         });
       }
     }
