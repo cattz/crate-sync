@@ -209,6 +209,18 @@ export class LexiconService {
     return normalizeLexiconPlaylist(playlist);
   }
 
+  /** Get a single playlist by id (with its trackIds). */
+  async getPlaylist(playlistId: string): Promise<LexiconPlaylist | null> {
+    try {
+      const raw = await this.request<unknown>(`/playlist?id=${playlistId}`);
+      const playlist = unwrapResponse<Record<string, unknown>>(raw, "playlist");
+      return normalizeLexiconPlaylist(playlist);
+    } catch (err) {
+      if (err instanceof Error && err.message.includes("404")) return null;
+      throw err;
+    }
+  }
+
   /** Set the tracks for a playlist (ordered). Replaces existing tracks. */
   async setPlaylistTracks(playlistId: string, trackIds: string[]): Promise<void> {
     // Fetch current tracks to delete them first

@@ -420,8 +420,14 @@ export interface JobStats {
 export interface LexiconPlaylistResult {
   ok: boolean;
   name: string;
+  /** Tracks that actually landed in the Lexicon playlist (read back). */
   trackCount: number;
+  /** Confirmed matches submitted. */
+  requested: number;
+  /** Matches whose Lexicon target no longer exists (reset for re-matching). */
+  stale: number;
   skipped: number;
+  warning?: string;
 }
 
 export interface PushResult {

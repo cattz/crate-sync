@@ -435,8 +435,12 @@ export function PlaylistDetail() {
 
       {/* Lexicon playlist result */}
       {createLexicon.isSuccess && (
-        <div className="text-sm" style={{ color: "var(--accent)", marginBottom: "0.5rem" }}>
-          Lexicon playlist: Created with {createLexicon.data.trackCount} tracks, {createLexicon.data.skipped} skipped
+        <div
+          className="text-sm"
+          style={{ color: createLexicon.data.warning ? "var(--warning)" : "var(--accent)", marginBottom: "0.5rem" }}
+        >
+          Lexicon playlist: {createLexicon.data.trackCount} of {createLexicon.data.requested} tracks added, {createLexicon.data.skipped} unmatched
+          {createLexicon.data.warning ? ` — ${createLexicon.data.warning}` : ""}
         </div>
       )}
       {createLexicon.isError && (

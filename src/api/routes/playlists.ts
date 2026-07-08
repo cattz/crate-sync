@@ -7,6 +7,7 @@ import { LexiconService } from "../../services/lexicon-service.js";
 import { pushPlaylist } from "../../services/spotify-push.js";
 import { repairPlaylist, acceptRepair } from "../../services/repair-service.js";
 import { parseM3U, parseCSV, parseTXT, type ImportFormat } from "../../services/playlist-import.js";
+import { revalidateLexiconMatches } from "../../services/match-health.js";
 import { playlists, playlistTracks, tracks, matches } from "../../db/schema.js";
 import { eq, and, sql, inArray } from "drizzle-orm";
 import { emitJobEvent } from "../../jobs/runner.js";
@@ -522,22 +523,51 @@ playlistRoutes.post("/:id/lexicon", async (c) => {
     return c.json({ error: "No tracks have confirmed Lexicon matches" }, 400);
   }
 
-  // Create or update Lexicon playlist
+  // Validate ids against the live library first — Lexicon's playlist-tracks
+  // API silently drops ids that no longer exist (HTTP 200), so sending stale
+  // ids produces an empty playlist that looks like a success.
   const lexicon = new LexiconService(config.lexicon);
-  const existing = await lexicon.getPlaylistByName(playlist.name);
+  const liveIds = new Set((await lexicon.getTracks()).map((t) => String(t.id)));
+  const validIds = lexiconTrackIds.filter((id) => liveIds.has(String(id)));
+  const staleCount = lexiconTrackIds.length - validIds.length;
 
-  if (existing) {
-    await lexicon.setPlaylistTracks(existing.id, lexiconTrackIds);
-  } else {
-    const created = await lexicon.createPlaylist(playlist.name);
-    await lexicon.setPlaylistTracks(created.id, lexiconTrackIds);
+  // Heal: stale confirmed matches go back to pending so the next match run
+  // re-links them to surviving copies
+  if (staleCount > 0) {
+    revalidateLexiconMatches(db, liveIds);
   }
+
+  if (validIds.length === 0) {
+    return c.json(
+      {
+        error:
+          `All ${lexiconTrackIds.length} matched Lexicon tracks no longer exist in the library ` +
+          `(stale matches reset to pending — re-run matching, then try again)`,
+      },
+      409,
+    );
+  }
+
+  // Create or update Lexicon playlist
+  const existing = await lexicon.getPlaylistByName(playlist.name);
+  const target = existing ?? (await lexicon.createPlaylist(playlist.name));
+  await lexicon.setPlaylistTracks(target.id, validIds);
+
+  // Read back — report what actually landed, not what we asked for
+  const after = await lexicon.getPlaylist(target.id);
+  const added = after?.trackIds.length ?? 0;
 
   return c.json({
     ok: true,
     name: playlist.name,
-    trackCount: lexiconTrackIds.length,
+    trackCount: added,
+    requested: lexiconTrackIds.length,
+    stale: staleCount,
     skipped,
+    warning:
+      staleCount > 0
+        ? `${staleCount} matched track(s) no longer exist in Lexicon; their matches were reset for re-matching`
+        : undefined,
   });
 });
 

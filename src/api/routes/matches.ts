@@ -5,8 +5,20 @@ import { eq } from "drizzle-orm";
 import { loadConfig } from "../../config.js";
 import { LexiconService } from "../../services/lexicon-service.js";
 import { ReviewService } from "../../services/review-service.js";
+import { revalidateLexiconMatches } from "../../services/match-health.js";
 
 export const matchRoutes = new Hono();
+
+// POST /api/matches/revalidate — flip confirmed lexicon matches whose target
+// no longer exists back to pending (stale matches empty playlists, break
+// tagging, and wrongly block downloads)
+matchRoutes.post("/revalidate", async (c) => {
+  const db = getDb();
+  const lexicon = new LexiconService(loadConfig().lexicon);
+  const liveIds = new Set((await lexicon.getTracks()).map((t) => String(t.id)));
+  const result = revalidateLexiconMatches(db, liveIds);
+  return c.json({ ok: true, ...result, liveLexiconTracks: liveIds.size });
+});
 
 // GET /api/matches?status=pending&playlistId=xxx
 matchRoutes.get("/", async (c) => {

@@ -225,6 +225,7 @@ Lexicon exposes a local REST API at `http://localhost:48624/v1`. Key quirks from
 - **IDs can be int or string** — normalize to string
 - **Response wrapping varies** — handle `{data: {...}}`, `{tracks: [...]}`, and bare arrays
 - **Search uses bracket filter syntax** — `filter[artist]=X&filter[title]=Y`
+- **`PATCH /playlist-tracks` silently drops unknown track ids** — HTTP 200 with no error; always validate ids against the live library first and read the playlist back to learn what actually landed
 
 ### 5. Soulseek rate limiting
 
