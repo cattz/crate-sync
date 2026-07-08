@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg58
 title: "False-match corpus and matcher eval harness"
-status: in-progress
+status: done
 type: task
 priority: high
 created_at: 2026-07-08T00:00:00Z
@@ -41,7 +41,7 @@ useful.
 - Backfill what we can: existing `rejections` rows with score-threshold reasons
   parse into approximate labels (best-effort, flagged `backfilled`).
 
-### 2. Eval harness
+### 2. Eval harness — DONE 2026-07-08
 
 - `scripts/matcher-eval.ts` + `mise run matcher:eval`: replays every label
   through the current matcher and reports precision/recall, per-rule breakdown
@@ -54,7 +54,7 @@ useful.
 - Every bg56 normalization change and any threshold change must show its
   matcher-eval diff before commit.
 
-### 3. Close the loop (analysis, not automation)
+### 3. Close the loop (analysis, not automation) — DONE 2026-07-08 (byCause report in matcher:eval; library_verify label source lands with bg57 pt2)
 
 - A small report (CLI table or docs snippet) grouping false positives by cause:
   unknown-artist 0.5 uncertainty, remix-strip collisions, missing-duration gate

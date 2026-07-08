@@ -46,3 +46,7 @@ run = "scripts/backup.sh"
 [tasks."labels:backfill"]
 description = "Backfill match_labels corpus from historical rejections"
 run = "pnpm exec tsx scripts/backfill-match-labels.ts"
+
+[tasks."matcher:eval"]
+description = "Replay the match_labels corpus through the current matcher; report fixes/regressions"
+run = "pnpm exec tsx scripts/matcher-eval.ts"
