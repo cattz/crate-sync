@@ -41,3 +41,11 @@ After acidzwan timed out, no fallback occurred.
 - slskd returns HTTP 500 with 'Operation timed out' for unreachable peers
 - slskd returns HTTP 500 with 'Transfer rejected: Too many files' for overloaded peers
 - Both should trigger candidate rotation, not blind retry
+
+## Note (2026-07-08)
+
+This bean was marked completed, but the fix was never in the code (no
+candidates persistence; timeout path re-searched from scratch and
+re-picked the same source). Properly implemented by crate-sync-bg51
+(candidate rotation, downloads.candidates column) together with bg48
+(cooldown rejections on timeout/failure).
