@@ -40,6 +40,24 @@ Ordered by impact; bg48 and bg49 are the recall fixes, bg52/bg53 the speed fixes
 
 Per CLAUDE.md: every bean that touches downloads/rejections DB state or file moves MUST ship with tests (happy path, edge cases, the exact data-loss scenario) before commit. Run `npx vitest run` before each commit.
 
+## Field verification (2026-07-08, post-restart full-backlog run)
+
+Baseline (2026-07-07 morning, pre-fixes): weeks of ~0 downloads, 400/400
+recent searches returned 0 files, 3,908 failed rows, popular tracks
+unreachable.
+
+After the epic (single day of processing the whole backlog):
+- 625 tracks done total; 533 completed within 24h; +291 on 2026-07-08.
+- Search hit rate since restart: 264 with results vs 156 zero (63%),
+  where the zero-tail is genuinely rare tracks.
+- 112 stuck transfers rotated after ~5min instead of 30 (≈56h of stall
+  time avoided in one day); 84 candidate rotations without re-search;
+  only 18 full re-searches needed.
+- failed rows converged 3,815 → 1,511 organically via the bg55 absorb
+  logic (no manual cleanup).
+- Tail: 139 wishlisted (mostly retry 1/5, up to 4 daily attempts left);
+  16 gave up cleanly at the retry cap.
+
 ## Sequencing notes
 
 - bg48 before bg51: candidate rotation only helps once bad candidates are actually excluded.
