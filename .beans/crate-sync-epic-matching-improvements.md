@@ -1,7 +1,7 @@
 ---
 # crate-sync-epic-matching-improvements
 title: "Matching improvements: verification, learning loop, normalization"
-status: todo
+status: in-progress
 type: epic
 priority: high
 created_at: 2026-07-08T00:00:00Z
@@ -41,9 +41,9 @@ improves the matcher.
 
 ## Children
 
-- [ ] crate-sync-bg56 — Lexicon-inspired normalization and artist tokenization
-- [ ] crate-sync-bg57 — Download verification: score persistence, verify job, fingerprinting
-- [ ] crate-sync-bg58 — False-match corpus and matcher eval harness
+- [x] crate-sync-bg56 — Lexicon-inspired normalization and artist tokenization
+- [ ] crate-sync-bg57 — Download verification: score persistence (part 1 done), verify job, fingerprinting
+- [x] crate-sync-bg58 — False-match corpus and matcher eval harness
 
 ## Sequencing
 
