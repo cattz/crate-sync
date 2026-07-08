@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg56
 title: "Matching engine: Lexicon-inspired normalization and artist tokenization"
-status: todo
+status: done
 type: task
 priority: normal
 created_at: 2026-07-08T00:00:00Z

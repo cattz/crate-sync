@@ -11,6 +11,8 @@ import {
   normalizeTitle,
   removeStopwords,
   stripRemixSuffix,
+  stripVersionDescriptors,
+  artistTokens,
 } from "./normalize.js";
 
 const MIN_THRESHOLD = 0.3;
@@ -122,10 +124,17 @@ function stringSimilarity(normA: string, normB: string): number {
   return Math.max(jaccard, edit);
 }
 
+/** Floor applied when two multi-artist credits share an exact artist token. */
+const SHARED_ARTIST_FLOOR = 0.85;
+
 /**
  * Artist similarity with containment floor:
  * if one normalized artist contains the other, floor at 0.7.
  * Handles "Artist feat. Other" vs "Artist" cases.
+ *
+ * The bg56 shared-artist-token floor (0.85) is applied separately in match(),
+ * gated on title agreement — a shared artist must never rescue a pair whose
+ * titles disagree (same artist, different song).
  */
 function artistSimilarity(normA: string, normB: string): number {
   const base = stringSimilarity(normA, normB);
@@ -135,6 +144,13 @@ function artistSimilarity(normA: string, normB: string): number {
     }
   }
   return base;
+}
+
+/** Any exact artist token shared between two credits (bg56). */
+function hasSharedArtistToken(tokensA: string[], tokensB: string[]): boolean {
+  if (tokensA.length === 0 || tokensB.length === 0) return false;
+  const setB = new Set(tokensB);
+  return tokensA.some((t) => setB.has(t));
 }
 
 /** Duration similarity: smooth power decay. max(0, 1 - (diff/30000)^1.5) */
@@ -174,6 +190,7 @@ export class FuzzyMatchStrategy implements MatchStrategy {
 
     const srcTitle = normalizeBase(source.title);
     const srcArtist = normalizeArtist(source.artist);
+    const srcArtistTokens = artistTokens(source.artist);
     const srcAlbum = source.album ? normalizeBase(source.album) : undefined;
 
     for (const candidate of candidates) {
@@ -190,7 +207,7 @@ export class FuzzyMatchStrategy implements MatchStrategy {
       const bothArtistsEmpty = srcArtist.length === 0 && candArtist.length === 0;
       const artistUnknown =
         !bothArtistsEmpty && (srcArtist.length === 0 || candArtist.length === 0);
-      const artScore = bothArtistsEmpty
+      let artScore = bothArtistsEmpty
         ? 1
         : artistUnknown
           ? 0.5
@@ -223,9 +240,12 @@ export class FuzzyMatchStrategy implements MatchStrategy {
         }
       }
       if (titleScore < this.config.reviewThreshold) {
-        // Try stripping all DJ suffixes (parenthetical, key/BPM, feat.)
-        const djSrc = normalizeBase(normalizeTitle(source.title));
-        const djCand = normalizeBase(normalizeTitle(candidate.title));
+        // Try stripping all DJ suffixes: version-descriptor phrases anywhere
+        // in the title (bg56 blacklist, incl. bracket unification so
+        // "[Radio Edit]" behaves like "(Radio Edit)"), then parentheticals,
+        // key/BPM, and feat. credits.
+        const djSrc = normalizeBase(normalizeTitle(stripVersionDescriptors(source.title)));
+        const djCand = normalizeBase(normalizeTitle(stripVersionDescriptors(candidate.title)));
         if (djSrc !== srcTitle || djCand !== candTitle) {
           const dj = stringSimilarity(djSrc, djCand);
           if (dj > titleScore) {
@@ -245,6 +265,21 @@ export class FuzzyMatchStrategy implements MatchStrategy {
 
       // Title gate: if titles don't match at all, skip regardless of other fields
       if (titleScore < MIN_TITLE_THRESHOLD) continue;
+
+      // Shared-artist-token floor (bg56): reordered collabs ("A, B" vs
+      // "B & A") and primary-artist-only credits vs Spotify's full list
+      // should score as the same artist — but only when the title
+      // corroborates. A shared artist with a disagreeing title is a
+      // different song by that artist, not a match.
+      if (
+        !bothArtistsEmpty &&
+        !artistUnknown &&
+        artScore < SHARED_ARTIST_FLOOR &&
+        titleScore >= this.config.reviewThreshold &&
+        hasSharedArtistToken(srcArtistTokens, artistTokens(candidate.artist))
+      ) {
+        artScore = SHARED_ARTIST_FLOOR;
+      }
 
       let albumScore = 0;
       if (srcAlbum != null && candAlbum != null) {

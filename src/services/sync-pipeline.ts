@@ -17,6 +17,7 @@ import {
   DrizzleDownloadRepository,
 } from "../db/repositories/index.js";
 import { createMatcher } from "../matching/index.js";
+import { buildArtistTokenIndex, prefilterByArtistTokens } from "../matching/artist-index.js";
 import { LexiconService } from "./lexicon-service.js";
 import { createLogger } from "../utils/logger.js";
 import { emitJobEvent } from "../jobs/runner.js";
@@ -339,8 +340,9 @@ export class SyncPipeline {
       lexiconById.set(lexiconTracks[i].id, lexiconCandidates[i]);
     }
 
-    // 5. Build the matcher
+    // 5. Build the matcher + artist-token fast-path index (bg56)
     const matcher = createMatcher(this.config.matching, "lexicon", this.config.matching.lexiconWeights);
+    const artistIndex = buildArtistTokenIndex(lexiconCandidates);
 
     // 6. Load existing matches from DB
     const existingMatches = this.deps.matches.findBySourceAndTargetType("spotify", "lexicon");
@@ -458,8 +460,16 @@ export class SyncPipeline {
         }
       }
 
-      // Run matcher against all Lexicon candidates
-      const results = matcher.match(trackInfo, lexiconCandidates);
+      // Fast path (bg56): score only candidates sharing an artist token.
+      // The token filter is exact-match, so it can miss fuzzy artist spellings
+      // — anything short of a high-confidence hit falls back to the full scan,
+      // keeping recall identical to a full scan by construction.
+      const prefiltered = prefilterByArtistTokens(trackInfo, lexiconCandidates, artistIndex);
+      let results =
+        prefiltered.length > 0 ? matcher.match(trackInfo, prefiltered) : [];
+      if (results.length === 0 || results[0].confidence !== "high") {
+        results = matcher.match(trackInfo, lexiconCandidates);
+      }
 
       // Find best result, re-evaluating rejected pairs if score improved
       const notFoundThreshold = this.config.matching.notFoundThreshold;

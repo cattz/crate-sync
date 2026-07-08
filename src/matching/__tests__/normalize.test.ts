@@ -3,8 +3,10 @@ import {
   normalizeUnicode,
   normalizeBase,
   normalizeArtist,
+  artistTokens,
   removeStopwords,
   stripRemixSuffix,
+  stripVersionDescriptors,
   normalizeTitle,
 } from "../normalize.js";
 
@@ -143,5 +145,92 @@ describe("normalizeTitle", () => {
   it("returns original if everything would be stripped", () => {
     // A title that is entirely parenthetical — fallback to original
     expect(normalizeTitle("(Intro)")).toBe("(Intro)");
+  });
+});
+
+describe("stripVersionDescriptors (bg56)", () => {
+  it("removes descriptor phrases in trailing position", () => {
+    expect(stripVersionDescriptors("Song Radio Edit")).toBe("Song");
+    expect(stripVersionDescriptors("Song - Extended Mix")).toBe("Song");
+    expect(stripVersionDescriptors("Song (Club Mix)")).toBe("Song");
+  });
+
+  it("removes descriptor phrases mid-string", () => {
+    expect(stripVersionDescriptors("Song Remix 2020")).toBe("Song 2020");
+    expect(stripVersionDescriptors("Song Official Video HD")).toBe("Song HD");
+  });
+
+  it("removes DJ-pool descriptors", () => {
+    expect(stripVersionDescriptors("Song (Quick Hit Clean)")).toBe("Song");
+    expect(stripVersionDescriptors("Song CK Cut")).toBe("Song");
+    expect(stripVersionDescriptors("Song Redrum")).toBe("Song");
+    expect(stripVersionDescriptors("Song Xtendamix")).toBe("Song");
+    expect(stripVersionDescriptors("Song (Dirty Intro)")).toBe("Song");
+  });
+
+  it("unifies bracket styles so [Radio Edit] behaves like (Radio Edit)", () => {
+    expect(stripVersionDescriptors("Song [Radio Edit]")).toBe(
+      stripVersionDescriptors("Song (Radio Edit)"),
+    );
+    expect(stripVersionDescriptors("Song {Remix}")).toBe(
+      stripVersionDescriptors("Song (Remix)"),
+    );
+  });
+
+  it("removes trailing remaster and edition suffixes", () => {
+    expect(stripVersionDescriptors("Song - 2011 Remaster")).toBe("Song");
+    expect(stripVersionDescriptors("Song - Remastered 2009")).toBe("Song");
+    expect(stripVersionDescriptors("Album Track - Deluxe Edition")).toBe("Album Track");
+    expect(stripVersionDescriptors("Song - 25th Anniversary Edition")).toBe("Song");
+  });
+
+  it("keeps titles that legitimately contain no descriptors", () => {
+    expect(stripVersionDescriptors("Weapon of Choice")).toBe("Weapon of Choice");
+    // "Mix" alone is not in the phrase list — only qualified mixes are
+    expect(stripVersionDescriptors("Into the Mix")).toBe("Into the Mix");
+  });
+
+  it("falls back to the original when everything would be stripped", () => {
+    expect(stripVersionDescriptors("Acapella")).toBe("Acapella");
+  });
+});
+
+describe("artistTokens (bg56)", () => {
+  it("splits on all separators and sorts", () => {
+    expect(artistTokens("Artist A, Artist B & Artist C")).toEqual([
+      "artist a",
+      "artist b",
+      "artist c",
+    ]);
+  });
+
+  it("reordered credits produce identical token sets", () => {
+    expect(artistTokens("David Guetta, Sia")).toEqual(artistTokens("Sia & David Guetta"));
+  });
+
+  it("splits feat./ft./featuring/vs./slash credits", () => {
+    expect(artistTokens("Artist feat. Guest")).toEqual(["artist", "guest"]);
+    expect(artistTokens("Artist ft Guest")).toEqual(["artist", "guest"]);
+    expect(artistTokens("Artist featuring Guest")).toEqual(["artist", "guest"]);
+    expect(artistTokens("Artist vs. Guest")).toEqual(["artist", "guest"]);
+    expect(artistTokens("Artist / Guest")).toEqual(["artist", "guest"]);
+  });
+
+  it("splits case-sensitive ' X ' collabs but never 'X Ambassadors'", () => {
+    expect(artistTokens("Charli XCX X Yaeji")).toEqual(["charli xcx", "yaeji"]);
+    expect(artistTokens("X Ambassadors")).toEqual(["x ambassadors"]);
+  });
+
+  it("strips DJ/MC honorifics per token", () => {
+    expect(artistTokens("DJ Snake")).toEqual(["snake"]);
+    expect(artistTokens("MC Hammer & DJ Shadow")).toEqual(["hammer", "shadow"]);
+  });
+
+  it("keeps single-char collapse and diacritic stripping per token", () => {
+    expect(artistTokens("Róisín Murphy, E.T.A.")).toEqual(["eta", "roisin murphy"]);
+  });
+
+  it("returns empty for empty input", () => {
+    expect(artistTokens("")).toEqual([]);
   });
 });

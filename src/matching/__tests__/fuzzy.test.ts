@@ -426,4 +426,136 @@ describe("FuzzyMatchStrategy", () => {
       expect(results[0].score).toBeGreaterThan(results[1].score);
     });
   });
+
+  describe("shared-artist-token floor (bg56)", () => {
+    it("reordered multi-artist credits match like a single shared artist", () => {
+      const source = makeTrack({
+        title: "Titanium",
+        artist: "David Guetta, Sia",
+        durationMs: 245_000,
+      });
+      const reordered = makeTrack({
+        title: "Titanium",
+        artist: "Sia & David Guetta",
+        durationMs: 245_000,
+      });
+
+      const results = strategy.match(source, [reordered]);
+      expect(results).toHaveLength(1);
+      expect(results[0].breakdown!.artist).toBeGreaterThanOrEqual(0.85);
+      expect(results[0].confidence).toBe("high");
+    });
+
+    it("primary-artist-only credit matches the full Spotify credit list", () => {
+      const source = makeTrack({
+        title: "Weapon of Choice",
+        artist: "Fatboy Slim, Bootsy Collins",
+        durationMs: 200_000,
+      });
+      const primaryOnly = makeTrack({
+        title: "Weapon of Choice",
+        artist: "Fatboy Slim",
+        durationMs: 200_000,
+      });
+
+      const results = strategy.match(source, [primaryOnly]);
+      expect(results[0].breakdown!.artist).toBeGreaterThanOrEqual(0.85);
+    });
+
+    it("a shared artist must NOT rescue a pair whose titles disagree", () => {
+      // Regression: "David Morales, Róisín Murphy - Golden Era" vs
+      // "Roisin Murphy - Movie Star" — same artist, different song. The
+      // token floor must not lift this past the acceptance threshold.
+      const source = makeTrack({
+        title: "Golden Era - David Morales Album Mix",
+        artist: "David Morales, Róisín Murphy",
+        album: "Changes",
+        durationMs: 344_540,
+      });
+      const differentSong = makeTrack({
+        title: "Movie Star",
+        artist: "Roisin Murphy",
+      });
+
+      const results = strategy.match(source, [differentSong]);
+      const score = results[0]?.score ?? 0;
+      expect(score).toBeLessThanOrEqual(0.5);
+      // And the artist sub-score stays at the containment floor, not 0.85
+      if (results[0]?.breakdown) {
+        expect(results[0].breakdown.artist).toBeLessThan(0.85);
+      }
+    });
+
+    it("diacritic and separator variants still share tokens", () => {
+      const source = makeTrack({
+        title: "Overpowered",
+        artist: "Róisín Murphy",
+        durationMs: 200_000,
+      });
+      const variant = makeTrack({
+        title: "Overpowered",
+        artist: "Roisin Murphy feat. Someone Else",
+        durationMs: 200_000,
+      });
+
+      const results = strategy.match(source, [variant]);
+      expect(results[0].breakdown!.artist).toBeGreaterThanOrEqual(0.85);
+    });
+  });
+
+  describe("version-descriptor stripping in the dj fallback (bg56)", () => {
+    it("matches when the candidate carries non-parenthesized DJ-pool suffixes", () => {
+      const source = makeTrack({
+        title: "Yes Baby",
+        artist: "Chris Luno",
+        durationMs: 200_000,
+      });
+      const poolCopy = makeTrack({
+        title: "Yes Baby Quick Hit Clean",
+        artist: "Chris Luno",
+        durationMs: 200_000,
+      });
+
+      const results = strategy.match(source, [poolCopy]);
+      expect(results).toHaveLength(1);
+      expect(results[0].score).toBeGreaterThanOrEqual(0.85);
+    });
+
+    it("matches bracket-style version tags like [Radio Edit]", () => {
+      const source = makeTrack({
+        title: "My Song",
+        artist: "My Artist",
+        durationMs: 200_000,
+      });
+      const bracketed = makeTrack({
+        title: "My Song [Radio Edit]",
+        artist: "My Artist",
+        durationMs: 200_000,
+      });
+
+      const results = strategy.match(source, [bracketed]);
+      expect(results[0].score).toBeGreaterThanOrEqual(0.85);
+      expect(results[0].breakdown!.titleFallback).not.toBe("plain");
+    });
+
+    it("descriptor stripping never equates genuinely different titles", () => {
+      const source = makeTrack({
+        title: "Golden Skies Radio Edit",
+        artist: "Some Artist",
+        durationMs: 200_000,
+      });
+      const different = makeTrack({
+        title: "Silver Nights Radio Edit",
+        artist: "Some Artist",
+        durationMs: 200_000,
+      });
+
+      const results = strategy.match(source, [different]);
+      // The shared "Radio Edit" words inflate raw string similarity (a
+      // pre-existing property) — but the stripped comparison must not push
+      // the TITLE sub-score into agreement territory.
+      expect(results[0]?.breakdown?.title ?? 0).toBeLessThan(0.7);
+      expect(results[0]?.breakdown?.titleFallback ?? "plain").toBe("plain");
+    });
+  });
 });
