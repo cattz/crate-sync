@@ -7,7 +7,7 @@ import { LexiconService } from "../../services/lexicon-service.js";
 import { pushPlaylist } from "../../services/spotify-push.js";
 import { repairPlaylist, acceptRepair } from "../../services/repair-service.js";
 import { parseM3U, parseCSV, parseTXT, type ImportFormat } from "../../services/playlist-import.js";
-import { revalidateLexiconMatches } from "../../services/match-health.js";
+import { revalidateLexiconMatches, cleanupSupersededPendingMatches } from "../../services/match-health.js";
 import { playlists, playlistTracks, tracks, matches } from "../../db/schema.js";
 import { eq, and, sql, inArray } from "drizzle-orm";
 import { emitJobEvent } from "../../jobs/runner.js";
@@ -535,6 +535,7 @@ playlistRoutes.post("/:id/lexicon", async (c) => {
   // re-links them to surviving copies
   if (staleCount > 0) {
     revalidateLexiconMatches(db, liveIds);
+    cleanupSupersededPendingMatches(db, liveIds);
   }
 
   if (validIds.length === 0) {

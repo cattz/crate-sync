@@ -4,6 +4,8 @@ import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { SyncPipeline } from "../../services/sync-pipeline.js";
+import { LexiconService } from "../../services/lexicon-service.js";
+import { cleanupSupersededPendingMatches } from "../../services/match-health.js";
 import { completeJob, createJob } from "../runner.js";
 
 interface LexiconMatchPayload {
@@ -34,6 +36,18 @@ export async function handleLexiconMatch(job: Job, config: Config): Promise<void
 
   // Create search jobs for tracks not found in Lexicon (skip if already queued/running)
   const db = getDb();
+
+  // Re-matching is where superseded phantoms are born: a match flipped to
+  // pending because its Lexicon target vanished has just been re-confirmed
+  // against the surviving copy — drop the stale pending row so it doesn't
+  // sit in Review as an unreviewable 100% item. Best-effort.
+  try {
+    const lexicon = new LexiconService(config.lexicon);
+    const liveIds = new Set((await lexicon.getTracks()).map((t) => String(t.id)));
+    cleanupSupersededPendingMatches(db, liveIds);
+  } catch {
+    // Lexicon unreachable — cleanup runs again on the next match/revalidate
+  }
   for (const item of result.notFound) {
     const existing = db
       .select({ id: schema.jobs.id })

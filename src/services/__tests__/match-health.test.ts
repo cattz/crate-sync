@@ -7,7 +7,10 @@ import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 
 import * as schema from "../../db/schema.js";
-import { revalidateLexiconMatches } from "../match-health.js";
+import {
+  revalidateLexiconMatches,
+  cleanupSupersededPendingMatches,
+} from "../match-health.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const migrationsFolder = resolve(currentDir, "../../db/migrations");
@@ -26,13 +29,14 @@ function seedMatch(opts: {
   targetId: string;
   targetType?: "lexicon" | "soulseek";
   status?: "pending" | "confirmed" | "rejected";
+  sourceId?: string;
 }): string {
   const id = crypto.randomUUID();
   db.insert(schema.matches)
     .values({
       id,
       sourceType: "spotify",
-      sourceId: seedTrack(),
+      sourceId: opts.sourceId ?? seedTrack(),
       targetType: opts.targetType ?? "lexicon",
       targetId: opts.targetId,
       score: 0.95,
@@ -104,5 +108,76 @@ describe("revalidateLexiconMatches", () => {
       checked: 0,
       invalidated: 0,
     });
+  });
+});
+
+describe("cleanupSupersededPendingMatches", () => {
+  it("deletes a pending row with a dead target once its source is re-confirmed to a live target", () => {
+    const sourceId = seedTrack();
+    const phantom = seedMatch({ sourceId, targetId: "5180", status: "pending" });
+    seedMatch({ sourceId, targetId: "6727", status: "confirmed" });
+
+    const result = cleanupSupersededPendingMatches(db, new Set(["6727"]));
+
+    expect(result).toEqual({ cleaned: 1 });
+    expect(db.select().from(schema.matches).all().find((m) => m.id === phantom)).toBeUndefined();
+  });
+
+  it("keeps a pending row with a dead target while its source awaits re-match", () => {
+    // Freshly flipped by revalidateLexiconMatches, no confirmed replacement yet
+    const pending = seedMatch({ targetId: "5180", status: "pending" });
+
+    const result = cleanupSupersededPendingMatches(db, new Set(["6727"]));
+
+    expect(result).toEqual({ cleaned: 0 });
+    expect(getMatch(pending).status).toBe("pending");
+  });
+
+  it("keeps a pending row whose target is still live (a genuine review item)", () => {
+    const sourceId = seedTrack();
+    const genuine = seedMatch({ sourceId, targetId: "6727", status: "pending" });
+    seedMatch({ sourceId, targetId: "3326", status: "confirmed" });
+
+    const result = cleanupSupersededPendingMatches(db, new Set(["6727", "3326"]));
+
+    expect(result).toEqual({ cleaned: 0 });
+    expect(getMatch(genuine).status).toBe("pending");
+  });
+
+  it("does not count a confirmed match to a DEAD target as a replacement", () => {
+    const sourceId = seedTrack();
+    const pending = seedMatch({ sourceId, targetId: "5180", status: "pending" });
+    seedMatch({ sourceId, targetId: "5999", status: "confirmed" }); // also dead
+
+    const result = cleanupSupersededPendingMatches(db, new Set(["6727"]));
+
+    expect(result).toEqual({ cleaned: 0 });
+    expect(getMatch(pending).status).toBe("pending");
+  });
+
+  it("full invalidate → re-match → cleanup cycle removes the phantom", () => {
+    // 1. A confirmed match whose Lexicon target is about to vanish
+    const sourceId = seedTrack();
+    const stale = seedMatch({ sourceId, targetId: "5180", status: "confirmed" });
+
+    // 2. Revalidation flips it to pending (target 5180 no longer live)
+    revalidateLexiconMatches(db, new Set(["6727"]));
+    expect(getMatch(stale).status).toBe("pending");
+
+    // 3. Re-match confirms the surviving copy under its new id
+    seedMatch({ sourceId, targetId: "6727", status: "confirmed" });
+
+    // 4. Cleanup drops the phantom; the live confirmed match survives
+    const result = cleanupSupersededPendingMatches(db, new Set(["6727"]));
+    expect(result).toEqual({ cleaned: 1 });
+
+    const remaining = db
+      .select()
+      .from(schema.matches)
+      .all()
+      .filter((m) => m.sourceId === sourceId);
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].targetId).toBe("6727");
+    expect(remaining[0].status).toBe("confirmed");
   });
 });

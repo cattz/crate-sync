@@ -5,7 +5,7 @@ import { eq } from "drizzle-orm";
 import { loadConfig } from "../../config.js";
 import { LexiconService } from "../../services/lexicon-service.js";
 import { ReviewService } from "../../services/review-service.js";
-import { revalidateLexiconMatches } from "../../services/match-health.js";
+import { revalidateLexiconMatches, cleanupSupersededPendingMatches } from "../../services/match-health.js";
 
 export const matchRoutes = new Hono();
 
@@ -17,7 +17,8 @@ matchRoutes.post("/revalidate", async (c) => {
   const lexicon = new LexiconService(loadConfig().lexicon);
   const liveIds = new Set((await lexicon.getTracks()).map((t) => String(t.id)));
   const result = revalidateLexiconMatches(db, liveIds);
-  return c.json({ ok: true, ...result, liveLexiconTracks: liveIds.size });
+  const cleanup = cleanupSupersededPendingMatches(db, liveIds);
+  return c.json({ ok: true, ...result, ...cleanup, liveLexiconTracks: liveIds.size });
 });
 
 // GET /api/matches?status=pending&playlistId=xxx

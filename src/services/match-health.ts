@@ -50,3 +50,77 @@ export function revalidateLexiconMatches(
 
   return { checked: confirmed.length, invalidated: staleIds.length };
 }
+
+/**
+ * Delete pending spotify→lexicon matches that have been superseded: their
+ * target id no longer exists in Lexicon AND their source track already has a
+ * confirmed match to a live target.
+ *
+ * These rows are the leftovers of the invalidate → re-match cycle above: the
+ * flipped match keeps its (perfect) score, the re-match confirms the
+ * surviving copy under a new id, and the old row would otherwise sit in the
+ * Review queue as an unreviewable phantom — confirming it would re-link the
+ * dead id (which the next revalidation would flip again), rejecting it would
+ * queue a pointless re-download.
+ *
+ * Deletion, not rejection: the pairing was never wrong — its target vanished.
+ * A rejected row would pollute review stats and rejection semantics, and the
+ * dead id can never be re-proposed anyway (candidates come from the live
+ * library).
+ */
+export function cleanupSupersededPendingMatches(
+  db: ReturnType<typeof getDb>,
+  liveLexiconIds: Set<string>,
+): { cleaned: number } {
+  const pending = db
+    .select({
+      id: schema.matches.id,
+      sourceId: schema.matches.sourceId,
+      targetId: schema.matches.targetId,
+    })
+    .from(schema.matches)
+    .where(
+      and(
+        eq(schema.matches.targetType, "lexicon"),
+        eq(schema.matches.status, "pending"),
+      ),
+    )
+    .all();
+
+  const deadPending = pending.filter((m) => !liveLexiconIds.has(String(m.targetId)));
+  if (deadPending.length === 0) return { cleaned: 0 };
+
+  const confirmed = db
+    .select({
+      sourceId: schema.matches.sourceId,
+      targetId: schema.matches.targetId,
+    })
+    .from(schema.matches)
+    .where(
+      and(
+        eq(schema.matches.targetType, "lexicon"),
+        eq(schema.matches.status, "confirmed"),
+      ),
+    )
+    .all();
+
+  const sourcesWithLiveConfirmed = new Set(
+    confirmed
+      .filter((m) => liveLexiconIds.has(String(m.targetId)))
+      .map((m) => m.sourceId),
+  );
+
+  const superseded = deadPending
+    .filter((m) => sourcesWithLiveConfirmed.has(m.sourceId))
+    .map((m) => m.id);
+
+  if (superseded.length > 0) {
+    db.delete(schema.matches).where(inArray(schema.matches.id, superseded)).run();
+    log.info(`Cleaned superseded pending matches (dead target, source re-confirmed)`, {
+      deadPending: deadPending.length,
+      cleaned: superseded.length,
+    });
+  }
+
+  return { cleaned: superseded.length };
+}
