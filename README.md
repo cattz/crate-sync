@@ -126,6 +126,72 @@ cd web && npm run build
 pnpm dev serve
 ```
 
+## Match verification
+
+Every accepted download stores a verification verdict (`passed`, `suspect`, or `failed`) with the match score and the evidence it was based on (audio tags vs. file path). Passes that barely cleared the threshold, or that matched on title alone because the file had no artist tag, are flagged `suspect` instead of silently accepted.
+
+### Verify the library
+
+Re-check placed files against their Spotify tracks — either from the **Downloads page → "Verify Library"** button, or via the API:
+
+```bash
+# Only downloads that have never been verified (default)
+curl -X POST localhost:3100/api/downloads/verify
+
+# Re-check previously flagged suspects, or everything
+curl -X POST localhost:3100/api/downloads/verify -d '{"scope": "suspect"}'
+curl -X POST localhost:3100/api/downloads/verify -d '{"scope": "all"}'
+
+# Restrict to one playlist
+curl -X POST localhost:3100/api/downloads/verify -d '{"playlistId": "..."}'
+```
+
+Failures and suspects show up on the **Review page** with a "placed file" badge, the file path, and the reason they were flagged:
+
+- **Confirm** — the file is the right track; the verdict is settled as manually passed.
+- **Reject & Download** — the file is a wrong match; the source file is permanently blacklisted (never re-picked by search), a false-match label is recorded, and a re-download is queued.
+
+The verify job never deletes or moves files — file removal only happens through the reviewed rejection flow.
+
+### Audio fingerprinting (optional)
+
+For independent evidence beyond string matching, the verify job can fingerprint the audio (Chromaprint → AcoustID → MusicBrainz) and compare by ISRC, then artist/title. A confirmed identification upgrades the verdict to passed; a confident identification of a *different* recording forces it to review. No result keeps the string verdict — a lookup failure never counts against a file.
+
+```bash
+brew install chromaprint    # provides fpcalc
+```
+
+Get a free API key at https://acoustid.org/new-application and add to `~/.config/crate-sync/config.json`:
+
+```json
+{
+  "verification": {
+    "enabled": true,
+    "acoustidApiKey": "your-acoustid-key"
+  }
+}
+```
+
+## Improving the matcher
+
+Every review decision (confirm/reject) is recorded as a labeled example in the `match_labels` corpus, including the full score breakdown that led to the decision. This makes matcher changes measurable instead of anecdotal.
+
+```bash
+# One-time: reconstruct approximate labels from historical rejections
+mise run labels:backfill
+
+# Replay the corpus through the current matcher:
+# fixed vs still-fooled false positives (grouped by cause),
+# regressed good matches, and a diff vs the previous run
+mise run matcher:eval
+```
+
+When changing normalization, thresholds, or scoring in `src/matching/`, run `matcher:eval` before and after — a false positive that stops being accepted is a fix, a confirmed-good match that drops below the review threshold is a regression. A vitest suite pins the currently-healthy labels (`src/matching/__tests__/fixtures/labels.json`), so regressions also fail `pnpm test`. After intentional matcher improvements, refresh the fixture:
+
+```bash
+pnpm exec tsx scripts/matcher-eval.ts --export-fixture
+```
+
 ## Debugging
 
 Pass `--debug` to write detailed logs to `./data/crate-sync.log`:
