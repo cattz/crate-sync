@@ -363,6 +363,32 @@ describe("ReviewService", () => {
       expect(pending[0].filePath).toBe("/tmp/lexicon/TestPL/file.flac");
       expect(pending[0].note).toContain("threshold");
       expect(pending[0].lexiconTrack.title).toBe("Wrong Song");
+      expect(pending[0].fingerprint).toBeUndefined();
+    });
+
+    it("getPending surfaces the fingerprint outcome for the audio badge", async () => {
+      const trackId = seedTrack(db, "My Song", "My Artist");
+      const { matchId } = seedPlacedReview(trackId);
+      const meta = {
+        title: "Wrong Song",
+        artist: "Wrong Artist",
+        filePath: "/tmp/lexicon/TestPL/file.flac",
+        verifyReason: "flagged",
+        fingerprint: {
+          status: "contradicted",
+          recording: { artist: "Rick Astley", title: "Never Gonna Give You Up" },
+          detail: 'Audio identifies as "Rick Astley - Never Gonna Give You Up" (similarity 0.05)',
+        },
+      };
+      db.update(schema.matches)
+        .set({ targetMeta: JSON.stringify(meta) })
+        .where(eq(schema.matches.id, matchId))
+        .run();
+
+      const pending = await svc.getPending();
+      expect(pending[0].fingerprint?.status).toBe("contradicted");
+      expect(pending[0].fingerprint?.recording?.artist).toBe("Rick Astley");
+      expect(pending[0].fingerprint?.detail).toContain("similarity");
     });
 
     it("confirm settles the download verdict as manually passed", async () => {

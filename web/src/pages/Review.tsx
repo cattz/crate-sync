@@ -149,6 +149,24 @@ function ReviewCard({ item }: { item: PendingReviewItem }) {
             placed file
           </span>
         )}
+        {item.fingerprint && (
+          <span
+            className={`badge ${item.fingerprint.status === "contradicted" ? "badge-red" : "badge-gray"}`}
+            style={{ fontSize: "0.7rem" }}
+            title={
+              item.fingerprint.status === "contradicted"
+                ? (item.fingerprint.detail ??
+                    (item.fingerprint.recording
+                      ? `Audio identifies as "${item.fingerprint.recording.artist} - ${item.fingerprint.recording.title}"`
+                      : "Audio identifies as a different recording"))
+                : "AcoustID had no confident identification for this file — judge by ear/metadata"
+            }
+          >
+            {item.fingerprint.status === "contradicted"
+              ? `audio: ${item.fingerprint.recording ? `${item.fingerprint.recording.artist} — ${item.fingerprint.recording.title}` : "different recording"}`
+              : "audio: inconclusive"}
+          </span>
+        )}
         <span className="text-muted text-sm">{formatRelativeTime(item.parkedAt)}</span>
         <span className="badge badge-blue" style={{ fontSize: "0.7rem" }}>{item.playlistName}</span>
         <div style={{ marginLeft: "auto" }} className="flex gap-1">

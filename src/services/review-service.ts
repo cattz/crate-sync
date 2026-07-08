@@ -41,6 +41,12 @@ export interface PendingReview {
   /** For placed-file reviews: where the file lives and why it was flagged. */
   filePath?: string;
   note?: string;
+  /** Audio fingerprint outcome for placed-file reviews (bg57 pt3), when it ran. */
+  fingerprint?: {
+    status: "contradicted" | "inconclusive";
+    recording?: { artist: string; title: string };
+    detail?: string;
+  };
 }
 
 export interface ReviewStats {
@@ -185,10 +191,12 @@ export class ReviewService {
       let lexiconTrack: TrackInfo;
       let filePath: string | undefined;
       let note: string | undefined;
+      let fingerprint: PendingReview["fingerprint"];
       if (match.targetMeta) {
         const meta = JSON.parse(match.targetMeta) as Partial<TrackInfo> & {
           filePath?: string;
           verifyReason?: string;
+          fingerprint?: PendingReview["fingerprint"];
         };
         lexiconTrack = {
           title: meta.title ?? "",
@@ -198,6 +206,7 @@ export class ReviewService {
         };
         filePath = meta.filePath;
         note = meta.verifyReason;
+        fingerprint = meta.fingerprint;
       } else {
         lexiconTrack = { title: "", artist: "" };
       }
@@ -218,6 +227,7 @@ export class ReviewService {
         targetType: match.targetType === "soulseek" ? "soulseek" : "lexicon",
         filePath,
         note,
+        fingerprint,
       });
     }
 

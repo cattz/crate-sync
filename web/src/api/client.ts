@@ -113,6 +113,11 @@ export const api = {
       body: JSON.stringify({ scope }),
     }),
 
+  // Matching corpus + eval
+  getMatchingStats: () => request<MatchingStats>("/matching/stats"),
+  getMatchingLabels: (limit = 50) => request<MatchingLabel[]>(`/matching/labels?limit=${limit}`),
+  runMatcherEval: () => request<MatcherEvalReport>("/matching/eval", { method: "POST" }),
+
   // Wishlist
   getWishlist: () => request<WishlistItem[]>("/downloads/wishlist"),
   removeFromWishlist: (id: string) =>
@@ -289,6 +294,12 @@ export interface PendingReviewItem {
   targetType?: "lexicon" | "soulseek";
   filePath?: string;
   note?: string;
+  /** Audio fingerprint outcome for placed-file reviews, when it ran. */
+  fingerprint?: {
+    status: "contradicted" | "inconclusive";
+    recording?: { artist: string; title: string };
+    detail?: string;
+  };
 }
 
 export interface ReviewStats {
@@ -318,6 +329,11 @@ export interface DownloadWithTrack {
   slskdUsername: string | null;
   slskdFilename: string | null;
   error: string | null;
+  verifyStatus: "passed" | "suspect" | "failed" | null;
+  verifyScore: number | null;
+  verifyMethod: "tags" | "path" | "fingerprint" | "manual" | null;
+  verifyDetail: string | null;
+  verifiedAt: number | null;
   startedAt: number | null;
   completedAt: number | null;
   createdAt: number;
@@ -337,6 +353,50 @@ export interface AppConfig {
   jobRunner?: { concurrency?: number; retentionDays?: number };
   soulseek?: { downloadTimeoutMs?: number };
   logging?: { level: string; file: boolean };
+  sources?: { priority: string[]; local?: Record<string, { path: string; structure: string; formats: string[]; fileOp: string }> };
+  verification?: { enabled: boolean; fpcalcPath: string; hasApiKey?: boolean; acoustidApiKey?: string };
+}
+
+export interface MatchingStats {
+  labels: Array<{ label: "false_positive" | "confirmed_good"; source: string; count: number }>;
+  verify: Array<{ status: string; count: number }>;
+}
+
+export interface MatchingLabel {
+  id: string;
+  label: "false_positive" | "confirmed_good";
+  source: string;
+  context: string | null;
+  score: number | null;
+  expected: { title: string; artist: string };
+  candidate: { title: string; artist: string };
+  createdAt: number;
+}
+
+export interface MatcherEvalOutcome {
+  id: string;
+  score: number;
+  threshold: number;
+  cause?: string;
+  expected: string;
+  candidate: string;
+}
+
+export interface MatcherEvalReport {
+  total: number;
+  falsePositives: {
+    total: number;
+    fixed: number;
+    fooledCount: number;
+    fooled: MatcherEvalOutcome[];
+    byCause: Record<string, number>;
+  };
+  confirmedGood: {
+    total: number;
+    kept: number;
+    regressedCount: number;
+    regressed: MatcherEvalOutcome[];
+  };
 }
 
 export interface DryRunResult {

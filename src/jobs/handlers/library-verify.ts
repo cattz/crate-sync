@@ -5,7 +5,7 @@ import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { DownloadService, verdictColumns } from "../../services/download-service.js";
-import { FingerprintService } from "../../services/fingerprint-service.js";
+import { FingerprintService, type FingerprintVerdict } from "../../services/fingerprint-service.js";
 import { completeJob } from "../runner.js";
 import { createLogger } from "../../utils/logger.js";
 
@@ -139,9 +139,12 @@ export async function handleLibraryVerify(job: Job, config: Config): Promise<voi
       { recordRejection: false },
     );
 
-    // Escalate non-clean verdicts to audio fingerprinting when available
+    // Escalate non-clean verdicts to audio fingerprinting when available.
+    // The outcome is kept for the review card's audio badge.
+    let fpOutcome: FingerprintVerdict | null = null;
     if (verdict.status !== "passed" && useFingerprints && fingerprinter) {
       const fp = await fingerprinter.verify(filePath, trackInfo);
+      fpOutcome = fp;
       if (fp.status === "confirmed") {
         verdict = {
           ...verdict,
@@ -177,7 +180,9 @@ export async function handleLibraryVerify(job: Job, config: Config): Promise<voi
     if (verdict.status === "suspect") suspect++;
     else failed++;
 
-    // Route to review: pending spotify→soulseek match, presented file vs track
+    // Route to review: pending spotify→soulseek match, presented file vs track.
+    // "unavailable" outcomes (fpcalc missing, file unreadable) are not stored —
+    // they say nothing about the audio; the badge would only mislead.
     const targetMeta = JSON.stringify({
       title: verdict.detail.winner?.title ?? verdict.detail.tags?.title ?? "",
       artist: verdict.detail.winner?.artist ?? verdict.detail.tags?.artist ?? "",
@@ -186,6 +191,16 @@ export async function handleLibraryVerify(job: Job, config: Config): Promise<voi
       filePath,
       verifyStatus: verdict.status,
       verifyReason: verdict.detail.reason,
+      fingerprint:
+        fpOutcome && fpOutcome.status !== "unavailable"
+          ? {
+              status: fpOutcome.status,
+              recording: fpOutcome.recording
+                ? { artist: fpOutcome.recording.artist, title: fpOutcome.recording.title }
+                : undefined,
+              detail: fpOutcome.detail,
+            }
+          : undefined,
     });
 
     db.insert(schema.matches)

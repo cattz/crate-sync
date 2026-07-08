@@ -2422,6 +2422,64 @@ describe("Handler Details", () => {
       expect(testDb.select().from(schema.matches).all()).toHaveLength(1);
     });
 
+    it("stores the fingerprint outcome in the review match meta for the audio badge", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      seedDoneDownload(trackIds[0], playlistId);
+      vi.mocked(existsSync).mockReturnValue(true);
+      mockVerifyDownload.mockResolvedValue({
+        ...passVerdict,
+        status: "suspect",
+        detail: { ...passVerdict.detail, reason: "slim margin" },
+      });
+      mockFingerprintVerify.mockResolvedValue({
+        status: "inconclusive",
+        detail: "No confident AcoustID identification",
+      });
+
+      const cfg = {
+        ...TEST_CONFIG,
+        verification: { enabled: true, acoustidApiKey: "key", fpcalcPath: "fpcalc" },
+      };
+      await handleLibraryVerify(
+        makeJob({ type: "library_verify", payload: JSON.stringify({ scope: "all" }) }),
+        cfg,
+      );
+
+      const meta = JSON.parse(testDb.select().from(schema.matches).all()[0].targetMeta!);
+      expect(meta.fingerprint).toEqual({
+        status: "inconclusive",
+        recording: undefined,
+        detail: "No confident AcoustID identification",
+      });
+    });
+
+    it("does not store 'unavailable' fingerprint outcomes in review meta", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      seedDoneDownload(trackIds[0], playlistId);
+      vi.mocked(existsSync).mockReturnValue(true);
+      mockVerifyDownload.mockResolvedValue(failVerdict);
+      mockFingerprintVerify.mockResolvedValue({
+        status: "unavailable",
+        detail: "fpcalc unavailable or file unreadable",
+      });
+
+      const cfg = {
+        ...TEST_CONFIG,
+        verification: { enabled: true, acoustidApiKey: "key", fpcalcPath: "fpcalc" },
+      };
+      await handleLibraryVerify(
+        makeJob({ type: "library_verify", payload: JSON.stringify({ scope: "all" }) }),
+        cfg,
+      );
+
+      const meta = JSON.parse(testDb.select().from(schema.matches).all()[0].targetMeta!);
+      expect(meta.fingerprint).toBeUndefined();
+    });
+
     it("re-running upserts the existing review match instead of duplicating", async () => {
       const { trackIds, playlistId } = seedPlaylist("TestPL", [
         { title: "Song A", artist: "Artist A" },
