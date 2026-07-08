@@ -295,6 +295,77 @@ describe("FuzzyMatchStrategy", () => {
     expect(results[0].score).toBeGreaterThan(0.8);
   });
 
+  describe("duration gate at ranking (bg54)", () => {
+    const gated = new FuzzyMatchStrategy({
+      ...defaultConfig,
+      context: "soulseek",
+      artistRejectThreshold: 0.3,
+    });
+
+    it("known duration conflict (>30s) suppresses the title+artist boost", () => {
+      const source = makeTrack({
+        title: "Paper Romance",
+        artist: "Groove Armada",
+        durationMs: 200_000, // radio edit
+      });
+      const extendedMix = makeTrack({
+        title: "Paper Romance (Extended Mix)",
+        artist: "Groove Armada",
+        durationMs: 420_000, // +220s — different version
+      });
+      const rightVersion = makeTrack({
+        title: "Paper Romance",
+        artist: "Groove Armada",
+        durationMs: 201_000,
+      });
+
+      const results = gated.match(source, [extendedMix, rightVersion]);
+
+      expect(results[0].candidate).toBe(rightVersion);
+      expect(results[0].score).toBeGreaterThanOrEqual(0.9);
+      // The wrong version must rank clearly below the download auto-pick zone
+      const wrong = results.find((r) => r.candidate === extendedMix);
+      if (wrong) {
+        expect(wrong.score).toBeLessThan(0.9);
+      }
+    });
+
+    it("unknown candidate duration keeps the boost (no recall regression)", () => {
+      const source = makeTrack({
+        title: "Paper Romance",
+        artist: "Groove Armada",
+        durationMs: 200_000,
+      });
+      const noDuration = makeTrack({
+        title: "Paper Romance",
+        artist: "Groove Armada",
+      });
+
+      const results = gated.match(source, [noDuration]);
+
+      expect(results).toHaveLength(1);
+      expect(results[0].score).toBeGreaterThanOrEqual(0.9);
+    });
+
+    it("small duration wobble (<30s) keeps the boost", () => {
+      const source = makeTrack({
+        title: "Paper Romance",
+        artist: "Groove Armada",
+        durationMs: 200_000,
+      });
+      const albumVersion = makeTrack({
+        title: "Paper Romance",
+        artist: "Groove Armada",
+        durationMs: 215_000, // +15s — same version, different master
+      });
+
+      const results = gated.match(source, [albumVersion]);
+
+      expect(results).toHaveLength(1);
+      expect(results[0].score).toBeGreaterThanOrEqual(0.9);
+    });
+  });
+
   describe("unknown artist (bg49)", () => {
     const gatedStrategy = new FuzzyMatchStrategy({
       ...defaultConfig,

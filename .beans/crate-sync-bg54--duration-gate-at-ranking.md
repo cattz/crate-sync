@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg54
 title: Duration gate at ranking time (stop wrong-version churn)
-status: todo
+status: done
 type: bug
 priority: medium
 created_at: 2026-07-07T00:00:00Z
@@ -36,3 +36,11 @@ Wrong versions (extended mix vs radio edit) rank at ≥0.9, download, then get r
 - Same title/artist, duration +180s, duration known → ranks below a same-title candidate with matching duration.
 - Duration unknown → floor still applies (no recall regression).
 - Legit album-vs-single duration wobble (<30s) unaffected.
+
+## Outcome (2026-07-08)
+
+Implemented. The 0.9 score floor in fuzzy.ts is skipped when both
+durations are known and differ by > DURATION_CONFLICT_MS (30s, aligned
+with moderate validation). Duration weight then drags wrong versions
+below the auto-pick zone while correctly-timed candidates keep ≥0.9.
+All three bean tests added; suite at 573 passing.

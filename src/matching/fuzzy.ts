@@ -15,6 +15,12 @@ import {
 
 const MIN_THRESHOLD = 0.3;
 const MIN_TITLE_THRESHOLD = 0.3;
+/**
+ * Duration difference beyond which two known durations are treated as
+ * different versions of a track. Matches the post-download validation
+ * threshold in moderate mode (30s).
+ */
+const DURATION_CONFLICT_MS = 30_000;
 
 const WEIGHT_PRESETS: Record<MatchContext, WeightProfile> = {
   lexicon: { title: 0.3, artist: 0.3, album: 0.15, duration: 0.25 },
@@ -254,9 +260,17 @@ export class FuzzyMatchStrategy implements MatchStrategy {
       let score =
         wT * titleScore + wA * artScore + wAl * albumScore + wD * durScore;
 
-      // When title + artist both match strongly, don't let album mismatch tank the score
-      // (same song on different albums/compilations is a valid match)
-      if (titleScore >= 0.9 && artScore >= 0.9 && score < 0.9) {
+      // When title + artist both match strongly, don't let album mismatch tank
+      // the score (same song on different albums/compilations is a valid
+      // match). But NOT when both durations are known and conflict beyond the
+      // validation threshold — that's a different version (extended mix vs
+      // radio edit): boosting it past download thresholds only wastes a full
+      // download + timeout cycle before post-download validation rejects it.
+      const knownDurationConflict =
+        source.durationMs != null &&
+        candidate.durationMs != null &&
+        Math.abs(source.durationMs - candidate.durationMs) > DURATION_CONFLICT_MS;
+      if (titleScore >= 0.9 && artScore >= 0.9 && score < 0.9 && !knownDurationConflict) {
         score = Math.max(score, 0.9 + (durScore * 0.05));
       }
 
