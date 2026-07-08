@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg53
 title: Real-time completion via SignalR + early queued-source switching
-status: todo
+status: done
 type: feature
 priority: medium
 created_at: 2026-07-07T00:00:00Z
@@ -34,3 +34,20 @@ Download completion is detected by filesystem polling (scanner every 15–60s + 
 - FAILED event triggers candidate rotation without a 30-min wait.
 - Queued-beyond-threshold triggers cancel + cooldown + rotation.
 - Scanner fallback still completes a download when the hub is disconnected.
+
+## Outcome (2026-07-08)
+
+Scope reassessed at implementation time: items 1-2 already existed —
+handleTransferCompleted validates/moves on COMPLETED (pre-epic), and
+handleTransferFailed rotates on FAILED since bg51. The remaining gap was
+early queued-source switching, implemented in the SCANNER rather than
+hub state-tracking (robust to hub disconnects, no in-memory state):
+past soulseek.remoteQueueTimeoutMs (default 5min), the scanner queries
+the slskd transfer; if it is queued/errored/cancelled/missing with zero
+bytes transferred, it is cancelled, cooldown-rejected, and rotated via
+createNextAttemptJob. Progressing transfers keep downloadTimeoutMs.
+Also catches transfers whose FAILED event was missed while the hub was
+down. Tests: stuck-queued rotates, progressing untouched, vanished
+transfer rotates; COMPLETED/FAILED covered by existing suites. 576
+passing. The "extract shared validate/move" refactor noted in the bean
+was unnecessary for this scope and remains a possible future cleanup.

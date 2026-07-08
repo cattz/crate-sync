@@ -1,7 +1,7 @@
 ---
 # crate-sync-epic-download-pipeline-overhaul
 title: "Download pipeline overhaul: recall + speed"
-status: todo
+status: done
 type: epic
 priority: high
 created_at: 2026-07-07T00:00:00Z
@@ -32,7 +32,7 @@ Ordered by impact; bg48 and bg49 are the recall fixes, bg52/bg53 the speed fixes
 - [x] crate-sync-bg50 — Rank sources by uploader quality (slots, queue, speed)
 - [x] crate-sync-bg51 — Multi-candidate download jobs (re-opens slskd-vqmi)
 - [x] crate-sync-bg52 — Search throughput: concurrency, dead stabilization wait, strategy resume
-- [ ] crate-sync-bg53 — Real-time completion via SignalR + early queued-source switching
+- [x] crate-sync-bg53 — Real-time completion via SignalR + early queued-source switching
 - [x] crate-sync-bg54 — Duration gate at ranking time
 - [x] crate-sync-bg55 — Pipeline cleanups (dead batch path, row dedup, scanner guards)
 

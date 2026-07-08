@@ -31,6 +31,13 @@ export interface SoulseekConfig {
   downloadDir: string;
   /** Max time to wait for a download before marking it failed (default: 1800000 = 30min). */
   downloadTimeoutMs: number;
+  /**
+   * How long a transfer may sit remotely queued (or otherwise not
+   * progressing) before we cancel it and rotate to the next candidate,
+   * instead of waiting out the full downloadTimeoutMs
+   * (default: 300000 = 5min).
+   */
+  remoteQueueTimeoutMs: number;
   /** How often the filesystem scanner checks for completed downloads (default: 15000 = 15s). */
   fileScanIntervalMs: number;
   /** Webhook integration for immediate download notification from slskd. */
@@ -135,6 +142,7 @@ const defaults: Config = {
     searchConcurrency: 2,
     downloadDir: "",
     downloadTimeoutMs: 1_800_000, // 30 minutes
+    remoteQueueTimeoutMs: 300_000, // 5 minutes
     fileScanIntervalMs: 15_000,   // 15 seconds
   },
   matching: {

@@ -102,6 +102,7 @@ vi.mock("../../services/download-service.js", () => {
 
 const mockCancelDownload = vi.fn().mockResolvedValue(true);
 const mockSlskdDownload = vi.fn().mockResolvedValue(undefined);
+const mockGetTransfer = vi.fn().mockResolvedValue(null);
 vi.mock("../../services/soulseek-service.js", () => ({
   SoulseekService: vi.fn().mockImplementation(function () {
     return {
@@ -110,6 +111,7 @@ vi.mock("../../services/soulseek-service.js", () => ({
       waitForConnection: vi.fn().mockResolvedValue(true),
       cancelDownload: mockCancelDownload,
       download: mockSlskdDownload,
+      getTransfer: mockGetTransfer,
     };
   }),
 }));
@@ -188,6 +190,8 @@ const TEST_CONFIG: Config = {
     searchDelayMs: 0,
     downloadDir: "/tmp/slskd",
     downloadTimeoutMs: 600_000,
+    remoteQueueTimeoutMs: 300_000,
+    searchConcurrency: 2,
     fileScanIntervalMs: 15_000,
   },
   matching: {
@@ -470,6 +474,106 @@ describe("Handler Details", () => {
         "user1",
         "@@user1\\music\\Song A.flac",
       );
+    });
+
+    it("gives up early on a transfer stuck remotely queued (bg53)", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+
+      // 400s elapsed: past remoteQueueTimeout (300s), well before full timeout (600s)
+      const startedAt = Date.now() - 400_000;
+      seedDownload({
+        trackId: trackIds[0],
+        playlistId,
+        slskdUsername: "user1",
+        slskdFilename: "@@user1\\music\\Song A.flac",
+        startedAt,
+        createdAt: startedAt,
+        candidates: JSON.stringify([
+          { filename: "@@user1\\music\\Song A.flac", size: 1000, username: "user1" },
+          { filename: "@@user2\\music\\Song A.flac", size: 1200, username: "user2" },
+        ]),
+      });
+      mockFindDownloadedFile.mockReturnValue(null);
+      mockGetTransfer.mockResolvedValueOnce({
+        id: "t1", username: "user1", filename: "@@user1\\music\\Song A.flac",
+        state: "Queued, Remotely", bytesTransferred: 0, size: 1000, percentComplete: 0,
+      });
+
+      const job = makeJob({ type: "download_scan" });
+      await handleDownloadScan(job, TEST_CONFIG);
+
+      const dl = testDb.select().from(schema.downloads).all();
+      expect(dl[0].status).toBe("failed");
+      expect(dl[0].error).toContain("Queued, Remotely");
+      expect(mockCancelDownload).toHaveBeenCalled();
+      expect(mockRecordRejection).toHaveBeenCalledWith(
+        trackIds[0],
+        "user1:@@user1\\music\\Song A.flac",
+        expect.stringContaining("Stuck"),
+        expect.any(Number),
+      );
+
+      // Rotated to the next candidate — download job, no re-search
+      const downloadJobs = testDb
+        .select().from(schema.jobs)
+        .where(eq(schema.jobs.type, "download")).all();
+      expect(downloadJobs.length).toBe(1);
+      expect(JSON.parse(downloadJobs[0].payload!).file.username).toBe("user2");
+    });
+
+    it("leaves a progressing transfer alone before the full timeout (bg53)", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+
+      const startedAt = Date.now() - 400_000;
+      seedDownload({
+        trackId: trackIds[0],
+        playlistId,
+        slskdUsername: "user1",
+        slskdFilename: "@@user1\\music\\Song A.flac",
+        startedAt,
+        createdAt: startedAt,
+      });
+      mockFindDownloadedFile.mockReturnValue(null);
+      mockGetTransfer.mockResolvedValueOnce({
+        id: "t1", username: "user1", filename: "@@user1\\music\\Song A.flac",
+        state: "InProgress", bytesTransferred: 5_000_000, size: 50_000_000, percentComplete: 10,
+      });
+
+      const job = makeJob({ type: "download_scan" });
+      await handleDownloadScan(job, TEST_CONFIG);
+
+      const dl = testDb.select().from(schema.downloads).all();
+      expect(dl[0].status).toBe("downloading");
+      expect(mockCancelDownload).not.toHaveBeenCalled();
+    });
+
+    it("gives up early when the transfer vanished from slskd (bg53)", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+
+      const startedAt = Date.now() - 400_000;
+      seedDownload({
+        trackId: trackIds[0],
+        playlistId,
+        slskdUsername: "user1",
+        slskdFilename: "@@user1\\music\\Song A.flac",
+        startedAt,
+        createdAt: startedAt,
+      });
+      mockFindDownloadedFile.mockReturnValue(null);
+      mockGetTransfer.mockResolvedValueOnce(null);
+
+      const job = makeJob({ type: "download_scan" });
+      await handleDownloadScan(job, TEST_CONFIG);
+
+      const dl = testDb.select().from(schema.downloads).all();
+      expect(dl[0].status).toBe("failed");
+      expect(dl[0].error).toContain("missing from slskd");
     });
 
     it("rotates to the next stored candidate on timeout instead of re-searching", async () => {

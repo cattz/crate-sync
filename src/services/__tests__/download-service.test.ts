@@ -86,6 +86,7 @@ const soulseekConfig: SoulseekConfig = {
   searchConcurrency: 2,
   downloadDir: "/tmp/slskd-downloads",
   downloadTimeoutMs: 1_800_000,
+  remoteQueueTimeoutMs: 300_000,
   fileScanIntervalMs: 15_000,
 };
 

@@ -55,6 +55,7 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
   const soulseek = new SoulseekService(config.soulseek);
 
   const timeoutMs = config.soulseek.downloadTimeoutMs;
+  const remoteQueueTimeoutMs = config.soulseek.remoteQueueTimeoutMs ?? 300_000;
   const now = Date.now();
   let completed = 0;
   let timedOut = 0;
@@ -146,34 +147,60 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
       continue;
     }
 
-    // File not found — check for timeout
+    // File not found — check for timeout or a stuck (non-progressing) transfer
     const startedAt = dl.startedAt ?? dl.createdAt;
     const elapsed = now - startedAt;
 
+    let failReason: string | null = null;
+
     if (elapsed > timeoutMs) {
-      log.info(`Download timed out`, {
+      failReason = `Download timed out after ${Math.round(elapsed / 60_000)}min`;
+    } else if (elapsed > remoteQueueTimeoutMs) {
+      // Past the queue grace period: ask slskd whether the transfer is
+      // actually moving. A transfer still remotely queued (or errored with a
+      // missed FAILED event, or vanished) after this long is better rotated
+      // now than after the full 30min timeout.
+      const transfer = await soulseek.getTransfer(username, filename);
+      const state = (transfer?.state ?? "").toLowerCase();
+      const stuck =
+        !transfer ||
+        ((transfer.bytesTransferred ?? 0) === 0 &&
+          (state.includes("queued") ||
+            state.includes("errored") ||
+            state.includes("cancelled") ||
+            state.includes("rejected")));
+
+      if (stuck) {
+        failReason = transfer
+          ? `Stuck in "${transfer.state}" for ${Math.round(elapsed / 60_000)}min without progress`
+          : `Transfer missing from slskd after ${Math.round(elapsed / 60_000)}min`;
+      }
+    }
+
+    if (failReason) {
+      log.info(`Giving up on transfer`, {
         downloadId: dl.id,
         trackId: dl.trackId,
         filename,
         elapsedMs: elapsed,
-        timeoutMs,
+        reason: failReason,
       });
 
       db.update(schema.downloads)
         .set({
           status: "failed",
-          error: `Download timed out after ${Math.round(elapsed / 60_000)}min`,
+          error: failReason,
           completedAt: Date.now(),
         })
         .where(eq(schema.downloads.id, dl.id))
         .run();
 
-      // Cooldown-reject the timed-out file so the retry search ranks a
-      // different source instead of picking the same one forever.
+      // Cooldown-reject the file so the retry ranks a different source
+      // instead of picking the same one forever.
       await downloadService.recordRejection(
         dl.trackId,
         buildFileKey(username, filename),
-        `Download timed out after ${Math.round(elapsed / 60_000)}min`,
+        failReason,
         Date.now() + TRANSIENT_REJECTION_COOLDOWN_MS,
       );
 
@@ -203,7 +230,7 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
           parseCandidates(dl.candidates),
         );
 
-        log.info(`Auto-retry after timeout`, {
+        log.info(`Auto-retry after failed transfer`, {
           trackId: dl.trackId,
           title: track.title,
           via: created,
