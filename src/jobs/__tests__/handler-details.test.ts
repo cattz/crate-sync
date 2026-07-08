@@ -1128,6 +1128,31 @@ describe("Handler Details", () => {
       expect(dlPayload.file.username).toBe("u1");
     });
 
+    it("passes queryIndex to searchAndRank as the resume start index", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Title", artist: "Artist" },
+      ]);
+      mockSearchAndRank.mockResolvedValue({
+        ranked: [],
+        diagnostics: "0 results",
+        strategyLog: [],
+      });
+
+      const job = makeJob({
+        type: "search",
+        payload: JSON.stringify({
+          trackId: trackIds[0], playlistId, title: "Title", artist: "Artist", queryIndex: 1,
+        }),
+      });
+      await handleSearch(job, TEST_CONFIG);
+
+      expect(mockSearchAndRank).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Title" }),
+        trackIds[0],
+        1,
+      );
+    });
+
     it("no results fails the job", async () => {
       // Seed track and playlist so the wishlist insert satisfies FK constraints
       const { trackIds, playlistId } = seedPlaylist("SearchPL", [

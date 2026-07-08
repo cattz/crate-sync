@@ -21,6 +21,12 @@ export interface SoulseekConfig {
   slskdUrl: string;
   slskdApiKey: string;
   searchDelayMs: number;
+  /**
+   * Max searches in flight at once (POST → results read). slskd hardcodes
+   * outbound search concurrency to 2 and queues the rest, so values above 2
+   * only grow slskd's internal queue past our poll timeout (default: 2).
+   */
+  searchConcurrency: number;
   /** Host path where slskd stores completed downloads (maps to slskd's /app/downloads). */
   downloadDir: string;
   /** Max time to wait for a download before marking it failed (default: 1800000 = 30min). */
@@ -126,6 +132,7 @@ const defaults: Config = {
     slskdUrl: "http://localhost:5030",
     slskdApiKey: "",
     searchDelayMs: 5000,
+    searchConcurrency: 2,
     downloadDir: "",
     downloadTimeoutMs: 1_800_000, // 30 minutes
     fileScanIntervalMs: 15_000,   // 15 seconds

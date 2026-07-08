@@ -16,8 +16,7 @@ const DEFAULT_SEARCH_TIMEOUT_MS = 90_000;
 const DEFAULT_DOWNLOAD_TIMEOUT_MS = 300_000;
 const POLL_INTERVAL_MS = 2_000;
 const MIN_SEARCH_WAIT_MS = 10_000;
-/** After results appear, wait for count to stabilize for this long. */
-const STABILIZE_MS = 4_000;
+const DEFAULT_SEARCH_CONCURRENCY = 2;
 
 interface SlskdSearchResponse {
   id: string;
@@ -59,8 +58,13 @@ interface SlskdUserTransfers {
   }>;
 }
 
-// Global search mutex — ensures only one search fires at a time across
-// all SoulseekService instances, preventing slskd concurrency errors
+// Global search gate, shared across all SoulseekService instances in the
+// process. Two mechanisms:
+// 1. A slot semaphore capping searches IN FLIGHT (POST → results read).
+//    slskd executes at most 2 outbound searches concurrently and queues the
+//    rest, so exceeding its capacity only grows slskd's internal queue until
+//    searches sit "Queued" past our poll timeout and read as 0 results.
+// 2. A minimum delay between POSTs (network etiquette / ban avoidance).
 let globalLastSearchTime = 0;
 let searchLock: Promise<void> = Promise.resolve();
 
@@ -77,6 +81,35 @@ function acquireSearchLock(delayMs: number): Promise<void> {
     globalLastSearchTime = Date.now();
     resolve!();
   });
+}
+
+let activeSearchSlots = 0;
+const searchSlotWaiters: Array<() => void> = [];
+
+/**
+ * Acquire an in-flight search slot; returns a release function.
+ * On release, a waiting acquirer inherits the slot directly (the count is
+ * transferred, not decremented) to avoid overshooting the cap.
+ */
+async function acquireSearchSlot(maxConcurrent: number): Promise<() => void> {
+  if (activeSearchSlots < maxConcurrent) {
+    activeSearchSlots++;
+  } else {
+    await new Promise<void>((resolve) => searchSlotWaiters.push(resolve));
+    // Slot was transferred to us by the releaser — already counted
+  }
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const next = searchSlotWaiters.shift();
+    if (next) {
+      next(); // transfer the slot, count unchanged
+    } else {
+      activeSearchSlots--;
+    }
+  };
 }
 
 export class SoulseekService {
@@ -190,9 +223,10 @@ export class SoulseekService {
   }
 
   /**
-   * Wait for a search to complete by polling.
-   * Uses result stabilization: after results appear, waits for the file count
-   * to stop changing before accepting. Never accepts 0 results before MIN_SEARCH_WAIT_MS.
+   * Wait for a search to complete by polling. Results are accepted as soon
+   * as slskd reports the search Completed — responses cannot change after
+   * completion, so no stabilization wait is needed. Never accepts 0 results
+   * before MIN_SEARCH_WAIT_MS as a safety margin.
    */
   async waitForSearch(
     searchId: string,
@@ -200,13 +234,10 @@ export class SoulseekService {
   ): Promise<SlskdFile[]> {
     const startTime = Date.now();
     const deadline = startTime + timeoutMs;
-    let lastFileCount = 0;
-    let lastChangeTime = startTime;
 
     while (Date.now() < deadline) {
       const result = await this.getSearchResults(searchId);
-      const now = Date.now();
-      const elapsed = now - startTime;
+      const elapsed = Date.now() - startTime;
 
       log.debug(`Poll search`, {
         searchId,
@@ -215,28 +246,21 @@ export class SoulseekService {
         elapsedMs: elapsed,
       });
 
-      // Track when file count last changed
-      if (result.files.length !== lastFileCount) {
-        lastFileCount = result.files.length;
-        lastChangeTime = now;
-      }
-
       const isCompleted = (result.state ?? "")
         .toLowerCase()
         .includes("completed");
-      const stableMs = now - lastChangeTime;
 
-      // Accept when: completed AND has results AND results have stabilized
-      if (isCompleted && result.files.length > 0 && stableMs >= STABILIZE_MS) {
-        log.debug(`Search done (stabilized)`, {
+      // Completed with results: final — accept immediately
+      if (isCompleted && result.files.length > 0) {
+        log.debug(`Search done`, {
           searchId,
           fileCount: result.files.length,
-          stableMs,
+          elapsedMs: elapsed,
         });
         return result.files;
       }
 
-      // Accept 0 results only after MIN_SEARCH_WAIT_MS (P2P results trickle in)
+      // Accept 0 results only after MIN_SEARCH_WAIT_MS (safety margin)
       if (isCompleted && result.files.length === 0 && elapsed >= MIN_SEARCH_WAIT_MS) {
         log.debug(`Search done (no results after min wait)`, {
           searchId,
@@ -382,12 +406,20 @@ export class SoulseekService {
   }
 
   /**
-   * Rate-limited search — ensures minimum delay between searches.
-   * Uses the searchDelayMs from config.
+   * Rate-limited search — holds an in-flight slot (bounded by
+   * searchConcurrency) for the search's whole lifetime and enforces the
+   * minimum delay between POSTs.
    */
   async rateLimitedSearch(query: string): Promise<SlskdFile[]> {
-    await acquireSearchLock(this.searchDelayMs);
-    return this.search(query);
+    const release = await acquireSearchSlot(
+      this.config.searchConcurrency ?? DEFAULT_SEARCH_CONCURRENCY,
+    );
+    try {
+      await acquireSearchLock(this.searchDelayMs);
+      return await this.search(query);
+    } finally {
+      release();
+    }
   }
 
   // --- Private helpers ---

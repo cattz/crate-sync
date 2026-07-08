@@ -31,7 +31,7 @@ Ordered by impact; bg48 and bg49 are the recall fixes, bg52/bg53 the speed fixes
 - [x] crate-sync-bg49 — Full-path artist inference; empty artist is unknown, not mismatch
 - [x] crate-sync-bg50 — Rank sources by uploader quality (slots, queue, speed)
 - [x] crate-sync-bg51 — Multi-candidate download jobs (re-opens slskd-vqmi)
-- [ ] crate-sync-bg52 — Search throughput: concurrency, dead stabilization wait, strategy resume
+- [x] crate-sync-bg52 — Search throughput: concurrency, dead stabilization wait, strategy resume
 - [ ] crate-sync-bg53 — Real-time completion via SignalR + early queued-source switching
 - [ ] crate-sync-bg54 — Duration gate at ranking time
 - [x] crate-sync-bg55 — Pipeline cleanups (dead batch path, row dedup, scanner guards)

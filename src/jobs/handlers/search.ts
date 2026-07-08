@@ -45,7 +45,7 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
   const strategies = generateSearchQueries(track);
 
   // Start from the strategy index stored in the payload
-  const startIndex = payload.queryIndex;
+  const startIndex = payload.queryIndex ?? 0;
 
   if (startIndex >= strategies.length) {
     // All strategies exhausted
@@ -153,7 +153,11 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
   );
 
   // Try strategies starting from queryIndex
-  const { ranked, diagnostics, strategy, strategyLog } = await downloadService.searchAndRank(track, payload.trackId);
+  const { ranked, diagnostics, strategy, strategyLog } = await downloadService.searchAndRank(
+    track,
+    payload.trackId,
+    startIndex,
+  );
 
   if (ranked.length > 0 && ranked[0].score >= 0.3) {
     // Found results — pass the top candidates to the download job so a

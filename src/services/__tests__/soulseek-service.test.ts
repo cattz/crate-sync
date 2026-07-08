@@ -21,6 +21,7 @@ const config: SoulseekConfig = {
   slskdUrl: "http://localhost:5030",
   slskdApiKey: "test-api-key",
   searchDelayMs: 100,
+  searchConcurrency: 2,
   downloadDir: "/tmp/slskd-downloads",
   downloadTimeoutMs: 1_800_000,
   fileScanIntervalMs: 15_000,
@@ -195,6 +196,28 @@ describe("SoulseekService", () => {
     expect(files[0].filename).toBe("f.mp3");
   });
 
+  it("waitForSearch accepts results immediately once completed (no stabilization wait)", async () => {
+    const completed = {
+      id: "s1",
+      searchText: "q",
+      state: "Completed, TimedOut",
+      responses: [
+        {
+          username: "u1",
+          files: [{ filename: "f.mp3", size: 100, code: "OK" }],
+        },
+      ],
+    };
+
+    // First poll already shows Completed — must return without sleeping
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(completed)));
+    const sleepSpy = vi.spyOn(svc as never, "sleep").mockResolvedValue(undefined as never);
+
+    const files = await svc.waitForSearch("s1", 60_000);
+    expect(files).toHaveLength(1);
+    expect(sleepSpy).not.toHaveBeenCalled();
+  });
+
   // --- search timeout ---
 
   it("waitForSearch returns partial results and cancels on timeout", async () => {
@@ -235,6 +258,36 @@ describe("SoulseekService", () => {
         url.includes("/searches/s1") && opts?.method === "DELETE",
     );
     expect(deleteCall).toBeDefined();
+  });
+
+  // --- search concurrency (bg52) ---
+
+  it("caps in-flight searches at searchConcurrency", async () => {
+    const svc2 = new SoulseekService({ ...config, searchDelayMs: 0, searchConcurrency: 2 });
+
+    // search() resolves only when we release it manually
+    const resolvers: Array<(v: never[]) => void> = [];
+    vi.spyOn(svc2 as never, "search" as never).mockImplementation(
+      () => new Promise((resolve) => resolvers.push(resolve as (v: never[]) => void)),
+    );
+
+    const p1 = svc2.rateLimitedSearch("one");
+    const p2 = svc2.rateLimitedSearch("two");
+    const p3 = svc2.rateLimitedSearch("three");
+
+    // Let acquisitions settle
+    await new Promise((r) => setTimeout(r, 10));
+    expect(resolvers.length).toBe(2); // third search waits for a slot
+
+    // Release one — the third should start
+    resolvers[0]([]);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(resolvers.length).toBe(3);
+
+    // Drain so global slot state is clean for other tests
+    resolvers[1]([]);
+    resolvers[2]([]);
+    await Promise.all([p1, p2, p3]);
   });
 
   // --- download ---

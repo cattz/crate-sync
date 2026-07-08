@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg52
 title: "Search throughput: concurrency, dead stabilization wait, strategy resume"
-status: todo
+status: done
 type: task
 priority: high
 created_at: 2026-07-07T00:00:00Z
@@ -38,3 +38,21 @@ Searching is the pipeline's throughput floor: ~20s best case, ~2.5min worst case
 - Semaphore allows N concurrent, enforces delay between POSTs.
 - Completed search returns without extra stabilization wait (fake timers).
 - Retry with `queryIndex: 1` skips strategy 0; exhaustion path fails the job.
+
+## Outcome (2026-07-08)
+
+Implemented, adjusted for the 2026-07-07 field finding that slskd
+hardcodes outbound search concurrency to 2 and queues the rest:
+"parallelize" became "bound in-flight searches to slskd's capacity".
+- rateLimitedSearch holds a global slot (searchConcurrency, default 2)
+  for POST→results, plus the existing min-delay between POSTs. Slot
+  transfer on release avoids cap overshoot.
+- waitForSearch accepts results as soon as state is Completed; the 4s
+  stabilization wait (which only ever ran post-completion) is removed.
+  MIN_SEARCH_WAIT kept as safety margin for 0-result acceptance.
+- searchAndRank(track, trackId, startIndex) + handler passes
+  payload.queryIndex. Producers currently send 0 by design: bg48/bg51
+  rejection filtering already advances re-searches to later strategies
+  automatically, so an explicit index is only needed by future callers.
+- Search timeout remains 90s (covers slskd queue bursts).
+Suite at 570 passing.

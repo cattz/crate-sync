@@ -83,6 +83,7 @@ const soulseekConfig: SoulseekConfig = {
   slskdUrl: "http://localhost:5030",
   slskdApiKey: "test-key",
   searchDelayMs: 0,
+  searchConcurrency: 2,
   downloadDir: "/tmp/slskd-downloads",
   downloadTimeoutMs: 1_800_000,
   fileScanIntervalMs: 15_000,
@@ -558,6 +559,20 @@ describe("DownloadService", () => {
       expect(result.ranked.length).toBe(0);
       expect(result.strategyLog.length).toBeGreaterThanOrEqual(2);
       expect(result.strategyLog.every((s) => s.resultCount === 0)).toBe(true);
+    });
+
+    it("resumes from startIndex, skipping earlier strategies", async () => {
+      const service = makeService();
+      const mock = getSoulseekMock();
+      vi.mocked(mock.rateLimitedSearch).mockResolvedValue([]);
+
+      const track: TrackInfo = { title: "Test Title", artist: "Test Artist" };
+      await service.searchAndRank(track, "track-1", 1);
+
+      // Strategy 0 ("full": artist + title) must not have been searched
+      const queries = vi.mocked(mock.rateLimitedSearch).mock.calls.map((c) => c[0]);
+      expect(queries.length).toBeGreaterThan(0);
+      expect(queries).not.toContain("Test Artist Test Title");
     });
 
     it("records all attempted strategies in strategyLog", async () => {
