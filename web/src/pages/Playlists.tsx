@@ -25,13 +25,13 @@ function formatDate(ms: number | null) {
   });
 }
 
-/** Date-only (with year when not the current one) — for Added/Updated columns. */
+/** Date-only as YYYY/MM/DD — for Added/Updated columns. */
 function formatDay(ms: number | null) {
   if (!ms) return "—";
   const d = new Date(ms);
-  const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
-  if (d.getFullYear() !== new Date().getFullYear()) opts.year = "2-digit";
-  return d.toLocaleDateString(undefined, opts);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}/${mm}/${dd}`;
 }
 
 /**
