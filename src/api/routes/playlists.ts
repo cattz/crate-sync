@@ -25,15 +25,28 @@ playlistRoutes.get("/", (c) => {
   const db = getDb();
   const all = svc.getPlaylists();
 
-  // Enrich with track counts
-  const enriched = all.map((p) => {
-    const countRow = db
-      .select({ count: sql<number>`count(*)` })
-      .from(playlistTracks)
-      .where(eq(playlistTracks.playlistId, p.id))
-      .get();
+  // Track counts + earliest track add date, one grouped query each.
+  // firstTrackAddedAt gives a lower bound on playlist age for playlists
+  // that predate crate-sync (Spotify exposes per-track add dates but not
+  // playlist creation dates).
+  const stats = db
+    .select({
+      playlistId: playlistTracks.playlistId,
+      count: sql<number>`count(*)`,
+      firstAddedAt: sql<number | null>`min(${playlistTracks.addedAt})`,
+    })
+    .from(playlistTracks)
+    .groupBy(playlistTracks.playlistId)
+    .all();
+  const statsById = new Map(stats.map((s) => [s.playlistId, s]));
 
-    return { ...p, trackCount: countRow?.count ?? 0 };
+  const enriched = all.map((p) => {
+    const s = statsById.get(p.id);
+    return {
+      ...p,
+      trackCount: s?.count ?? 0,
+      firstTrackAddedAt: s?.firstAddedAt ?? null,
+    };
   });
 
   return c.json(enriched);

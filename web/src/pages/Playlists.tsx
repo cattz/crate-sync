@@ -25,6 +25,25 @@ function formatDate(ms: number | null) {
   });
 }
 
+/** Date-only (with year when not the current one) — for Added/Updated columns. */
+function formatDay(ms: number | null) {
+  if (!ms) return "—";
+  const d = new Date(ms);
+  const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = "2-digit";
+  return d.toLocaleDateString(undefined, opts);
+}
+
+/**
+ * Best-known playlist age: local first-import time, or the earliest track
+ * add date when that is older (Spotify has no playlist creation date).
+ */
+function addedTs(p: Playlist): number {
+  return p.firstTrackAddedAt != null && p.firstTrackAddedAt < p.createdAt
+    ? p.firstTrackAddedAt
+    : p.createdAt;
+}
+
 function SortHeader({
   label,
   sortKey,
@@ -707,7 +726,7 @@ export function Playlists() {
       } else if (sortKey === "ownerName") {
         cmp = (a.ownerName ?? "").localeCompare(b.ownerName ?? "");
       } else if (sortKey === "createdAt") {
-        cmp = (a.createdAt ?? 0) - (b.createdAt ?? 0);
+        cmp = addedTs(a) - addedTs(b);
       } else if (sortKey === "updatedAt") {
         cmp = (a.updatedAt ?? 0) - (b.updatedAt ?? 0);
       } else {
@@ -801,11 +820,11 @@ export function Playlists() {
             <col style={{ width: 30 }} />
             <col />
             <col style={{ width: 60 }} />
-            <col style={{ width: 60 }} />
+            <col style={{ width: 75 }} />
             {ownership !== "own" && <col style={{ width: 100 }} />}
-            <col style={{ width: 90 }} />
-            <col style={{ width: 90 }} />
-            <col style={{ width: 110 }} />
+            <col style={{ width: 95 }} />
+            <col style={{ width: 95 }} />
+            <col style={{ width: 115 }} />
           </colgroup>
           <thead>
             <tr>
@@ -867,13 +886,27 @@ export function Playlists() {
                     {p.isOwned === 1 ? "You" : (p.ownerName ?? "—")}
                   </td>
                 )}
-                <td className="text-muted text-sm" title="First seen by crate-sync (Spotify does not expose playlist creation dates)">
-                  {formatDate(p.createdAt)}
+                <td
+                  className="text-muted text-sm"
+                  style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+                  title={
+                    p.firstTrackAddedAt != null && p.firstTrackAddedAt < p.createdAt
+                      ? "Earliest track add date (playlist predates crate-sync; Spotify does not expose creation dates)"
+                      : "First seen by crate-sync (Spotify does not expose playlist creation dates)"
+                  }
+                >
+                  {formatDay(addedTs(p))}
                 </td>
-                <td className="text-muted text-sm" title="Last change detected (snapshot/meta)">
-                  {formatDate(p.updatedAt)}
+                <td
+                  className="text-muted text-sm"
+                  style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+                  title="Last change detected (snapshot/meta)"
+                >
+                  {formatDay(p.updatedAt)}
                 </td>
-                <td className="text-muted text-sm">{formatDate(p.lastSynced)}</td>
+                <td className="text-muted text-sm" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+                  {formatDate(p.lastSynced)}
+                </td>
               </tr>
             ))}
             {filtered.length === 0 && (

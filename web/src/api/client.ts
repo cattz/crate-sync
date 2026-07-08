@@ -203,6 +203,8 @@ export interface Playlist {
   brokenTracks: number | null;
   lastSynced: number | null;
   trackCount: number;
+  /** Earliest track added_at — lower bound on playlist age (null if no tracks). */
+  firstTrackAddedAt: number | null;
   createdAt: number;
   updatedAt: number;
 }
