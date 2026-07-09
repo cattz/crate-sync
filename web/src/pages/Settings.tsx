@@ -8,6 +8,7 @@ export function Settings() {
   const [autoAccept, setAutoAccept] = useState(0.9);
   const [review, setReview] = useState(0.7);
   const [notFound, setNotFound] = useState(0.4);
+  const [nearMiss, setNearMiss] = useState(0.5);
   const [formats, setFormats] = useState("flac, mp3");
   const [minBitrate, setMinBitrate] = useState(320);
   const [concurrency, setConcurrency] = useState(3);
@@ -21,6 +22,10 @@ export function Settings() {
   const [slskW, setSlskW] = useState({ title: 0.3, artist: 0.25, album: 0.1, duration: 0.35 });
   const [saved, setSaved] = useState(false);
   const [sourcePriority, setSourcePriority] = useState("soulseek");
+  const [verifyEnabled, setVerifyEnabled] = useState(false);
+  const [acoustidKey, setAcoustidKey] = useState("");
+  const [hasAcoustidKey, setHasAcoustidKey] = useState(false);
+  const [fpcalcPath, setFpcalcPath] = useState("fpcalc");
   const [localSources, setLocalSources] = useState<Array<{
     name: string; path: string; structure: string; formats: string; fileOp: string;
   }>>([]);
@@ -30,6 +35,7 @@ export function Settings() {
       setAutoAccept(config.matching.autoAcceptThreshold);
       setReview(config.matching.reviewThreshold);
       setNotFound(config.matching.notFoundThreshold ?? 0.4);
+      setNearMiss(config.matching.nearMissThreshold ?? 0.5);
       setFormats(config.download.formats.join(", "));
       setMinBitrate(config.download.minBitrate);
       setConcurrency(config.download.concurrency);
@@ -44,6 +50,11 @@ export function Settings() {
       if (config.logging) {
         setLogLevel(config.logging.level);
         setLogFile(config.logging.file);
+      }
+      if (config.verification) {
+        setVerifyEnabled(config.verification.enabled);
+        setFpcalcPath(config.verification.fpcalcPath ?? "fpcalc");
+        setHasAcoustidKey(Boolean(config.verification.hasApiKey));
       }
       if (config.matching.lexiconWeights) setLexW(config.matching.lexiconWeights);
       if (config.matching.soulseekWeights) setSlskW(config.matching.soulseekWeights);
@@ -67,6 +78,7 @@ export function Settings() {
         autoAcceptThreshold: autoAccept,
         reviewThreshold: review,
         notFoundThreshold: notFound,
+        nearMissThreshold: nearMiss,
         lexiconWeights: lexW,
         soulseekWeights: slskW,
       },
@@ -81,6 +93,12 @@ export function Settings() {
       },
       jobRunner: { concurrency: jobConcurrency, retentionDays: jobRetentionDays },
       logging: { level: logLevel, file: logFile },
+      verification: {
+        enabled: verifyEnabled,
+        fpcalcPath,
+        // Only sent when the user typed a new key; empty leaves the stored key untouched
+        ...(acoustidKey ? { acoustidApiKey: acoustidKey } : {}),
+      },
       sources: {
         priority: sourcePriority.split(",").map((s) => s.trim()).filter(Boolean),
         local: Object.fromEntries(localSources.map((s) => [s.name, {
@@ -106,7 +124,7 @@ export function Settings() {
       <div className="card">
         <h3 style={{ fontSize: "0.9rem", fontWeight: 600, marginBottom: "0.5rem" }}>Matching Thresholds</h3>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem", maxWidth: 600 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr 1fr", gap: "1rem", maxWidth: 800 }}>
           <div>
             <label className="text-muted text-sm">Auto-Accept Threshold</label>
             <input
@@ -142,7 +160,20 @@ export function Settings() {
               onChange={(e) => setNotFound(Number(e.target.value))}
               style={{ display: "block", width: "100%", marginTop: "0.25rem" }}
             />
-            <span className="text-muted" style={{ fontSize: "0.7rem" }}>Below this → download. Above → review.</span>
+            <span className="text-muted" style={{ fontSize: "0.7rem" }}>Below this → near-miss/download.</span>
+          </div>
+          <div>
+            <label className="text-muted text-sm">Near-Miss Threshold</label>
+            <input
+              type="number"
+              min={0}
+              max={1}
+              step={0.05}
+              value={nearMiss}
+              onChange={(e) => setNearMiss(Number(e.target.value))}
+              style={{ display: "block", width: "100%", marginTop: "0.25rem" }}
+            />
+            <span className="text-muted" style={{ fontSize: "0.7rem" }}>In [this, not-found) → park for review, no download.</span>
           </div>
         </div>
       </div>
@@ -340,6 +371,46 @@ export function Settings() {
       </div>
 
       <div className="card">
+        <h3 style={{ fontSize: "0.9rem", fontWeight: 600, marginBottom: "0.5rem" }}>Fingerprint Verification</h3>
+        <p className="text-muted text-sm" style={{ marginTop: 0 }}>
+          Optional: the Verify Library job fingerprints suspect files (Chromaprint/AcoustID) and
+          compares them to the Spotify track by ISRC. Requires <code>fpcalc</code>
+          (<code>brew install chromaprint</code>) and a free API key from acoustid.org.
+        </p>
+        <div style={{ display: "grid", gridTemplateColumns: "auto 1fr 1fr", gap: "1rem", maxWidth: 700, alignItems: "end" }}>
+          <div>
+            <label style={{ display: "block", marginBottom: 4 }}>Enabled</label>
+            <input
+              type="checkbox"
+              checked={verifyEnabled}
+              onChange={(e) => setVerifyEnabled(e.target.checked)}
+            />
+          </div>
+          <div>
+            <label style={{ display: "block", marginBottom: 4 }}>
+              AcoustID API key {hasAcoustidKey && <span className="badge badge-green" style={{ fontSize: "0.65rem" }}>set</span>}
+            </label>
+            <input
+              type="password"
+              value={acoustidKey}
+              placeholder={hasAcoustidKey ? "(unchanged)" : "paste key"}
+              onChange={(e) => setAcoustidKey(e.target.value)}
+              style={{ width: "100%" }}
+            />
+          </div>
+          <div>
+            <label style={{ display: "block", marginBottom: 4 }}>fpcalc path</label>
+            <input
+              type="text"
+              value={fpcalcPath}
+              onChange={(e) => setFpcalcPath(e.target.value)}
+              style={{ width: "100%" }}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: "1rem" }}>
         <h3 style={{ fontSize: "0.9rem", fontWeight: 600, marginBottom: "0.5rem" }}>Logging</h3>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", maxWidth: 400 }}>
           <div>

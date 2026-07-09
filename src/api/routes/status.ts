@@ -61,6 +61,12 @@ statusRoutes.get("/config", (c) => {
     jobRunner: config.jobRunner,
     logging: config.logging,
     sources: config.sources,
+    verification: {
+      enabled: config.verification?.enabled ?? false,
+      fpcalcPath: config.verification?.fpcalcPath ?? "fpcalc",
+      // The key itself is never echoed back — only whether one is set
+      hasApiKey: Boolean(config.verification?.acoustidApiKey),
+    },
   });
 });
 
@@ -78,6 +84,9 @@ statusRoutes.put("/config", async (c) => {
     }
     if (body.matching.notFoundThreshold != null) {
       config.matching.notFoundThreshold = body.matching.notFoundThreshold;
+    }
+    if (body.matching.nearMissThreshold != null) {
+      config.matching.nearMissThreshold = body.matching.nearMissThreshold;
     }
     if (body.matching.lexiconWeights) {
       config.matching.lexiconWeights = { ...config.matching.lexiconWeights, ...body.matching.lexiconWeights };
@@ -128,6 +137,15 @@ statusRoutes.put("/config", async (c) => {
 
   if (body.sources) {
     config.sources = body.sources;
+  }
+
+  const verification = (body as { verification?: { enabled?: boolean; acoustidApiKey?: string; fpcalcPath?: string } }).verification;
+  if (verification) {
+    config.verification ??= { enabled: false, acoustidApiKey: "", fpcalcPath: "fpcalc" };
+    if (verification.enabled != null) config.verification.enabled = verification.enabled;
+    // Empty string is ignored so the masked UI field can't wipe a stored key
+    if (verification.acoustidApiKey) config.verification.acoustidApiKey = verification.acoustidApiKey;
+    if (verification.fpcalcPath) config.verification.fpcalcPath = verification.fpcalcPath;
   }
 
   saveConfig(config);

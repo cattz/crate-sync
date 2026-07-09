@@ -199,7 +199,13 @@ export class SyncPipeline {
       break;
     }
 
-    if (!best || best.confidence === "low" || !lexiconTrackId) {
+    // Near-miss parking (bg45): low-confidence matches at/above the
+    // near-miss floor park as pending instead of falling to not_found
+    const nearMissThreshold = Math.min(
+      this.config.matching.nearMissThreshold ?? 0.5,
+      this.config.matching.notFoundThreshold ?? 0.65,
+    );
+    if (!best || !lexiconTrackId || best.score < nearMissThreshold) {
       return { status: "not_found", tagged: false };
     }
 
@@ -473,6 +479,15 @@ export class SyncPipeline {
 
       // Find best result, re-evaluating rejected pairs if score improved
       const notFoundThreshold = this.config.matching.notFoundThreshold;
+      // Near-miss parking (bg45): scores in [nearMiss, notFound) are close
+      // enough that a version/artist-spelling difference is more likely than
+      // a genuinely missing track — park for review instead of triggering
+      // the search/download loop. Rejecting the review releases the track to
+      // the normal download path.
+      const nearMissThreshold = Math.min(
+        this.config.matching.nearMissThreshold ?? 0.5,
+        notFoundThreshold ?? 0.65,
+      );
       let best: (typeof results)[0] | undefined;
       let lexiconTrackId: string | undefined;
 
@@ -486,7 +501,10 @@ export class SyncPipeline {
           continue;
         }
 
-        // System-rejected pairs: re-evaluate if score improved above threshold
+        // System-rejected pairs: re-evaluate only if the score climbs back
+        // to a genuine match (notFoundThreshold) — a system-rejected pair
+        // still in the near-miss band stays rejected, it doesn't re-enter
+        // review.
         if (candidateId && systemRejectedPairs.has(key)) {
           if (candidate.score >= notFoundThreshold) {
             best = candidate;
@@ -501,7 +519,7 @@ export class SyncPipeline {
         break;
       }
 
-      if (!best || best.score < notFoundThreshold) {
+      if (!best || best.score < nearMissThreshold) {
         notFound.push({ dbTrackId, track: trackInfo });
         continue;
       }
@@ -815,9 +833,21 @@ export class SyncPipeline {
         method: best.method,
       };
 
+      // Near-miss parking (bg45): mirror matchPlaylist — low-confidence
+      // matches at/above the near-miss floor park as pending instead of
+      // being auto-rejected, so dry runs don't poison the rejection memory
+      // against pairs the real run would park for review.
+      const nearMissThreshold = Math.min(
+        this.config.matching.nearMissThreshold ?? 0.5,
+        this.config.matching.notFoundThreshold ?? 0.65,
+      );
+      const parksForReview =
+        best.confidence === "review" ||
+        (best.confidence === "low" && best.score >= nearMissThreshold);
+
       if (best.confidence === "high") {
         confirmed.push(matched);
-      } else if (best.confidence === "review") {
+      } else if (parksForReview) {
         pendingArr.push(matched);
       } else {
         notFound.push({ dbTrackId, track: trackInfo });
@@ -830,7 +860,7 @@ export class SyncPipeline {
       const matchStatus =
         best.confidence === "high"
           ? ("confirmed" as const)
-          : best.confidence === "review"
+          : parksForReview
             ? ("pending" as const)
             : ("rejected" as const);
 

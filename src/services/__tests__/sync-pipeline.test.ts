@@ -295,6 +295,60 @@ describe("SyncPipeline", () => {
       expect(result.notFound.length).toBe(1);
     });
 
+    it("parks a near-miss (score in [nearMiss, notFound)) as pending, not notFound", async () => {
+      // Same title/artist but a large duration gap drags the composite into
+      // the near-miss band: a version difference, not a missing track.
+      const cfg: Config = {
+        ...TEST_CONFIG,
+        matching: { autoAcceptThreshold: 0.9, reviewThreshold: 0.7, notFoundThreshold: 0.65, nearMissThreshold: 0.5 },
+      };
+      const { playlistId } = seedPlaylist(db, "NearMiss", [
+        { title: "Losing It", artist: "Fisher", durationMs: 200_000 },
+      ]);
+      const lexiconTracks: LexiconTrack[] = [
+        { id: "lex-nm", filePath: "/music/losing.flac", title: "Losing It (Club Mix)", artist: "Fisher Vibes", durationMs: 360_000 },
+      ];
+      const lexicon = mockLexiconService(lexiconTracks);
+      const pipeline = new SyncPipeline(cfg, { ...repos, lexiconService: lexicon });
+
+      const result = await pipeline.matchPlaylist(playlistId);
+
+      expect(result.notFound.length).toBe(0);
+      expect(result.pending.length).toBe(1);
+      expect(result.pending[0].lexiconTrackId).toBe("lex-nm");
+      expect(result.pending[0].score).toBeGreaterThanOrEqual(0.5);
+      expect(result.pending[0].score).toBeLessThan(0.65);
+      expect(result.pending[0].confidence).toBe("low");
+
+      // Persisted as a pending low-confidence match carrying the breakdown
+      const rows = db.select().from(schema.matches).all();
+      expect(rows).toHaveLength(1);
+      expect(rows[0].status).toBe("pending");
+      expect(rows[0].confidence).toBe("low");
+      expect(rows[0].parkedAt).not.toBeNull();
+      expect(rows[0].breakdown).toBeTruthy();
+    });
+
+    it("does NOT park a below-nearMiss match — it stays notFound", async () => {
+      const cfg: Config = {
+        ...TEST_CONFIG,
+        matching: { autoAcceptThreshold: 0.9, reviewThreshold: 0.7, notFoundThreshold: 0.65, nearMissThreshold: 0.5 },
+      };
+      const { playlistId } = seedPlaylist(db, "BelowNearMiss", [
+        { title: "Some Obscure Track", artist: "Unknown Person", durationMs: 200_000 },
+      ]);
+      const lexiconTracks: LexiconTrack[] = [
+        { id: "lex-x", filePath: "/music/x.flac", title: "Completely Different Song", artist: "Another Band", durationMs: 400_000 },
+      ];
+      const lexicon = mockLexiconService(lexiconTracks);
+      const pipeline = new SyncPipeline(cfg, { ...repos, lexiconService: lexicon });
+
+      const result = await pipeline.matchPlaylist(playlistId);
+
+      expect(result.pending.length).toBe(0);
+      expect(result.notFound.length).toBe(1);
+    });
+
     it("should never downgrade confirmed status on upsert", async () => {
       const { playlistId, trackIds } = seedPlaylist(db, "Status Test", [
         { title: "Blue Monday", artist: "New Order", durationMs: 230_000 },

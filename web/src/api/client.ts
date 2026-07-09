@@ -302,6 +302,15 @@ export interface PendingReviewItem {
     recording?: { artist: string; title: string };
     detail?: string;
   };
+  /** Matcher sub-scores at decision time — shows WHAT failed on near-misses. */
+  breakdown?: {
+    title: number;
+    artist: number;
+    album: number | null;
+    duration: number;
+    titleFallback?: string;
+    artistUnknown?: boolean;
+  };
 }
 
 export interface ReviewStats {
@@ -352,7 +361,7 @@ export interface HealthStatus {
 }
 
 export interface AppConfig {
-  matching: { autoAcceptThreshold: number; reviewThreshold: number; notFoundThreshold?: number; lexiconWeights?: { title: number; artist: number; album: number; duration: number }; soulseekWeights?: { title: number; artist: number; album: number; duration: number } };
+  matching: { autoAcceptThreshold: number; reviewThreshold: number; notFoundThreshold?: number; nearMissThreshold?: number; lexiconWeights?: { title: number; artist: number; album: number; duration: number }; soulseekWeights?: { title: number; artist: number; album: number; duration: number } };
   download: { formats: string[]; minBitrate: number; concurrency: number; validationStrictness: string };
   jobRunner?: { concurrency?: number; retentionDays?: number };
   soulseek?: { downloadTimeoutMs?: number };

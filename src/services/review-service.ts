@@ -51,6 +51,15 @@ export interface PendingReview {
     recording?: { artist: string; title: string };
     detail?: string;
   };
+  /** Matcher sub-scores at decision time (bg58) — shows WHAT failed on near-misses. */
+  breakdown?: {
+    title: number;
+    artist: number;
+    album: number | null;
+    duration: number;
+    titleFallback?: string;
+    artistUnknown?: boolean;
+  };
 }
 
 export interface ReviewStats {
@@ -219,6 +228,15 @@ export class ReviewService {
       const playlistsForTrack = this.playlistTrackRepo.findPlaylistsForTrack(match.sourceId);
       const playlistName = playlistsForTrack[0]?.playlistName ?? "";
 
+      let breakdown: PendingReview["breakdown"];
+      if (match.breakdown) {
+        try {
+          breakdown = JSON.parse(match.breakdown);
+        } catch {
+          // Malformed breakdown is display-only — skip it
+        }
+      }
+
       results.push({
         matchId: match.id,
         sourceTrackId: match.sourceId,
@@ -234,6 +252,7 @@ export class ReviewService {
         filePath,
         note,
         fingerprint,
+        breakdown,
       });
     }
 
