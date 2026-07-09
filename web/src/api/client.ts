@@ -304,6 +304,8 @@ export interface PendingReviewItem {
 
 export interface ReviewStats {
   pending: number;
+  /** Pending matches hidden from review: their Lexicon target no longer exists. */
+  awaitingRematch?: number;
   confirmedToday: number;
   rejectedToday: number;
 }

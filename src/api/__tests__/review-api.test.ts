@@ -39,12 +39,15 @@ vi.mock("../../services/playlist-service.js", () => ({
   })),
 }));
 
+const mockLexiconGetTracks = vi.fn().mockResolvedValue([]);
 vi.mock("../../services/lexicon-service.js", () => ({
-  LexiconService: vi.fn().mockImplementation(() => ({
-    getTracks: vi.fn().mockResolvedValue([]),
-    getPlaylistByName: vi.fn().mockResolvedValue(null),
-    ping: vi.fn().mockResolvedValue(true),
-  })),
+  LexiconService: vi.fn().mockImplementation(function () {
+    return {
+      getTracks: mockLexiconGetTracks,
+      getPlaylistByName: vi.fn().mockResolvedValue(null),
+      ping: vi.fn().mockResolvedValue(true),
+    };
+  }),
 }));
 
 vi.mock("../../services/download-service.js", () => ({
@@ -75,6 +78,7 @@ vi.mock("../../services/soulseek-service.js", () => ({
 }));
 
 import { createApp } from "../server.js";
+import { resetLiveLexiconIdsCache } from "../routes/review.js";
 
 function freshDb() {
   sqlite = new Database(":memory:");
@@ -135,6 +139,7 @@ describe("Review API", () => {
   let app: ReturnType<typeof createApp>;
 
   beforeEach(() => {
+    resetLiveLexiconIdsCache();
     freshDb();
     app = createApp();
   });
@@ -169,11 +174,17 @@ describe("Review API", () => {
       const playlist = insertPlaylist({ name: "Chill Vibes" });
       insertPlaylistTrack(playlist.id, track.id);
 
+      // Target must exist in the (mocked) live Lexicon library or the
+      // dead-target filter hides it
+      mockLexiconGetTracks.mockResolvedValue([
+        { id: "42", title: "Lex Song", artist: "Lex Artist", filePath: "/x/42.mp3" },
+      ]);
       insertMatch({
         sourceId: track.id,
         status: "pending",
         score: 0.8,
         confidence: "review",
+        targetId: "42",
         targetMeta: JSON.stringify({ title: "Lex Song", artist: "Lex Artist" }),
       });
 
@@ -193,6 +204,57 @@ describe("Review API", () => {
 
       const { body } = await get("/api/review");
       expect(body).toEqual([]);
+    });
+  });
+
+  describe("dead-target filtering (awaiting re-match)", () => {
+    function lexTrack(id: string) {
+      return { id, title: "T", artist: "A", filePath: `/x/${id}.mp3` };
+    }
+
+    it("hides pending matches whose Lexicon target no longer exists", async () => {
+      mockLexiconGetTracks.mockResolvedValue([lexTrack("100")]);
+      const t1 = insertTrack({ title: "Visible" });
+      const t2 = insertTrack({ title: "Hidden" });
+      insertMatch({ sourceId: t1.id, targetId: "100" }); // live
+      insertMatch({ sourceId: t2.id, targetId: "999" }); // dead
+
+      const { body } = await get("/api/review");
+      expect(body).toHaveLength(1);
+      expect(body[0].spotifyTrack.title).toBe("Visible");
+
+      resetLiveLexiconIdsCache();
+      const { body: stats } = await get("/api/review/stats");
+      expect(stats.pending).toBe(1);
+      expect(stats.awaitingRematch).toBe(1);
+    });
+
+    it("keeps soulseek (placed-file) reviews regardless of Lexicon ids", async () => {
+      mockLexiconGetTracks.mockResolvedValue([lexTrack("100")]);
+      const t = insertTrack({ title: "Placed" });
+      insertMatch({
+        sourceId: t.id,
+        targetType: "soulseek",
+        targetId: "user:file.flac",
+        method: "placed",
+      });
+
+      const { body } = await get("/api/review");
+      expect(body).toHaveLength(1);
+      expect(body[0].spotifyTrack.title).toBe("Placed");
+    });
+
+    it("degrades to unfiltered when Lexicon is unreachable", async () => {
+      mockLexiconGetTracks.mockRejectedValue(new Error("lexicon down"));
+      const t = insertTrack({ title: "Unfiltered" });
+      insertMatch({ sourceId: t.id, targetId: "999" }); // would be dead
+
+      const { body } = await get("/api/review");
+      expect(body).toHaveLength(1);
+
+      resetLiveLexiconIdsCache();
+      const { body: stats } = await get("/api/review/stats");
+      expect(stats.awaitingRematch).toBe(0);
     });
   });
 

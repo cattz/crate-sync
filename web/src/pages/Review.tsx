@@ -1,5 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { useReviewPending, useConfirmReview, useRejectReview, useBulkConfirmReviews, useBulkRejectReviews } from "../api/hooks.js";
-import type { PendingReviewItem } from "../api/client.js";
+import { api, type PendingReviewItem } from "../api/client.js";
 import { Link } from "react-router";
 import { SpotifyPlayButton } from "../components/SpotifyPlayButton.js";
 
@@ -192,6 +193,7 @@ function ReviewCard({ item }: { item: PendingReviewItem }) {
 
 export function Review() {
   const { data: pendingItems, isLoading } = useReviewPending();
+  const { data: reviewStats } = useQuery({ queryKey: ["reviewStats"], queryFn: api.getReviewStats });
   const bulkConfirm = useBulkConfirmReviews();
   const bulkReject = useBulkRejectReviews();
 
@@ -203,6 +205,12 @@ export function Review() {
 
   return (
     <>
+      {(reviewStats?.awaitingRematch ?? 0) > 0 && (
+        <div className="text-sm text-muted" style={{ marginBottom: "0.5rem" }}>
+          {reviewStats!.awaitingRematch} match(es) hidden — their Lexicon targets no longer exist and they await re-matching.
+          Use Re-scan on the affected playlists (or POST /api/matches/revalidate) to resolve them.
+        </div>
+      )}
       <div className="page-header">
         <h2>Review ({items.length})</h2>
         {items.length > 0 && (

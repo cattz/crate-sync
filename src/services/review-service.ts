@@ -38,6 +38,8 @@ export interface PendingReview {
   parkedAt: number;
   /** "lexicon" for sync matches; "soulseek" for placed-file verification (bg57). */
   targetType: "lexicon" | "soulseek";
+  /** Raw match target id (Lexicon track id for sync matches). */
+  targetId: string;
   /** For placed-file reviews: where the file lives and why it was flagged. */
   filePath?: string;
   note?: string;
@@ -225,6 +227,7 @@ export class ReviewService {
         playlistName,
         parkedAt: match.parkedAt ?? 0,
         targetType: match.targetType === "soulseek" ? "soulseek" : "lexicon",
+        targetId: match.targetId,
         filePath,
         note,
         fingerprint,
