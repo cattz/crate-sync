@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useReviewPending, useConfirmReview, useRejectReview, useBulkConfirmReviews, useBulkRejectReviews } from "../api/hooks.js";
 import { api, type PendingReviewItem } from "../api/client.js";
@@ -53,6 +54,76 @@ function durationSimilarity(a: number | null | undefined, b: number | null | und
   if (diffSec <= 2) return 1;
   if (diffSec >= 30) return 0;
   return 1 - (diffSec - 2) / 28;
+}
+
+// Single shared player: starting one candidate stops the previous one
+let currentAudio: HTMLAudioElement | null = null;
+let currentStop: (() => void) | null = null;
+
+function LocalPlayButton({ url, size = 13 }: { url: string; size?: number }) {
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const stop = () => {
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio = null;
+    }
+    currentStop?.();
+    currentStop = null;
+  };
+
+  const toggle = () => {
+    if (playing) {
+      stop();
+      setPlaying(false);
+      return;
+    }
+    stop();
+    const audio = new Audio(url);
+    audio.onended = () => setPlaying(false);
+    audio.onerror = () => {
+      setFailed(true);
+      setPlaying(false);
+    };
+    audio.play().catch(() => setFailed(true));
+    currentAudio = audio;
+    currentStop = () => setPlaying(false);
+    setPlaying(true);
+  };
+
+  if (failed) {
+    return (
+      <span className="text-muted" title="Audio file not available" style={{ fontSize: size }}>
+        ✕
+      </span>
+    );
+  }
+
+  return (
+    <button
+      onClick={toggle}
+      title={playing ? "Stop" : "Play local file"}
+      style={{
+        width: size + 5,
+        height: size + 5,
+        borderRadius: "50%",
+        border: "1px solid var(--border)",
+        background: playing ? "var(--accent)" : "var(--bg-card)",
+        color: playing ? "#000" : "var(--text)",
+        fontSize: size - 4,
+        lineHeight: 1,
+        padding: 0,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        cursor: "pointer",
+        flexShrink: 0,
+      }}
+    >
+      {playing ? "■" : "▶"}
+    </button>
+  );
 }
 
 function simColor(sim: number): string {
@@ -115,8 +186,16 @@ function ReviewCard({ item }: { item: PendingReviewItem }) {
             <td style={labelStyle}>S</td>
             <td style={cellStyle(titleSim)}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-                <SpotifyPlayButton type="track" spotifyId={src.spotifyId} size={13} />
-                <Link to={`/tracks/${src.id}`}>{src.title}</Link>
+                <SpotifyPlayButton
+                  type="track"
+                  spotifyId={(src as { uri?: string }).uri?.split(":").pop()}
+                  size={13}
+                />
+                {item.sourceTrackId ? (
+                  <Link to={`/tracks/${item.sourceTrackId}`}>{src.title}</Link>
+                ) : (
+                  src.title
+                )}
               </span>
             </td>
             <td style={cellStyle(artistSim)}>{src.artist}</td>
@@ -125,7 +204,12 @@ function ReviewCard({ item }: { item: PendingReviewItem }) {
           </tr>
           <tr>
             <td style={labelStyle}>L</td>
-            <td style={cellStyle(titleSim)}>{tgt.title}</td>
+            <td style={cellStyle(titleSim)}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
+                <LocalPlayButton url={`/api/review/${item.matchId}/audio`} size={13} />
+                {tgt.title}
+              </span>
+            </td>
             <td style={cellStyle(artistSim)}>{tgt.artist}</td>
             <td style={cellStyle(albumSim)}>{tgt.album ?? "—"}</td>
             <td style={cellStyle(durSim)}>{formatDuration(tgt.durationMs)}</td>
@@ -141,6 +225,20 @@ function ReviewCard({ item }: { item: PendingReviewItem }) {
           {score}%
         </span>
         <span className="badge badge-gray">{item.method}</span>
+        {item.targetType !== "soulseek" && item.confidence === "low" && (
+          <span
+            className="badge badge-yellow"
+            style={{ fontSize: "0.7rem" }}
+            title="Parked instead of downloading: likely the same song under a different version or artist spelling. Reject to release it to the download pipeline."
+          >
+            near miss
+          </span>
+        )}
+        {item.breakdown && item.confidence !== "high" && (
+          <span className="text-muted text-sm" title="Matcher sub-scores at decision time">
+            {`matcher: title ${(item.breakdown.title * 100).toFixed(0)}% · artist ${(item.breakdown.artist * 100).toFixed(0)}%${item.breakdown.artistUnknown ? " (unknown)" : ""} · duration ${(item.breakdown.duration * 100).toFixed(0)}%${item.breakdown.album != null ? ` · album ${(item.breakdown.album * 100).toFixed(0)}%` : ""}`}
+          </span>
+        )}
         {item.targetType === "soulseek" && (
           <span
             className="badge badge-yellow"

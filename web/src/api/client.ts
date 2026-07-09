@@ -283,6 +283,8 @@ export interface MatchWithTrack extends Match {
 
 export interface PendingReviewItem {
   matchId: string;
+  /** crate-sync track id of the Spotify source. */
+  sourceTrackId?: string;
   spotifyTrack: Track;
   lexiconTrack: LexiconTrack;
   score: number;

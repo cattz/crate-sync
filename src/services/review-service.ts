@@ -28,6 +28,8 @@ import { buildFileKey } from "./download-service.js";
 
 export interface PendingReview {
   matchId: string;
+  /** crate-sync track id of the Spotify source (for links). */
+  sourceTrackId: string;
   spotifyTrack: TrackInfo;
   /** The proposed counterpart: a Lexicon track, or a placed file's metadata. */
   lexiconTrack: TrackInfo;
@@ -219,6 +221,7 @@ export class ReviewService {
 
       results.push({
         matchId: match.id,
+        sourceTrackId: match.sourceId,
         spotifyTrack,
         lexiconTrack,
         score: match.score,

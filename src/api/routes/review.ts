@@ -1,4 +1,7 @@
 import { Hono } from "hono";
+import { existsSync, statSync, createReadStream } from "node:fs";
+import { extname } from "node:path";
+import { Readable } from "node:stream";
 import { eq, and } from "drizzle-orm";
 import { loadConfig } from "../../config.js";
 import { getDb } from "../../db/client.js";
@@ -82,6 +85,81 @@ reviewRoutes.get("/stats", async (c) => {
     ...stats,
     pending: Math.max(0, stats.pending - awaitingRematch),
     awaitingRematch,
+  });
+});
+
+const AUDIO_TYPES: Record<string, string> = {
+  ".mp3": "audio/mpeg",
+  ".flac": "audio/flac",
+  ".m4a": "audio/mp4",
+  ".aac": "audio/aac",
+  ".ogg": "audio/ogg",
+  ".wav": "audio/wav",
+  ".aiff": "audio/aiff",
+};
+
+// GET /api/review/:id/audio — stream the candidate file of a pending review
+// so it can be auditioned in the browser. The path comes from our own DB /
+// the Lexicon API (never from the request), with Range support for seeking.
+reviewRoutes.get("/:id/audio", async (c) => {
+  const db = getDb();
+  const match = db
+    .select()
+    .from(matches)
+    .where(eq(matches.id, c.req.param("id")))
+    .get();
+
+  if (!match) return c.json({ error: "Match not found" }, 404);
+
+  let filePath: string | null = null;
+  if (match.targetType === "soulseek") {
+    // Placed-file verification: path recorded in targetMeta
+    try {
+      filePath = (JSON.parse(match.targetMeta ?? "{}") as { filePath?: string }).filePath ?? null;
+    } catch {
+      filePath = null;
+    }
+  } else if (match.targetType === "lexicon") {
+    const lexicon = new LexiconService(loadConfig().lexicon);
+    const track = await lexicon.getTrack(String(match.targetId)).catch(() => null);
+    filePath = track?.filePath ?? null;
+  }
+
+  const contentType = filePath ? AUDIO_TYPES[extname(filePath).toLowerCase()] : undefined;
+  if (!filePath || !contentType || !existsSync(filePath)) {
+    return c.json({ error: "Audio file not available" }, 404);
+  }
+
+  const size = statSync(filePath).size;
+  const range = c.req.header("range");
+
+  if (range) {
+    const m = /bytes=(\d*)-(\d*)/.exec(range);
+    const start = m?.[1] ? parseInt(m[1], 10) : 0;
+    const end = m?.[2] ? Math.min(parseInt(m[2], 10), size - 1) : size - 1;
+    if (start >= size || start > end) {
+      return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+    }
+    const stream = Readable.toWeb(createReadStream(filePath, { start, end })) as ReadableStream;
+    return new Response(stream, {
+      status: 206,
+      headers: {
+        "Content-Type": contentType,
+        "Content-Range": `bytes ${start}-${end}/${size}`,
+        "Content-Length": String(end - start + 1),
+        "Accept-Ranges": "bytes",
+      },
+    });
+  }
+
+  const stream = Readable.toWeb(createReadStream(filePath)) as ReadableStream;
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      "Content-Type": contentType,
+      "Content-Length": String(size),
+      "Accept-Ranges": "bytes",
+    },
   });
 });
 

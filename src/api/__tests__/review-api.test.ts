@@ -40,10 +40,12 @@ vi.mock("../../services/playlist-service.js", () => ({
 }));
 
 const mockLexiconGetTracks = vi.fn().mockResolvedValue([]);
+const mockLexiconGetTrack = vi.fn().mockResolvedValue(null);
 vi.mock("../../services/lexicon-service.js", () => ({
   LexiconService: vi.fn().mockImplementation(function () {
     return {
       getTracks: mockLexiconGetTracks,
+      getTrack: mockLexiconGetTrack,
       getPlaylistByName: vi.fn().mockResolvedValue(null),
       ping: vi.fn().mockResolvedValue(true),
     };
@@ -255,6 +257,87 @@ describe("Review API", () => {
       resetLiveLexiconIdsCache();
       const { body: stats } = await get("/api/review/stats");
       expect(stats.awaitingRematch).toBe(0);
+    });
+  });
+
+  describe("GET /api/review/:id/audio", () => {
+    it("streams a placed file recorded in targetMeta", async () => {
+      const { writeFileSync, mkdtempSync } = await import("node:fs");
+      const { join } = await import("node:path");
+      const { tmpdir } = await import("node:os");
+      const dir = mkdtempSync(join(tmpdir(), "review-audio-"));
+      const filePath = join(dir, "candidate.mp3");
+      writeFileSync(filePath, Buffer.from("ID3-fake-audio-bytes"));
+
+      const track = insertTrack();
+      const match = insertMatch({
+        sourceId: track.id,
+        targetType: "soulseek",
+        targetId: "u:f",
+        method: "placed",
+        targetMeta: JSON.stringify({ title: "X", artist: "Y", filePath }),
+      });
+
+      const res = await app.request(`/api/review/${match.id}/audio`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("content-type")).toBe("audio/mpeg");
+      const body = await res.arrayBuffer();
+      expect(Buffer.from(body).toString()).toContain("ID3-fake-audio-bytes");
+    });
+
+    it("supports Range requests for seeking", async () => {
+      const { writeFileSync, mkdtempSync } = await import("node:fs");
+      const { join } = await import("node:path");
+      const { tmpdir } = await import("node:os");
+      const dir = mkdtempSync(join(tmpdir(), "review-audio-"));
+      const filePath = join(dir, "candidate.flac");
+      writeFileSync(filePath, Buffer.from("0123456789"));
+
+      const track = insertTrack();
+      const match = insertMatch({
+        sourceId: track.id,
+        targetType: "soulseek",
+        targetId: "u:f",
+        method: "placed",
+        targetMeta: JSON.stringify({ title: "X", artist: "Y", filePath }),
+      });
+
+      const res = await app.request(`/api/review/${match.id}/audio`, {
+        headers: { range: "bytes=2-5" },
+      });
+      expect(res.status).toBe(206);
+      expect(res.headers.get("content-range")).toBe("bytes 2-5/10");
+      expect(Buffer.from(await res.arrayBuffer()).toString()).toBe("2345");
+    });
+
+    it("resolves lexicon targets via the Lexicon API", async () => {
+      const { writeFileSync, mkdtempSync } = await import("node:fs");
+      const { join } = await import("node:path");
+      const { tmpdir } = await import("node:os");
+      const dir = mkdtempSync(join(tmpdir(), "review-audio-"));
+      const filePath = join(dir, "lex.mp3");
+      writeFileSync(filePath, Buffer.from("lex-bytes"));
+      mockLexiconGetTrack.mockResolvedValueOnce({ id: "77", title: "T", artist: "A", filePath });
+
+      const track = insertTrack();
+      const match = insertMatch({ sourceId: track.id, targetId: "77" });
+
+      const res = await app.request(`/api/review/${match.id}/audio`);
+      expect(res.status).toBe(200);
+      expect(mockLexiconGetTrack).toHaveBeenCalledWith("77");
+    });
+
+    it("404s when the file is missing or match unknown", async () => {
+      const track = insertTrack();
+      const match = insertMatch({
+        sourceId: track.id,
+        targetType: "soulseek",
+        targetId: "u:f",
+        targetMeta: JSON.stringify({ title: "X", artist: "Y", filePath: "/gone/x.mp3" }),
+      });
+
+      expect((await app.request(`/api/review/${match.id}/audio`)).status).toBe(404);
+      expect((await app.request(`/api/review/nonexistent/audio`)).status).toBe(404);
     });
   });
 
