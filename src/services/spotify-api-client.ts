@@ -19,6 +19,10 @@ const DEFAULT_SCOPES = [
   "playlist-modify-public",
   "playlist-modify-private",
   "user-library-read",
+  // Remote playback control (Review audition buttons). Requires re-login
+  // when added, and Spotify Premium at play time.
+  "user-modify-playback-state",
+  "user-read-playback-state",
 ];
 
 interface StoredTokens {
@@ -284,6 +288,26 @@ export class SpotifyApiClient {
         return undefined;
       }
     });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Playback control
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Start playing a track on the user's active Spotify device.
+   * Requires Premium and the user-modify-playback-state scope.
+   */
+  async playTrack(uri: string): Promise<void> {
+    await this.fetchApi("/me/player/play", {
+      method: "PUT",
+      body: JSON.stringify({ uris: [uri] }),
+    });
+  }
+
+  /** Pause playback on the active device. */
+  async pausePlayback(): Promise<void> {
+    await this.fetchApi("/me/player/pause", { method: "PUT" });
   }
 
   // ---------------------------------------------------------------------------

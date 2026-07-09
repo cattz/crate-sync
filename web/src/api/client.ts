@@ -171,6 +171,12 @@ export const api = {
   disconnectSoulseek: () =>
     request<{ ok: boolean }>("/status/soulseek/connect", { method: "DELETE" }),
 
+  // Spotify playback (Review audition)
+  spotifyPlay: (uri: string) =>
+    request<{ ok: boolean }>("/spotify/play", { method: "POST", body: JSON.stringify({ uri }) }),
+  spotifyPause: () =>
+    request<{ ok: boolean }>("/spotify/pause", { method: "POST" }),
+
   // Sync
   syncTrack: (trackId: string) =>
     request<SyncTrackResult>(`/sync/track/${trackId}`, { method: "POST" }),

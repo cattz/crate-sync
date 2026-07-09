@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useReviewPending, useConfirmReview, useRejectReview, useAssignReview, useBulkConfirmReviews, useBulkRejectReviews } from "../api/hooks.js";
 import { api, type PendingReviewItem } from "../api/client.js";
 import { Link } from "react-router";
-import { SpotifyPlayButton } from "../components/SpotifyPlayButton.js";
 
 function formatDuration(ms: number | null | undefined) {
   if (!ms) return "—";
@@ -126,6 +125,55 @@ function LocalPlayButton({ url, size = 13 }: { url: string; size?: number }) {
   );
 }
 
+function SpotifyRemotePlayButton({ uri, size = 13 }: { uri: string | undefined; size?: number }) {
+  const [state, setState] = useState<"idle" | "playing" | "error">("idle");
+  const [errMsg, setErrMsg] = useState("");
+
+  if (!uri) return null;
+
+  const click = async () => {
+    if (state === "playing") {
+      api.spotifyPause().catch(() => {});
+      setState("idle");
+      return;
+    }
+    try {
+      await api.spotifyPlay(uri);
+      setState("playing");
+    } catch (e) {
+      setErrMsg(e instanceof Error ? e.message : String(e));
+      setState("error");
+      // Fallback: open the track in the Spotify app (old behavior)
+      window.location.href = uri;
+    }
+  };
+
+  return (
+    <button
+      onClick={click}
+      title={state === "error" ? errMsg : state === "playing" ? "Pause on Spotify" : "Play on Spotify"}
+      style={{
+        width: size + 5,
+        height: size + 5,
+        borderRadius: "50%",
+        border: "none",
+        background: state === "error" ? "var(--warning)" : "#1db954",
+        color: "#000",
+        fontSize: size - 4,
+        lineHeight: 1,
+        padding: 0,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        cursor: "pointer",
+        flexShrink: 0,
+      }}
+    >
+      {state === "playing" ? "■" : "▶"}
+    </button>
+  );
+}
+
 function simColor(sim: number): string {
   if (sim >= 0.8) return "var(--accent)";     // green
   if (sim >= 0.4) return "var(--warning)";     // orange
@@ -187,11 +235,7 @@ function ReviewCard({ item }: { item: PendingReviewItem }) {
             <td style={labelStyle}>S</td>
             <td style={cellStyle(titleSim)}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-                <SpotifyPlayButton
-                  type="track"
-                  spotifyId={(src as { uri?: string }).uri?.split(":").pop()}
-                  size={13}
-                />
+                <SpotifyRemotePlayButton uri={(src as { uri?: string }).uri} size={13} />
                 {item.sourceTrackId ? (
                   <Link to={`/tracks/${item.sourceTrackId}`}>{src.title}</Link>
                 ) : (
