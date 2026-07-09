@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { getDb } from "../../db/client.js";
 import { downloads, tracks, playlists } from "../../db/schema.js";
-import { eq, desc, inArray, and } from "drizzle-orm";
+import { eq, desc, inArray, and, like } from "drizzle-orm";
 import { loadConfig } from "../../config.js";
 import { DownloadService } from "../../services/download-service.js";
 import { createJob } from "../../jobs/runner.js";
@@ -137,6 +137,90 @@ downloadRoutes.post("/verify", async (c) => {
   });
 
   return c.json({ ok: true, jobId: job.id, scope });
+});
+
+// Marker written by the wishlist runner when a track exhausts its retries.
+const GAVE_UP_PREFIX = "Gave up after";
+
+// GET /api/downloads/shelved — tracks that exhausted their wishlist retries
+// (bg45 shelve-lite): surfaced distinctly from real failures so they can be
+// reviewed and bulk-retried without wading through the failed pile.
+downloadRoutes.get("/shelved", (c) => {
+  const db = getDb();
+  const rows = db
+    .select({
+      id: downloads.id,
+      trackTitle: tracks.title,
+      trackArtist: tracks.artist,
+      playlistName: playlists.name,
+      wishlistRetries: downloads.wishlistRetries,
+      error: downloads.error,
+      completedAt: downloads.completedAt,
+    })
+    .from(downloads)
+    .innerJoin(tracks, eq(downloads.trackId, tracks.id))
+    .leftJoin(playlists, eq(downloads.playlistId, playlists.id))
+    .where(and(eq(downloads.status, "failed"), like(downloads.error, `${GAVE_UP_PREFIX}%`)))
+    .orderBy(desc(downloads.completedAt))
+    .all();
+
+  return c.json(rows);
+});
+
+// POST /api/downloads/retry-shelved — re-open selected shelved tracks with a
+// fresh retry budget and queue a search for each. Body: { ids: string[] }.
+downloadRoutes.post("/retry-shelved", async (c) => {
+  const db = getDb();
+  const body = await c.req.json<{ ids?: string[] }>().catch(() => ({ ids: [] as string[] }));
+  const rawIds = (body as { ids?: string[] }).ids;
+  const ids = Array.isArray(rawIds) ? rawIds.filter((x): x is string => typeof x === "string") : [];
+  if (ids.length === 0) {
+    return c.json({ error: "ids array is required" }, 400);
+  }
+
+  const rows = db
+    .select()
+    .from(downloads)
+    .where(
+      and(
+        inArray(downloads.id, ids),
+        eq(downloads.status, "failed"),
+        like(downloads.error, `${GAVE_UP_PREFIX}%`),
+      ),
+    )
+    .all();
+
+  let requeued = 0;
+  for (const dl of rows) {
+    const track = db.select().from(tracks).where(eq(tracks.id, dl.trackId)).get();
+    if (!track) continue;
+
+    // Fresh retry budget, due immediately; the download/search handlers absorb
+    // this wishlisted row on success (same contract as the single retry).
+    db.update(downloads)
+      .set({ status: "wishlisted", wishlistRetries: 0, nextRetryAt: Date.now(), error: null, completedAt: null })
+      .where(eq(downloads.id, dl.id))
+      .run();
+
+    createJob({
+      type: "search",
+      status: "queued",
+      priority: 2,
+      payload: JSON.stringify({
+        trackId: track.id,
+        downloadId: dl.id,
+        playlistId: dl.playlistId,
+        title: track.title,
+        artist: track.artist,
+        album: track.album,
+        durationMs: track.durationMs,
+        queryIndex: 0,
+      }),
+    });
+    requeued++;
+  }
+
+  return c.json({ ok: true, requeued });
 });
 
 // GET /api/downloads/wishlist — wishlisted downloads with track + playlist info

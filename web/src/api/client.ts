@@ -140,6 +140,14 @@ export const api = {
   runWishlist: () =>
     request<{ ok: boolean; jobId: string }>("/wishlist/run", { method: "POST" }),
 
+  // Shelved (gave-up downloads)
+  getShelved: () => request<ShelvedItem[]>("/downloads/shelved"),
+  retryShelved: (ids: string[]) =>
+    request<{ ok: boolean; requeued: number }>("/downloads/retry-shelved", {
+      method: "POST",
+      body: JSON.stringify({ ids }),
+    }),
+
   // Status
   getStatus: () => request<HealthStatus>("/status"),
   getConfig: () => request<AppConfig>("/status/config"),
@@ -595,6 +603,16 @@ export interface WishlistItem {
   nextRetryAt: number | null;
   error: string | null;
   createdAt: number;
+}
+
+export interface ShelvedItem {
+  id: string;
+  trackTitle: string;
+  trackArtist: string;
+  playlistName: string | null;
+  wishlistRetries: number | null;
+  error: string | null;
+  completedAt: number | null;
 }
 
 export interface RepairReplacedTrack {

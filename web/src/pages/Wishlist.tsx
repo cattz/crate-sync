@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useWishlist, useRemoveFromWishlist, useRetryWishlistItem, useWishlistRun } from "../api/hooks.js";
+import { useWishlist, useRemoveFromWishlist, useRetryWishlistItem, useWishlistRun, useShelved, useRetryShelved } from "../api/hooks.js";
 import type { WishlistItem } from "../api/client.js";
 import { useMultiSelect } from "../hooks/useMultiSelect.js";
 import { BulkToolbar } from "../components/BulkToolbar.js";
@@ -223,6 +223,91 @@ export function Wishlist() {
           disabled={bulkRemoving}
         >
           {bulkRemoving ? "Removing..." : `Remove Selected (${selection.count})`}
+        </button>
+      </BulkToolbar>
+
+      <ShelvedSection />
+    </>
+  );
+}
+
+/** Tracks that exhausted their wishlist retries (bg45 shelve-lite). */
+function ShelvedSection() {
+  const { data: shelved } = useShelved();
+  const retry = useRetryShelved();
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  const items = shelved ?? [];
+  if (items.length === 0) return null;
+
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  const allSelected = items.length > 0 && selected.size === items.length;
+
+  const retrySelected = () => {
+    const ids = [...selected];
+    if (ids.length === 0) return;
+    retry.mutate(ids, { onSuccess: () => setSelected(new Set()) });
+  };
+
+  return (
+    <>
+      <div className="page-header" style={{ marginTop: "1.5rem" }}>
+        <h2>
+          Shelved
+          <span className="badge badge-gray" style={{ marginLeft: "0.5rem", fontSize: "0.8rem" }}>{items.length}</span>
+        </h2>
+        <span className="text-muted text-sm">Gave up after exhausting retries — retry to re-open with a fresh budget.</span>
+      </div>
+
+      <div className="card" style={{ overflow: "hidden" }}>
+        <table style={{ width: "100%", tableLayout: "fixed" }}>
+          <colgroup>
+            <col style={{ width: 30 }} />
+            <col style={{ width: "34%" }} />
+            <col style={{ width: "20%" }} />
+            <col style={{ width: "8%" }} />
+            <col style={{ width: "16%" }} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>
+                <input
+                  type="checkbox"
+                  checked={allSelected}
+                  ref={(el) => { if (el) el.indeterminate = selected.size > 0 && !allSelected; }}
+                  onChange={() => setSelected(allSelected ? new Set() : new Set(items.map((i) => i.id)))}
+                />
+              </th>
+              <th>Track</th>
+              <th>Playlist</th>
+              <th>Retries</th>
+              <th>Gave up</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((s) => (
+              <tr key={s.id}>
+                <td><input type="checkbox" checked={selected.has(s.id)} onChange={() => toggle(s.id)} /></td>
+                <td style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={`${s.trackArtist} — ${s.trackTitle}`}>
+                  {s.trackTitle} <span className="text-muted">— {s.trackArtist}</span>
+                </td>
+                <td className="text-muted text-sm" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.playlistName ?? "—"}</td>
+                <td className="text-muted text-sm">{s.wishlistRetries ?? 0}</td>
+                <td className="text-muted text-sm">{formatTime(s.completedAt)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <BulkToolbar count={selected.size} onClear={() => setSelected(new Set())}>
+        <button className="primary" onClick={retrySelected} disabled={retry.isPending}>
+          {retry.isPending ? "Retrying..." : `Retry Selected (${selected.size})`}
         </button>
       </BulkToolbar>
     </>

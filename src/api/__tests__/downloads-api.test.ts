@@ -296,4 +296,64 @@ describe("Downloads API", () => {
       expect(res.status).toBe(400);
     });
   });
+
+  describe("GET /api/downloads/shelved", () => {
+    it("returns only gave-up failures, not real failures", async () => {
+      const t1 = insertTrack({ title: "Gave Up Track", artist: "A" });
+      const t2 = insertTrack({ title: "Real Failure", artist: "B" });
+      insertDownload(t1.id, { status: "failed", error: "Gave up after 6 wishlist retries", wishlistRetries: 5 });
+      insertDownload(t2.id, { status: "failed", error: "Validation failed: wrong duration" });
+
+      const { status, body } = await get("/api/downloads/shelved");
+      expect(status).toBe(200);
+      expect(body).toHaveLength(1);
+      expect(body[0].trackTitle).toBe("Gave Up Track");
+    });
+  });
+
+  describe("POST /api/downloads/retry-shelved", () => {
+    async function postJson(path: string, obj: unknown) {
+      const res = await app.request(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(obj),
+      });
+      return { status: res.status, body: await res.json() };
+    }
+
+    it("re-opens selected shelved tracks with a fresh budget and queues searches", async () => {
+      const t1 = insertTrack({ title: "One", artist: "A" });
+      const t2 = insertTrack({ title: "Two", artist: "B" });
+      const d1 = insertDownload(t1.id, { status: "failed", error: "Gave up after 6 wishlist retries", wishlistRetries: 5, completedAt: Date.now() });
+      const d2 = insertDownload(t2.id, { status: "failed", error: "Gave up after 6 wishlist retries", wishlistRetries: 5, completedAt: Date.now() });
+
+      const { status, body } = await postJson("/api/downloads/retry-shelved", { ids: [d1.id, d2.id] });
+      expect(status).toBe(200);
+      expect(body.requeued).toBe(2);
+
+      const rows = testDb.select().from(schema.downloads).all();
+      for (const r of rows) {
+        expect(r.status).toBe("wishlisted");
+        expect(r.wishlistRetries).toBe(0);
+        expect(r.error).toBeNull();
+      }
+      const searchJobs = testDb.select().from(schema.jobs).where(eq(schema.jobs.type, "search")).all();
+      expect(searchJobs.length).toBe(2);
+    });
+
+    it("ignores ids that are not shelved (real failures, wrong status)", async () => {
+      const t1 = insertTrack();
+      const realFail = insertDownload(t1.id, { status: "failed", error: "Validation failed" });
+
+      const { body } = await postJson("/api/downloads/retry-shelved", { ids: [realFail.id] });
+      expect(body.requeued).toBe(0);
+      const row = testDb.select().from(schema.downloads).where(eq(schema.downloads.id, realFail.id)).get();
+      expect(row!.status).toBe("failed");
+    });
+
+    it("400 when ids missing", async () => {
+      const { status } = await postJson("/api/downloads/retry-shelved", {});
+      expect(status).toBe(400);
+    });
+  });
 });

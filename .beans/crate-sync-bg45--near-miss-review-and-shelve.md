@@ -1,11 +1,11 @@
 ---
 # crate-sync-bg45
 title: "Near-miss matches: review instead of download, manual assignment, shelve-lite"
-status: todo
+status: done
 type: task
 priority: high
 created_at: 2026-04-09T00:00:00Z
-updated_at: 2026-07-08T00:00:00Z
+updated_at: 2026-07-09T00:00:00Z
 ---
 
 ## Problem

@@ -343,6 +343,22 @@ export function useRemoveFromWishlist() {
   });
 }
 
+export function useShelved() {
+  return useQuery({ queryKey: ["shelved"], queryFn: api.getShelved, refetchInterval: 30_000 });
+}
+
+export function useRetryShelved() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => api.retryShelved(ids),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["shelved"] });
+      qc.invalidateQueries({ queryKey: ["wishlist"] });
+      qc.invalidateQueries({ queryKey: ["downloads"] });
+    },
+  });
+}
+
 export function useRetryWishlistItem() {
   const qc = useQueryClient();
   return useMutation({
