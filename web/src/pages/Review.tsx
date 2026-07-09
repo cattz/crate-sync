@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useReviewPending, useConfirmReview, useRejectReview, useBulkConfirmReviews, useBulkRejectReviews } from "../api/hooks.js";
+import { useReviewPending, useConfirmReview, useRejectReview, useAssignReview, useBulkConfirmReviews, useBulkRejectReviews } from "../api/hooks.js";
 import { api, type PendingReviewItem } from "../api/client.js";
 import { Link } from "react-router";
 import { SpotifyPlayButton } from "../components/SpotifyPlayButton.js";
@@ -151,6 +151,7 @@ const labelStyle: React.CSSProperties = {
 function ReviewCard({ item }: { item: PendingReviewItem }) {
   const confirm = useConfirmReview();
   const reject = useRejectReview();
+  const [assigning, setAssigning] = useState(false);
   const isPending = confirm.isPending || reject.isPending;
 
   const score = (item.score * 100).toFixed(0);
@@ -269,6 +270,15 @@ function ReviewCard({ item }: { item: PendingReviewItem }) {
         <span className="text-muted text-sm">{formatRelativeTime(item.parkedAt)}</span>
         <span className="badge badge-blue" style={{ fontSize: "0.7rem" }}>{item.playlistName}</span>
         <div style={{ marginLeft: "auto" }} className="flex gap-1">
+          {item.targetType !== "soulseek" && (
+            <button
+              onClick={() => setAssigning((v) => !v)}
+              disabled={isPending}
+              title="Link this Spotify track to a different Lexicon track"
+            >
+              {assigning ? "Cancel" : "Assign…"}
+            </button>
+          )}
           <button
             className="primary"
             onClick={() => confirm.mutate(item.matchId)}
@@ -284,6 +294,56 @@ function ReviewCard({ item }: { item: PendingReviewItem }) {
             Reject & Download
           </button>
         </div>
+      </div>
+      {assigning && <AssignPanel item={item} onDone={() => setAssigning(false)} />}
+    </div>
+  );
+}
+
+function AssignPanel({ item, onDone }: { item: PendingReviewItem; onDone: () => void }) {
+  const [query, setQuery] = useState(`${item.spotifyTrack.artist} ${item.spotifyTrack.title}`);
+  const assign = useAssignReview();
+  const { data, isFetching } = useQuery({
+    queryKey: ["lexicon-search", query],
+    queryFn: () => api.searchLexicon(query),
+    enabled: query.trim().length >= 2,
+  });
+  const tracks = data?.tracks ?? [];
+
+  return (
+    <div style={{ marginTop: "0.5rem", padding: "0.5rem", borderTop: "1px solid var(--border)" }}>
+      <input
+        type="text"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search Lexicon by title or artist…"
+        style={{ width: "100%", marginBottom: "0.4rem" }}
+        autoFocus
+      />
+      {isFetching && <p className="text-muted text-sm">Searching…</p>}
+      {!isFetching && query.trim().length >= 2 && tracks.length === 0 && (
+        <p className="text-muted text-sm">No Lexicon tracks match “{query}”.</p>
+      )}
+      <div style={{ maxHeight: 200, overflowY: "auto" }}>
+        {tracks.map((t) => (
+          <div
+            key={t.id}
+            className="flex items-center gap-1"
+            style={{ padding: "0.2rem 0.3rem", justifyContent: "space-between" }}
+          >
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: "0.85rem" }}>
+              {t.artist} — {t.title}
+              {t.durationMs ? <span className="text-muted text-sm"> ({formatDuration(t.durationMs)})</span> : null}
+            </span>
+            <button
+              className="primary"
+              disabled={assign.isPending}
+              onClick={() => assign.mutate({ id: item.matchId, track: t }, { onSuccess: onDone })}
+            >
+              Assign
+            </button>
+          </div>
+        ))}
       </div>
     </div>
   );

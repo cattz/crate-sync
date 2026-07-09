@@ -307,6 +307,91 @@ describe("ReviewService", () => {
   });
 
   // =========================================================================
+  // manualAssign (bg45)
+  // =========================================================================
+  describe("manualAssign", () => {
+    function seedActiveDownload(trackId: string, status: "wishlisted" | "pending" | "downloading") {
+      const id = crypto.randomUUID();
+      db.insert(schema.downloads)
+        .values({ id, trackId, status, origin: "not_found", createdAt: Date.now() })
+        .run();
+      return id;
+    }
+
+    it("links to a DIFFERENT Lexicon track: confirms the chosen pair, retires the near-miss, ends downloads", async () => {
+      const trackId = seedTrack(db, "Song", "Artist");
+      const matchId = seedMatch(db, trackId, "lex-nearmiss", "pending");
+      seedActiveDownload(trackId, "wishlisted");
+      seedActiveDownload(trackId, "downloading");
+
+      const result = await svc.manualAssign(matchId, "lex-correct", {
+        title: "Song (Original Mix)",
+        artist: "Artist",
+        durationMs: 400_000,
+      });
+
+      expect(result.downloadsCleaned).toBe(2);
+
+      // Near-miss retired as a manual rejection (never re-proposed)
+      const nearMiss = db.select().from(schema.matches).all().find((m) => m.id === matchId)!;
+      expect(nearMiss.status).toBe("rejected");
+      expect(nearMiss.method).toBe("manual");
+
+      // Chosen pair is a confirmed manual match
+      const confirmed = db
+        .select()
+        .from(schema.matches)
+        .all()
+        .find((m) => m.targetId === "lex-correct");
+      expect(confirmed).toBeTruthy();
+      expect(confirmed!.status).toBe("confirmed");
+      expect(confirmed!.method).toBe("manual");
+      expect(confirmed!.score).toBe(1);
+      expect(JSON.parse(confirmed!.targetMeta!).title).toBe("Song (Original Mix)");
+
+      // Active downloads gone
+      expect(db.select().from(schema.downloads).all()).toHaveLength(0);
+    });
+
+    it("assigning the SAME target the near-miss proposed just confirms it", async () => {
+      const trackId = seedTrack(db, "Song", "Artist");
+      const matchId = seedMatch(db, trackId, "lex-1", "pending");
+
+      await svc.manualAssign(matchId, "lex-1", { title: "Lex Track", artist: "Lex Artist" });
+
+      const match = db.select().from(schema.matches).all().find((m) => m.id === matchId)!;
+      expect(match.status).toBe("confirmed");
+      expect(match.method).toBe("manual");
+    });
+
+    it("records a false_positive label for the near-miss and confirmed_good for the chosen track", async () => {
+      const trackId = seedTrack(db, "Song", "Artist");
+      const matchId = seedMatch(db, trackId, "lex-nearmiss", "pending");
+
+      await svc.manualAssign(matchId, "lex-correct", { title: "Song", artist: "Artist" });
+
+      const labels = db.select().from(schema.matchLabels).all();
+      expect(labels.some((l) => l.label === "false_positive")).toBe(true);
+      expect(labels.some((l) => l.label === "confirmed_good")).toBe(true);
+    });
+
+    it("rejects non-pending matches", async () => {
+      const trackId = seedTrack(db, "Song", "Artist");
+      const matchId = seedMatch(db, trackId, "lex-1", "confirmed");
+
+      await expect(
+        svc.manualAssign(matchId, "lex-2", { title: "X", artist: "Y" }),
+      ).rejects.toThrow("Unexpected match status");
+    });
+
+    it("throws for a missing match", async () => {
+      await expect(
+        svc.manualAssign("nope", "lex-1", { title: "X", artist: "Y" }),
+      ).rejects.toThrow("Match not found");
+    });
+  });
+
+  // =========================================================================
   // placed-file reviews (bg57 — spotify→soulseek matches from library_verify)
   // =========================================================================
   describe("placed-file reviews (bg57)", () => {

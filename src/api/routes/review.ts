@@ -198,3 +198,54 @@ reviewRoutes.post("/:id/reject", async (c) => {
   await svc.reject(c.req.param("id"));
   return c.json({ ok: true });
 });
+
+// GET /api/review/lexicon-search?q=... — search the live Lexicon library for
+// manual assignment (bg45). Matches title OR artist substring, capped.
+reviewRoutes.get("/lexicon-search", async (c) => {
+  const q = (c.req.query("q") ?? "").trim();
+  if (q.length < 2) return c.json({ tracks: [] });
+
+  const lexicon = new LexiconService(loadConfig().lexicon);
+  const all = await lexicon.getTracks();
+  const needle = q.toLowerCase();
+  const tracks = all
+    .filter(
+      (t) =>
+        t.title.toLowerCase().includes(needle) ||
+        t.artist.toLowerCase().includes(needle),
+    )
+    .slice(0, 25)
+    .map((t) => ({
+      id: t.id,
+      title: t.title,
+      artist: t.artist,
+      album: t.album ?? undefined,
+      durationMs: t.durationMs ?? undefined,
+    }));
+  return c.json({ tracks });
+});
+
+// POST /api/review/:id/assign — manually link the source track to a chosen
+// Lexicon track (bg45). Body: { lexiconTrackId, title, artist, album?, durationMs? }
+reviewRoutes.post("/:id/assign", async (c) => {
+  const body = await c.req.json<{
+    lexiconTrackId?: string;
+    title?: string;
+    artist?: string;
+    album?: string;
+    durationMs?: number;
+  }>();
+
+  if (!body.lexiconTrackId || !body.title || !body.artist) {
+    return c.json({ error: "lexiconTrackId, title and artist are required" }, 400);
+  }
+
+  const svc = getService();
+  const result = await svc.manualAssign(c.req.param("id"), body.lexiconTrackId, {
+    title: body.title,
+    artist: body.artist,
+    album: body.album,
+    durationMs: body.durationMs,
+  });
+  return c.json({ ok: true, ...result });
+});

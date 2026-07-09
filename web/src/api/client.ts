@@ -79,6 +79,19 @@ export const api = {
     request<{ ok: boolean }>(`/review/${id}/confirm`, { method: "POST" }),
   rejectReview: (id: string) =>
     request<{ ok: boolean }>(`/review/${id}/reject`, { method: "POST" }),
+  searchLexicon: (q: string) =>
+    request<{ tracks: LexiconSearchTrack[] }>(`/review/lexicon-search?q=${encodeURIComponent(q)}`),
+  assignReview: (id: string, track: LexiconSearchTrack) =>
+    request<{ ok: boolean; downloadsCleaned: number }>(`/review/${id}/assign`, {
+      method: "POST",
+      body: JSON.stringify({
+        lexiconTrackId: track.id,
+        title: track.title,
+        artist: track.artist,
+        album: track.album,
+        durationMs: track.durationMs,
+      }),
+    }),
   bulkConfirmReviews: (ids: string[]) =>
     request<{ ok: boolean; count: number }>("/review/bulk", {
       method: "POST",
@@ -279,6 +292,14 @@ export interface LexiconTrack {
 export interface MatchWithTrack extends Match {
   sourceTrack: Track | null;
   targetTrack: LexiconTrack | null;
+}
+
+export interface LexiconSearchTrack {
+  id: string;
+  title: string;
+  artist: string;
+  album?: string;
+  durationMs?: number;
 }
 
 export interface PendingReviewItem {

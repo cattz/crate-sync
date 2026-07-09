@@ -80,4 +80,16 @@ export class DrizzleDownloadRepository implements IDownloadRepository {
       .where(eq(downloads.id, id))
       .run();
   }
+
+  deleteActiveByTrackId(trackId: string): number {
+    return this.db
+      .delete(downloads)
+      .where(
+        and(
+          eq(downloads.trackId, trackId),
+          sql`${downloads.status} IN ('wishlisted','pending','searching','downloading')`,
+        ),
+      )
+      .run().changes;
+  }
 }

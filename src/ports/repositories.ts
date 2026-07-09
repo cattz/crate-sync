@@ -175,6 +175,13 @@ export interface IDownloadRepository {
   }): Download;
 
   updateFields(id: string, fields: Partial<Download>): void;
+
+  /**
+   * Delete all not-yet-done downloads for a track (wishlisted/pending/
+   * searching/downloading). Used when a track is manually matched so its
+   * download loop ends immediately. Returns rows deleted.
+   */
+  deleteActiveByTrackId(trackId: string): number;
 }
 
 // ---------------------------------------------------------------------------

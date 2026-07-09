@@ -405,6 +405,65 @@ describe("Review API", () => {
     });
   });
 
+  describe("GET /api/review/lexicon-search", () => {
+    it("returns matches on title or artist substring", async () => {
+      mockLexiconGetTracks.mockResolvedValue([
+        { id: "1", title: "Golden Era", artist: "David Morales", filePath: "/a.mp3" },
+        { id: "2", title: "Something Else", artist: "Roisin Murphy", filePath: "/b.mp3" },
+        { id: "3", title: "Nope", artist: "Nobody", filePath: "/c.mp3" },
+      ]);
+
+      const { status, body } = await get("/api/review/lexicon-search?q=golden");
+      expect(status).toBe(200);
+      expect(body.tracks.map((t: { id: string }) => t.id)).toEqual(["1"]);
+
+      const byArtist = await get("/api/review/lexicon-search?q=murphy");
+      expect(byArtist.body.tracks.map((t: { id: string }) => t.id)).toEqual(["2"]);
+    });
+
+    it("returns empty for queries shorter than 2 chars", async () => {
+      const { body } = await get("/api/review/lexicon-search?q=a");
+      expect(body.tracks).toEqual([]);
+    });
+  });
+
+  describe("POST /api/review/:id/assign", () => {
+    it("links the source track to a chosen Lexicon track and ends downloads", async () => {
+      const track = insertTrack();
+      const match = insertMatch({ sourceId: track.id, targetId: "lex-nearmiss", status: "pending" });
+      testDb
+        .insert(schema.downloads)
+        .values({ id: crypto.randomUUID(), trackId: track.id, status: "wishlisted", origin: "not_found", createdAt: Date.now() })
+        .run();
+
+      const { status, body } = await post(`/api/review/${match.id}/assign`, {
+        lexiconTrackId: "lex-correct",
+        title: "Correct Version",
+        artist: "Artist",
+        durationMs: 300_000,
+      });
+
+      expect(status).toBe(200);
+      expect(body.ok).toBe(true);
+      expect(body.downloadsCleaned).toBe(1);
+
+      const confirmed = testDb
+        .select()
+        .from(schema.matches)
+        .where(eq(schema.matches.targetId, "lex-correct"))
+        .get();
+      expect(confirmed!.status).toBe("confirmed");
+      expect(confirmed!.method).toBe("manual");
+      expect(testDb.select().from(schema.downloads).where(eq(schema.downloads.trackId, track.id)).all()).toHaveLength(0);
+    });
+
+    it("returns 400 when required fields are missing", async () => {
+      const match = insertMatch({ status: "pending" });
+      const { status } = await post(`/api/review/${match.id}/assign`, { lexiconTrackId: "x" });
+      expect(status).toBe(400);
+    });
+  });
+
   describe("POST /api/review/bulk", () => {
     it("bulk confirms multiple matches", async () => {
       const m1 = insertMatch({ status: "pending" });

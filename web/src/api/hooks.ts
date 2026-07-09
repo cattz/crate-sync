@@ -188,6 +188,20 @@ export function useRejectReview() {
   });
 }
 
+export function useAssignReview() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, track }: { id: string; track: import("./client.js").LexiconSearchTrack }) =>
+      api.assignReview(id, track),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["review-pending"] });
+      qc.invalidateQueries({ queryKey: ["review-stats"] });
+      qc.invalidateQueries({ queryKey: ["matches"] });
+      qc.invalidateQueries({ queryKey: ["downloads"] });
+    },
+  });
+}
+
 export function useBulkConfirmReviews() {
   const qc = useQueryClient();
   return useMutation({
@@ -277,6 +291,21 @@ export function useRescueOrphanDownloads() {
       qc.invalidateQueries({ queryKey: ["downloads"] });
     },
   });
+}
+
+export function useMatchingStats() {
+  return useQuery({ queryKey: ["matching-stats"], queryFn: api.getMatchingStats });
+}
+
+export function useMatchingLabels(limit = 50) {
+  return useQuery({
+    queryKey: ["matching-labels", limit],
+    queryFn: () => api.getMatchingLabels(limit),
+  });
+}
+
+export function useRunMatcherEval() {
+  return useMutation({ mutationFn: api.runMatcherEval });
 }
 
 export function useVerifyLibrary() {

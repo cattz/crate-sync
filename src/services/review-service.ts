@@ -350,6 +350,67 @@ export class ReviewService {
     }
   }
 
+  /**
+   * Manually link a Spotify track to a chosen Lexicon track (bg45), bridging
+   * gaps fuzzy matching can't (artist renames, alternate versions). Writes a
+   * confirmed manual match, supersedes the pending near-miss the user was
+   * reviewing, records both corpus labels, and ends the track's download loop.
+   */
+  async manualAssign(
+    matchId: string,
+    lexiconTrackId: string,
+    lexiconTrack: { title: string; artist: string; album?: string; durationMs?: number },
+  ): Promise<{ downloadsCleaned: number }> {
+    const match = this.matches.findById(matchId);
+    if (!match) {
+      throw new Error(`Match not found: ${matchId}`);
+    }
+    if (match.status !== "pending") {
+      throw new Error(`Unexpected match status: ${match.status}`);
+    }
+
+    const sourceId = match.sourceId;
+    const targetMeta = JSON.stringify({
+      title: lexiconTrack.title,
+      artist: lexiconTrack.artist,
+      album: lexiconTrack.album,
+      durationMs: lexiconTrack.durationMs,
+    });
+
+    if (match.targetId === lexiconTrackId) {
+      // Assigning the same target the near-miss proposed = confirming it
+      this.matches.updateStatus(matchId, "confirmed", { method: "manual" as const });
+      this.recordLabel({ ...match, method: "manual" }, "confirmed_good");
+    } else {
+      // Different target: the proposed near-miss was wrong (label it), retire
+      // it as a user-rejected pair so the matcher never re-proposes it, and
+      // upsert the chosen pair as a confirmed manual match.
+      this.recordLabel(match, "false_positive");
+      this.matches.updateStatus(matchId, "rejected", { method: "manual" as const });
+
+      this.matches.upsertWithConflict({
+        sourceType: "spotify",
+        sourceId,
+        targetType: "lexicon",
+        targetId: lexiconTrackId,
+        score: 1,
+        confidence: "high",
+        method: "manual",
+        status: "confirmed",
+        targetMeta,
+      });
+
+      const confirmedRow = this.matches
+        .findBySourceIdAndTargetType("spotify", sourceId, "lexicon")
+        .find((m) => m.targetId === lexiconTrackId);
+      if (confirmedRow) this.recordLabel(confirmedRow, "confirmed_good");
+    }
+
+    // End the download loop: link once, loop ends (mirrors the bg59 guard).
+    const downloadsCleaned = this.downloadRepo.deleteActiveByTrackId(sourceId);
+    return { downloadsCleaned };
+  }
+
   /** Confirm multiple matches. Returns count of successful confirmations. */
   async bulkConfirm(matchIds: string[]): Promise<{ confirmed: number }> {
     let confirmed = 0;
