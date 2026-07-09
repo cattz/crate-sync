@@ -13,6 +13,7 @@ import { syncRoutes } from "./routes/sync.js";
 import { jobRoutes } from "./routes/jobs.js";
 import { reviewRoutes } from "./routes/review.js";
 import { webhookRoutes } from "./routes/webhooks.js";
+import { spotifyRoutes } from "./routes/spotify.js";
 
 export function createApp(): Hono {
   const app = new Hono();
@@ -29,6 +30,7 @@ export function createApp(): Hono {
   app.route("/api/playlists", playlistRoutes);
   app.route("/api/tracks", trackRoutes);
   app.route("/api/matches", matchRoutes);
+  app.route("/api/spotify", spotifyRoutes);
   app.route("/api/downloads", downloadRoutes);
   app.route("/api/status", statusRoutes);
   app.route("/api/sync", syncRoutes);
