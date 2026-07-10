@@ -153,14 +153,26 @@ function hasSharedArtistToken(tokensA: string[], tokensB: string[]): boolean {
   return tokensA.some((t) => setB.has(t));
 }
 
+/**
+ * A duration is "unknown" when it's null/undefined OR zero: file-imported
+ * tracks (M3U/CSV without EXTINF) store 0 because the schema column is NOT
+ * NULL, and a literal 0-second duration is never a real track. Treating 0 as
+ * unknown avoids penalizing these as a hard duration mismatch.
+ */
+function isUnknownDuration(ms: number | null | undefined): boolean {
+  return ms == null || ms <= 0;
+}
+
 /** Duration similarity: smooth power decay. max(0, 1 - (diff/30000)^1.5) */
 function durationSimilarity(
   aMs: number | undefined,
   bMs: number | undefined,
 ): number {
-  if (aMs == null && bMs == null) return 1.0; // both missing → no penalty
-  if (aMs == null || bMs == null) return 0.5; // one missing → uncertain
-  const diff = Math.abs(aMs - bMs);
+  const aUnknown = isUnknownDuration(aMs);
+  const bUnknown = isUnknownDuration(bMs);
+  if (aUnknown && bUnknown) return 1.0; // both missing → no penalty
+  if (aUnknown || bUnknown) return 0.5; // one missing → uncertain
+  const diff = Math.abs(aMs! - bMs!);
   return Math.max(0, 1 - Math.pow(diff / 30000, 1.5));
 }
 
@@ -305,9 +317,9 @@ export class FuzzyMatchStrategy implements MatchStrategy {
       // radio edit): boosting it past download thresholds only wastes a full
       // download + timeout cycle before post-download validation rejects it.
       const knownDurationConflict =
-        source.durationMs != null &&
-        candidate.durationMs != null &&
-        Math.abs(source.durationMs - candidate.durationMs) > DURATION_CONFLICT_MS;
+        !isUnknownDuration(source.durationMs) &&
+        !isUnknownDuration(candidate.durationMs) &&
+        Math.abs(source.durationMs! - candidate.durationMs!) > DURATION_CONFLICT_MS;
       let boosted = false;
       if (titleScore >= 0.9 && artScore >= 0.9 && score < 0.9 && !knownDurationConflict) {
         const boostedScore = Math.max(score, 0.9 + (durScore * 0.05));

@@ -881,6 +881,26 @@ describe("DownloadService", () => {
         expect(valid).toBe(true);
       });
 
+      it("does not reject on duration when the expected track has no duration (0 = unknown)", async () => {
+        // File-imported tracks store durationMs 0; the file's real duration
+        // must not be treated as a mismatch against that placeholder.
+        const service = makeService();
+
+        vi.mocked(parseFile).mockResolvedValueOnce({
+          common: { title: "My Song", artist: "My Artist" },
+          format: { duration: 354, codec: "FLAC" },
+        } as any);
+
+        const { valid } = await service.verifyDownload(
+          "/tmp/file.flac",
+          { title: "My Song", artist: "My Artist", durationMs: 0 },
+          "track-1",
+          dummyFile,
+        );
+
+        expect(valid).toBe(true);
+      });
+
       it("rejects and records when parseFile throws", async () => {
         const db = mockDb();
         const service = makeService(db, { validationStrictness: "moderate" });

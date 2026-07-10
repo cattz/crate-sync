@@ -364,6 +364,29 @@ describe("FuzzyMatchStrategy", () => {
       expect(results).toHaveLength(1);
       expect(results[0].score).toBeGreaterThanOrEqual(0.9);
     });
+
+    it("duration 0 is treated as unknown, not a hard mismatch (file-imported tracks)", () => {
+      // File-imported (M3U/CSV without EXTINF) tracks store durationMs 0
+      // because the schema column is NOT NULL. A title+artist-perfect match
+      // must still boost — 0 is "unknown", never a real 0-second track.
+      const fileImported = makeTrack({
+        title: "My Addiction",
+        artist: "Alex Guesta",
+        durationMs: 0,
+      });
+      const lexiconTrack = makeTrack({
+        title: "My Addiction (Extended Mix)",
+        artist: "Alex Guesta",
+        durationMs: 221_000,
+      });
+
+      const results = gated.match(fileImported, [lexiconTrack]);
+
+      expect(results).toHaveLength(1);
+      // Duration counts as uncertain (0.5), not 0 — so the boost applies
+      expect(results[0].breakdown!.duration).toBe(0.5);
+      expect(results[0].score).toBeGreaterThanOrEqual(0.9);
+    });
   });
 
   describe("unknown artist (bg49)", () => {
