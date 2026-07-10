@@ -50,3 +50,7 @@ run = "pnpm exec tsx scripts/backfill-match-labels.ts"
 [tasks."matcher:eval"]
 description = "Replay the match_labels corpus through the current matcher; report fixes/regressions"
 run = "pnpm exec tsx scripts/matcher-eval.ts"
+
+[tasks.tag-scan]
+description = "Scan Lexicon library for filename vs embedded-tag mismatches (read-only, CSV report)"
+run = "pnpm exec tsx scripts/lexicon-tag-scan.ts"
