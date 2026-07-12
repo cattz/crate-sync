@@ -4,6 +4,7 @@ import { useParams, Link, useNavigate, useSearchParams } from "react-router";
 import { usePlaylist, usePlaylistTracks, usePlaylists, useStartSync, useRenamePlaylist, useDeletePlaylist, usePushPlaylist, usePullPlaylist, useUpdatePlaylistMeta, useCreateLexiconPlaylist, useRepairPlaylist, useAcceptRepair } from "../api/hooks.js";
 import { api, type TrackStatus, type RepairReport } from "../api/client.js";
 import { SpotifyPlayButton } from "../components/SpotifyPlayButton.js";
+import { LocalPlayButton } from "../components/LocalPlayButton.js";
 
 function formatDuration(ms: number) {
   const min = Math.floor(ms / 60000);
@@ -628,6 +629,9 @@ export function PlaylistDetail() {
                 <td className="text-muted">{(t.position ?? i) + 1}</td>
                 <td style={{ display: "flex", alignItems: "center", gap: "0.4rem", overflow: "hidden" }} onClick={(e) => e.stopPropagation()}>
                   <SpotifyPlayButton type="track" spotifyId={t.spotifyId} size={14} />
+                  {t.trackStatus === "in_lexicon" && (
+                    <LocalPlayButton url={`/api/tracks/${t.id}/audio`} size={14} />
+                  )}
                   <span onClick={() => navigate(`/tracks/${t.id}`)} style={{ cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={t.title}>{t.title}</span>
                 </td>
                 <td className="text-muted" style={{ overflow: "hidden", textOverflow: "ellipsis" }} title={t.artist}>{t.artist}</td>

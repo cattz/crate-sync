@@ -2,6 +2,9 @@ import { Hono } from "hono";
 import { getDb } from "../../db/client.js";
 import { tracks, matches, downloads, jobs, playlistTracks, playlists, rejections } from "../../db/schema.js";
 import { eq, like, or, and, desc, sql, asc } from "drizzle-orm";
+import { loadConfig } from "../../config.js";
+import { LexiconService } from "../../services/lexicon-service.js";
+import { streamAudioFile } from "../audio-stream.js";
 
 export const trackRoutes = new Hono();
 
@@ -35,6 +38,37 @@ trackRoutes.get("/:id", (c) => {
   }
 
   return c.json(track);
+});
+
+// GET /api/tracks/:id/audio — stream the local file of the track's confirmed
+// Lexicon match so it can be auditioned in the browser. The path is resolved
+// live from the Lexicon API (never from the request), with Range support.
+trackRoutes.get("/:id/audio", async (c) => {
+  const db = getDb();
+  const match = db
+    .select()
+    .from(matches)
+    .where(
+      and(
+        eq(matches.sourceType, "spotify"),
+        eq(matches.sourceId, c.req.param("id")),
+        eq(matches.targetType, "lexicon"),
+        eq(matches.status, "confirmed"),
+      ),
+    )
+    .orderBy(desc(matches.updatedAt))
+    .limit(1)
+    .get();
+
+  if (!match) return c.json({ error: "No confirmed Lexicon match" }, 404);
+
+  const lexicon = new LexiconService(loadConfig().lexicon);
+  const track = await lexicon.getTrack(String(match.targetId)).catch(() => null);
+
+  return (
+    streamAudioFile(track?.filePath ?? null, c.req.header("range")) ??
+    c.json({ error: "Audio file not available" }, 404)
+  );
 });
 
 // GET /api/tracks/:id/rejections — rejection history for a track
