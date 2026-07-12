@@ -1,44 +1,29 @@
-import { useState } from "react";
+import { play, pause, resume, stop, useNowPlaying } from "./local-player.js";
 
-// Single shared player: starting one file stops the previous one
-let currentAudio: HTMLAudioElement | null = null;
-let currentStop: (() => void) | null = null;
-
-export function LocalPlayButton({ url, size = 13 }: { url: string; size?: number }) {
-  const [playing, setPlaying] = useState(false);
-  const [failed, setFailed] = useState(false);
-
-  const stop = () => {
-    if (currentAudio) {
-      currentAudio.pause();
-      currentAudio = null;
-    }
-    currentStop?.();
-    currentStop = null;
-  };
+export function LocalPlayButton({ url, label, size = 13 }: { url: string; label?: string; size?: number }) {
+  const now = useNowPlaying();
+  const isCurrent = now?.url === url;
+  const failed = isCurrent && now.error;
+  const playing = isCurrent && !now.error && !now.paused;
 
   const toggle = () => {
     if (playing) {
-      stop();
-      setPlaying(false);
-      return;
+      pause();
+    } else if (isCurrent && now.paused) {
+      resume();
+    } else {
+      play(url, label ?? url);
     }
-    stop();
-    const audio = new Audio(url);
-    audio.onended = () => setPlaying(false);
-    audio.onerror = () => {
-      setFailed(true);
-      setPlaying(false);
-    };
-    audio.play().catch(() => setFailed(true));
-    currentAudio = audio;
-    currentStop = () => setPlaying(false);
-    setPlaying(true);
   };
 
   if (failed) {
     return (
-      <span className="text-muted" title="Audio file not available" style={{ fontSize: size }}>
+      <span
+        className="text-muted"
+        title="Audio file not available"
+        style={{ fontSize: size, cursor: "pointer" }}
+        onClick={stop}
+      >
         ✕
       </span>
     );
@@ -47,7 +32,7 @@ export function LocalPlayButton({ url, size = 13 }: { url: string; size?: number
   return (
     <button
       onClick={toggle}
-      title={playing ? "Stop" : "Play local file"}
+      title={playing ? "Pause" : "Play local file"}
       style={{
         width: size + 5,
         height: size + 5,
@@ -65,7 +50,7 @@ export function LocalPlayButton({ url, size = 13 }: { url: string; size?: number
         flexShrink: 0,
       }}
     >
-      {playing ? "■" : "▶"}
+      {playing ? "❚❚" : "▶"}
     </button>
   );
 }

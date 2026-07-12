@@ -630,7 +630,7 @@ export function PlaylistDetail() {
                 <td style={{ display: "flex", alignItems: "center", gap: "0.4rem", overflow: "hidden" }} onClick={(e) => e.stopPropagation()}>
                   <SpotifyPlayButton type="track" spotifyId={t.spotifyId} size={14} />
                   {t.trackStatus === "in_lexicon" && (
-                    <LocalPlayButton url={`/api/tracks/${t.id}/audio`} size={14} />
+                    <LocalPlayButton url={`/api/tracks/${t.id}/audio`} label={`${t.artist} — ${t.title}`} size={14} />
                   )}
                   <span onClick={() => navigate(`/tracks/${t.id}`)} style={{ cursor: "pointer", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={t.title}>{t.title}</span>
                 </td>

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Outlet, NavLink } from "react-router";
 import { useStatus, useReviewStats, useWishlist } from "./api/hooks.js";
 import { api } from "./api/client.js";
+import { PlayerBar } from "./components/PlayerBar.js";
 
 interface LogLine {
   time: string;
@@ -207,8 +208,12 @@ export function App() {
           </NavLink>
         </nav>
 
+        <div style={{ marginTop: "auto" }}>
+          <PlayerBar />
+        </div>
+
         {status && (
-          <div style={{ padding: "0.75rem 1rem", marginTop: "auto", fontSize: "0.75rem" }}>
+          <div style={{ padding: "0.75rem 1rem", fontSize: "0.75rem" }}>
             <div className="text-muted" style={{ fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: "0.25rem", fontSize: "0.7rem" }}>
               Services
             </div>

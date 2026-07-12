@@ -182,7 +182,7 @@ function ReviewCard({ item }: { item: PendingReviewItem }) {
             <td style={labelStyle}>L</td>
             <td style={cellStyle(titleSim)}>
               <span style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}>
-                <LocalPlayButton url={`/api/review/${item.matchId}/audio`} size={13} />
+                <LocalPlayButton url={`/api/review/${item.matchId}/audio`} label={`${tgt.artist} — ${tgt.title}`} size={13} />
                 {tgt.title}
               </span>
             </td>
