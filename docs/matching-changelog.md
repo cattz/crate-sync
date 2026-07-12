@@ -1,0 +1,157 @@
+# Matching Engine Changelog
+
+Every behavioral change to the matching engine gets an entry here: what
+changed, why (the concrete failure case that motivated it), what we expected,
+and — filled in after the fact — what actually happened. Matching is tuned
+back and forth; this log is how we avoid re-trying failed ideas and
+re-breaking fixed cases.
+
+**Protocol for every matcher change:**
+1. Before: `mise run matcher:eval` — record fixes/regressions baseline.
+2. Make the change; add the motivating case(s) to the corpus if absent
+   (review decisions auto-label; `mise run labels:backfill` for history).
+3. After: `mise run matcher:eval` — record the delta in the entry.
+4. Field audit when tags/files are involved: `mise run tag-scan`.
+5. Update the entry's **Observed** section once real-world evidence lands
+   (days later is fine — that's the point of the log).
+
+Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
+
+---
+
+## 2026-07-11 — Tag-contradiction veto (proposed)
+
+- **Change**: when a file's embedded tags name a confident, clearly-different
+  artist, do not let an unknown-artist path candidate override them in
+  ranking/validation.
+- **Motivation**: tag-scan diff (2026-07-11) found ~20 of that week's
+  downloads placed with contradicting tags: "Jasno Swarez — 360" containing
+  Charli xcx — 360, "José Junior — Dust" containing Fleetwood Mac, etc.
+  Mechanism: tag candidate gate-rejects, path candidate (unknown artist,
+  scored 0.5) passes on title+duration → placed as `suspect`.
+- **Expected**: kills the same-title-wrong-artist placement class; risk is
+  recall loss where tags are wrong-but-present (e.g. "Various Artists",
+  original artist on a remix rip) — needs corpus cases both ways.
+- **Observed**: —
+- **Status**: proposed (cases already labeled in match_labels via review
+  rejections).
+
+## 2026-07-11 — Zero duration treated as unknown (`916e291`)
+
+- **Change**: duration 0 is treated as missing (similarity 0.5) instead of a
+  massive mismatch.
+- **Motivation**: sources reporting `0`/absent duration were tanking the
+  duration term.
+- **Observed**: —
+- **Status**: active.
+
+## 2026-07-09 — Near-miss parking (bg45)
+
+- **Change**: best Lexicon candidate scoring in `[nearMissThreshold, reviewThreshold)`
+  (0.5 → 0.7) becomes a parked `pending` match instead of `not_found` —
+  review instead of download. Breakdown shown in Review ("what failed").
+- **Motivation**: 63 matches in the 0.5-0.65 band; 21 tracks churning in
+  failed/wishlisted downloads for versions that existed in Lexicon
+  (e.g. "House Music Machine" radio edit vs Extended Mix, score 0.62).
+- **Expected**: fewer unnecessary downloads; every decision feeds the corpus.
+- **Observed**: —
+- **Status**: active.
+
+## 2026-07-09 — Lexicon-inspired upgrades (bg56, `2f94b63`)
+
+- **Change** (three parts, ported from the Lexicon reverse-engineering in
+  `docs/lexicon-matching.md`):
+  1. `stripVersionDescriptors` — ~60 descriptor phrases removed anywhere in
+     the title (DJ-pool tags `quick hit clean`/`ck cut`/`redrum`/`xtendamix`,
+     YouTube noise `official video`), trailing remaster/edition suffixes,
+     bracket unification; wired into the dj-strip fallback only.
+  2. Artist tokenization — split credits on `and/&/feat./vs./,/// X`,
+     strip honorifics; a shared exact token floors artist at 0.85 **only
+     when the title corroborates** (≥ review threshold) — a shared artist
+     must never rescue a different song.
+  3. Artist-token fast path for library-wide matching (bucket by token,
+     full scan fallback) — recall-identical by construction.
+- **Motivation**: Lexicon's own matcher handles version descriptors and
+  multi-artist credits better; false negatives on remix/multi-credit titles.
+- **Observed**: verified against the bg58 eval corpus at merge time: no
+  pinned false positive regressed, no confirmed-good match lost.
+- **Status**: active.
+
+## 2026-07-08 — Verification verdicts + suspect downgrades (bg57 pt1, `893c843`)
+
+- **Change**: `verifyDownload` returns a full verdict; passes within 0.1 of
+  the threshold, or won by an unknown-artist candidate, are downgraded to
+  `suspect` (still placed; flagged for re-verification/review). Per-field
+  `breakdown` added to `MatchResult` (title/artist/album/duration sub-scores,
+  fallback used, unknown-artist flag, boost flag).
+- **Motivation**: bare-boolean validation hid *why* files passed; needed an
+  audit trail for the wrong-metadata class.
+- **Observed**: the suspect queue works — 2026-07-11 tag-scan confirmed the
+  flagged class (unknown-artist wins) is precisely where wrong files hide.
+- **Status**: active. (Parts 2-3: library_verify job + AcoustID
+  fingerprinting; fingerprinting still disabled in config as of 2026-07-12.)
+
+## 2026-07-08 — Duration-conflict gate on the strong-match boost (bg54, `ff3eae9`)
+
+- **Change**: the 0.9 score floor (title+artist ≥0.9) no longer applies when
+  both durations are known and differ >30s (`DURATION_CONFLICT_MS`, aligned
+  with moderate validation).
+- **Motivation**: "Song (Extended Mix)" ranked ≥0.9 for a radio-edit request
+  via remix-stripping; each wrong version cost a download + 30-min timeout
+  before post-download validation rejected it.
+- **Expected**: wrong versions outranked before download; unknown durations
+  keep the boost (no recall change).
+- **Observed**: wrong-version churn stopped in the post-restart backlog runs.
+- **Status**: active.
+
+## 2026-07-08 — Full-path artist inference; unknown ≠ mismatch (bg49, `79c3fc3`)
+
+- **Change**:
+  1. Soulseek candidates built from the FULL remote path (basename split,
+     grandparent/parent dirs, "Artist - Album" folder split), best wins.
+  2. Empty artist on one side scores 0.5 ("unknown", like missing duration)
+     and skips the artist reject gate; both-known mismatches still gate.
+  3. Track-number stripping no longer eats numeric artists ("50 Cent", "113").
+- **Motivation**: album rips (`Artist/Album/01 Title.flac`) — the dominant
+  share format for popular music — parsed to artist "" and were dropped as
+  "artist mismatch" before ranking. Primary cause of "popular songs never
+  download".
+- **Observed**: immediately vindicated — "Plastic Operator — Folder" found
+  37 files, winner an album rip scored 0.9995; 533 downloads completed in
+  the 24h after activation vs ~0 for weeks. **Trade-off surfaced 2026-07-11**:
+  same-title/wrong-artist files with contradicting tags pass via the
+  unknown-artist path candidate (~20 field cases) → tag-contradiction veto
+  proposed above. Net: large recall win, known precision cost, bounded by
+  suspect-flagging.
+- **Status**: active.
+
+---
+
+## Pre-overhaul history (for context)
+
+- **2026-05-xx — Single-char artist collapse (bg37, `4c279c5`)**: "A C D C" →
+  "acdc" in `normalizeArtist`. Active.
+- **2026-04-xx — Strong-match boost (`2b8578f`)**: floor 0.9 when title+artist
+  ≥0.9 so album mismatch can't tank same-song-different-album. Active, but
+  see bg54 gate (2026-07-08) — unconditional boost caused wrong-version
+  downloads for over two months.
+- **2026-04-xx — Title gate (`f42715b`)**: reject when titles don't match at
+  all (MIN_TITLE_THRESHOLD 0.3) regardless of other fields. Active.
+- **2026-04-xx — DJ-suffix normalization + notFoundThreshold (`69b89e8`)**:
+  `normalizeTitle` strips parentheticals/key-BPM/feat; second title fallback
+  in the matcher. Active.
+- **2026-03-xx — slsk-batchdl techniques (`f5acbbb`)**: baseline weighted
+  fuzzy matcher — Jaccard+Damerau-Levenshtein max, per-context weights,
+  artist containment floor 0.7, remix-strip fallback, duration power decay.
+  Active foundation.
+
+## Lessons so far
+
+- Every recall rule needs a named precision counterweight (bg49 ↔ suspect
+  flags + proposed tag veto; boost ↔ duration gate). Ship them together.
+- Post-download validation is the wrong place to catch rankable evidence —
+  a wrong version caught at validation costs a download + timeout cycle
+  (bg54's lesson).
+- The corpus (`match_labels`) is the only defense against re-breaking old
+  cases while chasing new ones — run `mise run matcher:eval` around every
+  change, no exceptions.

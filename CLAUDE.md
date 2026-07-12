@@ -43,6 +43,14 @@ When building or modifying any UI components, always follow the rules in `design
 
 Push to Spotify has already destroyed playlists. Never again. Run `npx vitest run` before committing.
 
+## Matching engine changes — CRITICAL
+
+Any behavioral change to matching (src/matching/, candidate generation in
+download-service, validation thresholds/verdicts, near-miss/veto rules) MUST:
+- Add an entry to `docs/matching-changelog.md` (change, motivation, expected,
+  observed, status) — update "Observed" later when real-world evidence lands.
+- Run `mise run matcher:eval` before AND after; record the delta in the entry.
+
 ## Workflow
 
 - Use Claude Code native tasks to track work items organically during conversations.
