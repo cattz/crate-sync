@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useParams, Link } from "react-router";
-import { useTrackLifecycle, useTrackRejections, useSyncTrack } from "../api/hooks.js";
+import { useTrackLifecycle, useTrackRejections, useSyncTrack, useConfirmReview, useRejectReview } from "../api/hooks.js";
 import type { SyncTrackResult } from "../api/client.js";
 import { SpotifyPlayButton } from "../components/SpotifyPlayButton.js";
 
@@ -35,6 +35,12 @@ function parseTargetMeta(json: string | null): { title?: string; artist?: string
   } catch {
     return null;
   }
+}
+
+function matchTargetLabel(m: { targetType: string; targetId: string; targetMeta: string | null }) {
+  const meta = parseTargetMeta(m.targetMeta);
+  if (!meta?.title) return `${m.targetType}: ${m.targetId.slice(0, 12)}`;
+  return `${meta.artist ? `${meta.artist} — ` : ""}${meta.title}`;
 }
 
 function formatDuration(ms: number | null | undefined) {
@@ -72,12 +78,18 @@ export function TrackDetail() {
   const { data, isLoading } = useTrackLifecycle(id!);
   const { data: rejections } = useTrackRejections(id!);
   const syncTrack = useSyncTrack();
+  const confirmReview = useConfirmReview();
+  const rejectReview = useRejectReview();
   const [syncResult, setSyncResult] = useState<SyncTrackResult | null>(null);
 
   if (isLoading) return <p className="text-muted">Loading track...</p>;
   if (!data) return <p className="text-muted">Track not found.</p>;
 
   const { track, playlists, matches, downloads, jobs } = data;
+
+  const pendingMatches = matches.filter((m) => m.status === "pending");
+  const reviewBusy = confirmReview.isPending || rejectReview.isPending;
+  const reviewError = confirmReview.error ?? rejectReview.error;
 
   const matchRejections = (rejections ?? []).filter((r) => r.context === "lexicon_match");
   const downloadRejections = (rejections ?? []).filter((r) => r.context === "soulseek_download");
@@ -237,6 +249,39 @@ export function TrackDetail() {
               ))}
             </tbody>
           </table>
+        )}
+        {pendingMatches.length > 0 && (
+          <div style={{ marginTop: "0.5rem", paddingTop: "0.5rem", borderTop: "1px solid var(--border)" }}>
+            {pendingMatches.map((m) => (
+              <div key={m.id} className="flex items-center gap-1">
+                <span className="badge badge-yellow">pending review</span>
+                <span className="text-sm" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={matchTargetLabel(m)}>
+                  {matchTargetLabel(m)}
+                </span>
+                <div style={{ marginLeft: "auto" }} className="flex gap-1">
+                  <button
+                    className="primary"
+                    onClick={() => confirmReview.mutate(m.id)}
+                    disabled={reviewBusy}
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    className="danger"
+                    onClick={() => rejectReview.mutate(m.id)}
+                    disabled={reviewBusy}
+                  >
+                    Reject & Download
+                  </button>
+                </div>
+              </div>
+            ))}
+            {reviewError && (
+              <p className="text-sm" style={{ color: "var(--danger)", margin: "0.3rem 0 0" }}>
+                {reviewError instanceof Error ? reviewError.message : "Review action failed"}
+              </p>
+            )}
+          </div>
         )}
       </div>
 

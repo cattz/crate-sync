@@ -171,6 +171,7 @@ export function useConfirmReview() {
       qc.invalidateQueries({ queryKey: ["review-pending"] });
       qc.invalidateQueries({ queryKey: ["review-stats"] });
       qc.invalidateQueries({ queryKey: ["matches"] });
+      qc.invalidateQueries({ queryKey: ["track-lifecycle"] });
     },
   });
 }
@@ -184,6 +185,8 @@ export function useRejectReview() {
       qc.invalidateQueries({ queryKey: ["review-stats"] });
       qc.invalidateQueries({ queryKey: ["matches"] });
       qc.invalidateQueries({ queryKey: ["downloads"] });
+      qc.invalidateQueries({ queryKey: ["track-lifecycle"] });
+      qc.invalidateQueries({ queryKey: ["track-rejections"] });
     },
   });
 }
