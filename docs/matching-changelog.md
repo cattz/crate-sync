@@ -19,6 +19,32 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-07-12 — Tag/filename disagreement → suspect on download (`f9f52e8`)
+
+- **Change**: `verifyDownload` already scored embedded tags, a remix-split of
+  the title tag, and filename/path candidates and passed on the best. Now, on
+  a pass, it downgrades to `suspect` (routed to Verify/Review, not rejected)
+  when either: (a) the winning evidence is the filename (`method: "path"`) but
+  the *present* tags score below threshold against the expected track
+  (`tagScore` computed separately), or (b) the file has no title/artist tags at
+  all. Correctly-tagged files — incl. album rips with generic filenames — still
+  pass cleanly as `method: "tags"`.
+- **Motivation**: Lexicon organizes/displays by embedded tags, so a
+  right-named/wrong-tagged file passed best-of validation and imported
+  mislabeled. Same class the 2026-07-11 tag-scan found (~20/week). User request.
+- **Relationship to the proposed veto (below)**: this is the validation-time
+  *suspect-flagging* counterweight — it surfaces the class for review but still
+  places the file. The proposed veto is stronger: stop the unknown-artist path
+  candidate from *winning* in ranking/validation at all. Complementary, not a
+  replacement.
+- **Eval delta**: none, and none expected — `matcher:eval` replays the corpus
+  through `FuzzyMatchStrategy.match` and does not exercise `verifyDownload`
+  (verdict/suspect logic downstream of scoring). Confirmed unchanged (72/121,
+  53/5). Correct instrument is `mise run tag-scan` (field audit) + the suspect
+  queue.
+- **Observed**: — (watch the suspect count after the next verify pass).
+- **Status**: active.
+
 ## 2026-07-11 — Tag-contradiction veto (proposed)
 
 - **Change**: when a file's embedded tags name a confident, clearly-different
@@ -38,10 +64,25 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ## 2026-07-11 — Zero duration treated as unknown (`916e291`)
 
-- **Change**: duration 0 is treated as missing (similarity 0.5) instead of a
-  massive mismatch.
-- **Motivation**: sources reporting `0`/absent duration were tanking the
-  duration term.
+- **Change**: `durationMs <= 0` is treated as "unknown" (similarity 0.5, like a
+  null duration) instead of a real 0-second value, in `durationSimilarity`,
+  the bg54 duration-conflict gate, and the post-download validation duration
+  checks (`isUnknownDuration` helper).
+- **Motivation**: file-imported playlist tracks (M3U/CSV without EXTINF) store
+  `duration_ms = 0` because the schema column is NOT NULL. The matcher scored
+  that as a real 0s track: duration term 0%, AND the conflict gate saw 0-vs-real
+  as a >30s conflict → *suppressed the title+artist boost*. Title-100%/
+  artist-100% file-import tracks (e.g. "24 House MT" — MY ADDICTION, More)
+  landed ~71% and were parked for review instead of auto-confirming.
+- **Expected**: file-import tracks with strong title+artist agreement stop
+  being penalized twice; no change where durations are real. Precision-neutral
+  (a genuinely wrong version still fails on its real duration).
+- **Eval delta** (271-label corpus, before → after): identical — 72 fixed /
+  121 fooled false positives, 53 kept / 5 regressed confirmed-good. Expected:
+  corpus labels are Soulseek candidates with real audio durations, so the
+  change is invisible to eval. Verified directly instead: the two reported
+  "24 House MT" tracks lift 71% → 93% (auto-confirm); the third (real artist
+  difference) stays at a genuine 80% review.
 - **Observed**: —
 - **Status**: active.
 
