@@ -20,7 +20,8 @@ let db: ReturnType<typeof drizzle<typeof schema>> | null = null;
 export function getDb(dbPath?: string): ReturnType<typeof drizzle<typeof schema>> {
   if (db) return db;
 
-  const resolvedPath = resolve(dbPath ?? DEFAULT_DB_PATH);
+  // CRATE_SYNC_DB lets tests/sandboxes redirect the DB away from ./data
+  const resolvedPath = resolve(dbPath ?? process.env.CRATE_SYNC_DB ?? DEFAULT_DB_PATH);
 
   // Ensure the directory exists
   mkdirSync(dirname(resolvedPath), { recursive: true });

@@ -12,7 +12,8 @@
     "test": "vitest",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:e2e": "playwright test"
   },
   "engines": {
     "node": ">=20"
@@ -30,6 +31,7 @@
     "music-metadata": "^11.12.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.61.1",
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^25.4.0",
     "@vitest/coverage-v8": "^4.0.18",

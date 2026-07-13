@@ -200,7 +200,9 @@ const defaults: Config = {
 };
 
 export function getConfigPath(): string {
-  return join(homedir(), ".config", "crate-sync", "config.json");
+  // Override for tests/sandboxes so they never read the real user config
+  const dir = process.env.CRATE_SYNC_CONFIG_DIR ?? join(homedir(), ".config", "crate-sync");
+  return join(dir, "config.json");
 }
 
 /** Expand leading ~ to the user's home directory. */

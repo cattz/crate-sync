@@ -208,7 +208,10 @@ The log includes Soulseek search queries, filter/ranking steps, and candidate sc
 pnpm test          # Run tests
 pnpm lint          # Type-check
 pnpm build         # Build for distribution
+pnpm test:e2e      # Playwright browser smoke tests (isolated stack on ports 3105/3106/5175)
 ```
+
+The E2E suite (`e2e/`) seeds its own throwaway config + SQLite DB under `e2e/.tmp/` and stubs Lexicon, so it never touches your real config, library, or services — safe to run alongside the dev servers.
 
 ## Backups
 

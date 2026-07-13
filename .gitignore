@@ -13,3 +13,6 @@ data
 .env.local
 .claude/worktrees/
 coverage/
+e2e/.tmp/
+test-results/
+playwright-report/

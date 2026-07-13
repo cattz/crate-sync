@@ -46,7 +46,9 @@ export function play(url: string, label: string): void {
       setState({ url, label, paused: false, error: true });
     }
   };
-  a.play().catch(() => {
+  a.play().catch((err: unknown) => {
+    // AbortError = interrupted by pause()/a new load — not a playback failure
+    if ((err as { name?: string })?.name === "AbortError") return;
     if (audio === a) {
       audio = null;
       setState({ url, label, paused: false, error: true });
@@ -64,9 +66,13 @@ export function pause(): void {
 
 export function resume(): void {
   if (!audio || !state || !state.paused) return;
-  audio.play().catch(() => {
-    audio = null;
-    setState(state ? { ...state, paused: false, error: true } : null);
+  const a = audio;
+  a.play().catch((err: unknown) => {
+    if ((err as { name?: string })?.name === "AbortError") return;
+    if (audio === a) {
+      audio = null;
+      setState(state ? { ...state, paused: false, error: true } : null);
+    }
   });
   setState({ ...state, paused: false });
 }

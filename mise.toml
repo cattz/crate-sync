@@ -31,6 +31,10 @@ run = "pnpm test"
 description = "Type-check the project"
 run = "pnpm exec tsc --noEmit"
 
+[tasks."test:e2e"]
+description = "Run Playwright E2E smoke tests (isolated API + web on own ports)"
+run = "pnpm exec playwright test"
+
 [tasks."db:generate"]
 description = "Generate DB migrations"
 run = "pnpm exec drizzle-kit generate"
