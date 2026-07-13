@@ -47,7 +47,18 @@ identifications behind a generic "audio: inconclusive" badge.
   decisive hint for the reviewer.
 - Inconclusive without identification: gray `audio ?`.
 
+## Addendum — 2026-07-13
+
+Revalidate button in the hidden-matches notice (endpoint existed since the
+dead-target filtering work; UI was missing): inline success/error feedback,
+tooltip explaining what it does and doesn't resolve. Drive-by: Review page now
+uses the shared `useReviewStats` hook — it previously queried under
+`reviewStats` while mutations invalidate `review-stats`, so the notice never
+refreshed after confirm/reject.
+
 ## Key files
 
 - `web/src/pages/Review.tsx` — the whole change (frontend-only; the API
   already exposed `fingerprint` on pending review items).
+- `web/src/api/client.ts`, `web/src/api/hooks.ts` — `revalidateMatches` +
+  `useRevalidateMatches` (addendum).

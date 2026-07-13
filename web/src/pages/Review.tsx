@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useReviewPending, useConfirmReview, useRejectReview, useAssignReview, useBulkConfirmReviews, useBulkRejectReviews } from "../api/hooks.js";
+import { useReviewPending, useReviewStats, useConfirmReview, useRejectReview, useAssignReview, useBulkConfirmReviews, useBulkRejectReviews, useRevalidateMatches } from "../api/hooks.js";
 import { api, type PendingReviewItem } from "../api/client.js";
 import { Link, useSearchParams } from "react-router";
 import { LocalPlayButton } from "../components/LocalPlayButton.js";
@@ -400,9 +400,10 @@ const sortComparators: Record<ReviewSortKey, (a: PendingReviewItem, b: PendingRe
 
 export function Review() {
   const { data: pendingItems, isLoading } = useReviewPending();
-  const { data: reviewStats } = useQuery({ queryKey: ["reviewStats"], queryFn: api.getReviewStats });
+  const { data: reviewStats } = useReviewStats();
   const bulkConfirm = useBulkConfirmReviews();
   const bulkReject = useBulkRejectReviews();
+  const revalidate = useRevalidateMatches();
 
   // Persist search/sort/filter in URL params so state survives navigation
   const [params, setParams] = useSearchParams();
@@ -451,9 +452,27 @@ export function Review() {
   return (
     <>
       {(reviewStats?.awaitingRematch ?? 0) > 0 && (
-        <div className="text-sm text-muted" style={{ marginBottom: "0.5rem" }}>
-          {reviewStats!.awaitingRematch} match(es) hidden — their Lexicon targets no longer exist and they await re-matching.
-          Use Re-scan on the affected playlists (or POST /api/matches/revalidate) to resolve them.
+        <div className="flex items-center gap-1 text-sm text-muted" style={{ marginBottom: "0.5rem", flexWrap: "wrap" }}>
+          <span>
+            {reviewStats!.awaitingRematch} match(es) hidden — their Lexicon targets no longer exist and they await re-matching.
+          </span>
+          <button
+            onClick={() => revalidate.mutate()}
+            disabled={revalidate.isPending}
+            title="Re-check every match against the live Lexicon library: stale confirmed matches re-open as pending, dead pending rows whose track already has a confirmed match are cleaned. Tracks left unmatched still need Re-scan on their playlist."
+          >
+            {revalidate.isPending ? "Revalidating…" : "Revalidate"}
+          </button>
+        </div>
+      )}
+      {revalidate.isSuccess && (
+        <div className="text-sm" style={{ color: "var(--accent)", marginBottom: "0.5rem" }}>
+          Revalidated against {revalidate.data.liveLexiconTracks} Lexicon tracks: {revalidate.data.invalidated} stale confirmed match(es) re-opened, {revalidate.data.cleaned} dead pending row(s) cleaned.
+        </div>
+      )}
+      {revalidate.isError && (
+        <div className="text-sm" style={{ color: "var(--danger)", marginBottom: "0.5rem" }}>
+          Revalidate failed: {revalidate.error instanceof Error ? revalidate.error.message : String(revalidate.error)}
         </div>
       )}
       <div className="page-header">

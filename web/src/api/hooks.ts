@@ -205,6 +205,18 @@ export function useAssignReview() {
   });
 }
 
+export function useRevalidateMatches() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.revalidateMatches(),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["review-pending"] });
+      qc.invalidateQueries({ queryKey: ["review-stats"] });
+      qc.invalidateQueries({ queryKey: ["matches"] });
+    },
+  });
+}
+
 export function useBulkConfirmReviews() {
   const qc = useQueryClient();
   return useMutation({
