@@ -41,11 +41,34 @@ playlistRoutes.get("/", (c) => {
     .all();
   const statsById = new Map(stats.map((s) => [s.playlistId, s]));
 
+  // Tracks already in Lexicon: distinct playlist tracks with a confirmed
+  // spotify→lexicon match (distinct — a track may carry more than one
+  // confirmed row historically).
+  const lexiconStats = db
+    .select({
+      playlistId: playlistTracks.playlistId,
+      inLexicon: sql<number>`count(distinct ${playlistTracks.trackId})`,
+    })
+    .from(playlistTracks)
+    .innerJoin(
+      matches,
+      and(
+        eq(matches.sourceId, playlistTracks.trackId),
+        eq(matches.sourceType, "spotify"),
+        eq(matches.targetType, "lexicon"),
+        eq(matches.status, "confirmed"),
+      ),
+    )
+    .groupBy(playlistTracks.playlistId)
+    .all();
+  const lexiconById = new Map(lexiconStats.map((s) => [s.playlistId, s.inLexicon]));
+
   const enriched = all.map((p) => {
     const s = statsById.get(p.id);
     return {
       ...p,
       trackCount: s?.count ?? 0,
+      inLexicon: lexiconById.get(p.id) ?? 0,
       firstTrackAddedAt: s?.firstAddedAt ?? null,
     };
   });

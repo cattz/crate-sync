@@ -10,7 +10,7 @@ function parseTags(tags: string | null): string[] {
   try { return JSON.parse(tags); } catch { return []; }
 }
 
-type SortKey = "name" | "trackCount" | "ownerName" | "lastSynced" | "createdAt" | "updatedAt";
+type SortKey = "name" | "trackCount" | "inLexicon" | "ownerName" | "lastSynced" | "createdAt" | "updatedAt";
 type SortDir = "asc" | "desc";
 type OwnershipFilter = "all" | "own" | "followed";
 type SourceFilter = "all" | "spotify" | "file" | "local";
@@ -723,6 +723,11 @@ export function Playlists() {
         cmp = a.name.localeCompare(b.name);
       } else if (sortKey === "trackCount") {
         cmp = a.trackCount - b.trackCount;
+      } else if (sortKey === "inLexicon") {
+        // Sort by completeness ratio — "which playlists are least synced";
+        // empty playlists sort as fully synced. Ties break on absolute count.
+        const ratio = (p: typeof a) => (p.trackCount > 0 ? p.inLexicon / p.trackCount : 1);
+        cmp = ratio(a) - ratio(b) || a.inLexicon - b.inLexicon;
       } else if (sortKey === "ownerName") {
         cmp = (a.ownerName ?? "").localeCompare(b.ownerName ?? "");
       } else if (sortKey === "createdAt") {
@@ -820,6 +825,7 @@ export function Playlists() {
             <col style={{ width: 30 }} />
             <col />
             <col style={{ width: 60 }} />
+            <col style={{ width: 85 }} />
             <col style={{ width: 75 }} />
             {ownership !== "own" && <col style={{ width: 100 }} />}
             <col style={{ width: 95 }} />
@@ -846,6 +852,7 @@ export function Playlists() {
               </th>
               <SortHeader label="Name" sortKey="name" active={sortKey === "name"} direction={sortDir} onSort={handleSort} />
               <SortHeader label="Tracks" sortKey="trackCount" active={sortKey === "trackCount"} direction={sortDir} onSort={handleSort} />
+              <SortHeader label="In Lexicon" sortKey="inLexicon" active={sortKey === "inLexicon"} direction={sortDir} onSort={handleSort} />
               <th className="text-muted text-sm">Source</th>
               {ownership !== "own" && <SortHeader label="Owner" sortKey="ownerName" active={sortKey === "ownerName"} direction={sortDir} onSort={handleSort} />}
               <SortHeader label="Added" sortKey="createdAt" active={sortKey === "createdAt"} direction={sortDir} onSort={handleSort} />
@@ -880,6 +887,23 @@ export function Playlists() {
                     </span>
                   )}
                 </td>
+                <td
+                  className="text-sm"
+                  style={{
+                    whiteSpace: "nowrap",
+                    color:
+                      p.trackCount > 0 && p.inLexicon >= p.trackCount
+                        ? "var(--accent)"
+                        : "var(--text-muted)",
+                  }}
+                  title={
+                    p.trackCount > 0
+                      ? `${Math.round((p.inLexicon / p.trackCount) * 100)}% of tracks have a confirmed Lexicon match`
+                      : "No tracks"
+                  }
+                >
+                  {p.trackCount > 0 && p.inLexicon != null ? `${p.inLexicon}/${p.trackCount}` : "—"}
+                </td>
                 <td className="text-muted text-sm">{p.source ?? "spotify"}</td>
                 {ownership !== "own" && (
                   <td className="text-muted text-sm" style={{ overflow: "hidden", textOverflow: "ellipsis" }} title={p.isOwned === 1 ? "You" : (p.ownerName ?? "")}>
@@ -911,7 +935,7 @@ export function Playlists() {
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={ownership === "own" ? 7 : 8} className="text-muted">
+                <td colSpan={ownership === "own" ? 8 : 9} className="text-muted">
                   {search || ownership !== "own"
                     ? "No playlists match your filters."
                     : <>No playlists. Run <code>crate-sync db sync</code> to import from Spotify.</>}

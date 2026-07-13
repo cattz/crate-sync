@@ -242,6 +242,8 @@ export interface Playlist {
   brokenTracks: number | null;
   lastSynced: number | null;
   trackCount: number;
+  /** Tracks with a confirmed spotify→lexicon match. */
+  inLexicon: number;
   /** Earliest track added_at — lower bound on playlist age (null if no tracks). */
   firstTrackAddedAt: number | null;
   createdAt: number;
