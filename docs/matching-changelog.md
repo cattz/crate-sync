@@ -72,7 +72,7 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 - **Observed**: — (watch the suspect count after the next verify pass).
 - **Status**: active.
 
-## 2026-07-13 — Tag-contradiction veto (`1671cda`)
+## 2026-07-13 — Tag-contradiction veto (`d6494c9`)
 
 - **Change**: in `verifyDownload`, when the pass rests on an unknown-artist
   path candidate but the file's embedded tags confidently name a DIFFERENT
