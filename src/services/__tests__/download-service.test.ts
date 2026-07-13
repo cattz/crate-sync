@@ -1039,14 +1039,13 @@ describe("DownloadService", () => {
         expect(verdict.detail.reason).toContain("no embedded");
       });
 
-      it("filename matches but embedded tags disagree → suspect (Lexicon reads the tags)", async () => {
+      it("filename matches but embedded tags disagree (same artist, wrong title) → suspect", async () => {
         const service = makeService();
 
-        // Tags point at a completely different song; the filename carries the
-        // right "Artist - Title". Best-of passes on the filename, but the file
-        // would import into Lexicon mislabeled — flag it.
+        // Same artist, different title: tags don't corroborate but don't name
+        // a *different* artist, so it's a suspect flag, not a veto.
         vi.mocked(parseFile).mockResolvedValueOnce({
-          common: { title: "Some Other Song", artist: "Wrong Artist", album: "Wrong Album" },
+          common: { title: "Around the World", artist: "Daft Punk", album: "Discovery" },
           format: { duration: 240, codec: "FLAC" },
         } as any);
 
@@ -1065,6 +1064,81 @@ describe("DownloadService", () => {
         expect(verdict.status).toBe("suspect");
         expect(verdict.method).toBe("path");
         expect(verdict.detail.reason).toContain("tags disagree");
+      });
+
+      it("tag-contradiction veto: tags name a confidently-different artist → FAIL", async () => {
+        const db = mockDb();
+        const service = makeService(db);
+
+        // Field case: expected "Jasno Swarez - 360", downloaded a generically
+        // named "360.flac" (unknown-artist path candidate wins on title) whose
+        // embedded tags are actually "Charli xcx - 360" — the wrong recording.
+        vi.mocked(parseFile).mockResolvedValueOnce({
+          common: { title: "360", artist: "Charli xcx", album: "Brat" },
+          format: { duration: 200, codec: "FLAC" },
+        } as any);
+
+        const file = makeFile({ filename: "@@user1\\Music\\360.flac" });
+
+        const verdict = await service.verifyDownload(
+          "/tmp/360.flac",
+          { title: "360", artist: "Jasno Swarez", durationMs: 200_000 },
+          "track-1",
+          file,
+        );
+
+        expect(verdict.valid).toBe(false);
+        expect(verdict.status).toBe("failed");
+        expect(verdict.detail.reason).toContain("Tag contradiction");
+        expect(db.insert).toHaveBeenCalled(); // rejection recorded → re-search picks another file
+      });
+
+      it("veto does NOT fire for a collaborator credited in the tags (shared token)", async () => {
+        const service = makeService();
+
+        // Generic filename → unknown-artist path candidate wins; tags credit
+        // only the collaborator "Elderbrook" (shared token with the expected
+        // "CamelPhat, Elderbrook") → same artist → no veto.
+        vi.mocked(parseFile).mockResolvedValueOnce({
+          common: { title: "Cola", artist: "Elderbrook", album: "Cola" },
+          format: { duration: 240, codec: "FLAC" },
+        } as any);
+
+        const file = makeFile({ filename: "@@user1\\Music\\Cola.flac" });
+
+        const verdict = await service.verifyDownload(
+          "/tmp/cola.flac",
+          { title: "Cola", artist: "CamelPhat, Elderbrook", durationMs: 240_000 },
+          "track-1",
+          file,
+        );
+
+        expect(verdict.valid).toBe(true);
+        expect(verdict.status).not.toBe("failed");
+      });
+
+      it("veto does NOT fire for a placeholder tag artist (Various Artists)", async () => {
+        const service = makeService();
+
+        // Generic filename → unknown-artist path candidate wins; compilation
+        // placeholder tag is not a *different* artist, just an absent one →
+        // falls through to the unknown-artist suspect path, not a veto.
+        vi.mocked(parseFile).mockResolvedValueOnce({
+          common: { title: "One More Time", artist: "Various Artists", album: "Ministry of Sound" },
+          format: { duration: 240, codec: "FLAC" },
+        } as any);
+
+        const file = makeFile({ filename: "@@user1\\Music\\One More Time.flac" });
+
+        const verdict = await service.verifyDownload(
+          "/tmp/one more time.flac",
+          { title: "One More Time", artist: "Daft Punk", durationMs: 240_000 },
+          "track-1",
+          file,
+        );
+
+        expect(verdict.valid).toBe(true);
+        expect(verdict.status).not.toBe("failed");
       });
 
       it("tags that agree with the expected track pass cleanly (no false suspect)", async () => {

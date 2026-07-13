@@ -72,22 +72,38 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 - **Observed**: — (watch the suspect count after the next verify pass).
 - **Status**: active.
 
-## 2026-07-11 — Tag-contradiction veto (proposed)
+## 2026-07-13 — Tag-contradiction veto (`1671cda`)
 
-- **Change**: when a file's embedded tags name a confident, clearly-different
-  artist, do not let an unknown-artist path candidate override them in
-  ranking/validation.
-- **Motivation**: tag-scan diff (2026-07-11) found ~20 of that week's
-  downloads placed with contradicting tags: "Jasno Swarez — 360" containing
-  Charli xcx — 360, "José Junior — Dust" containing Fleetwood Mac, etc.
-  Mechanism: tag candidate gate-rejects, path candidate (unknown artist,
-  scored 0.5) passes on title+duration → placed as `suspect`.
-- **Expected**: kills the same-title-wrong-artist placement class; risk is
-  recall loss where tags are wrong-but-present (e.g. "Various Artists",
-  original artist on a remix rip) — needs corpus cases both ways.
-- **Observed**: —
-- **Status**: proposed (cases already labeled in match_labels via review
-  rejections).
+- **Change**: in `verifyDownload`, when the pass rests on an unknown-artist
+  path candidate but the file's embedded tags confidently name a DIFFERENT
+  artist, FAIL validation (records a rejection → re-search picks another file)
+  instead of placing as `suspect`. "Confidently different" = `artistsConfidently
+  Differ` mirrors the matcher's own artist agreement — a shared normalized
+  token or one containing the other counts as the SAME artist, so collabs /
+  "feat." credits / remix originals never trip it. Placeholder tags (Various
+  Artists / VA / compilation) are excluded.
+- **Motivation**: tag-scan diff (2026-07-11) found ~20 of that week's downloads
+  placed with contradicting tags: "Jasno Swarez — 360" holding Charli xcx —
+  360, "José Junior — Dust" holding Fleetwood Mac. Mechanism: the tag candidate
+  gate-rejects (artist < 0.3), the path candidate (unknown artist, 0.5) passes
+  on title+duration → placed. The suspect flag (`f9f52e8`) surfaced them but
+  still placed the wrong file; the veto stops placement.
+- **Expected**: kills the same-title/wrong-artist and wrong-folder placement
+  class at download time. Recall counterweight is the shared-token/containment
+  guard (a credited collaborator with a shared token is not "different") + the
+  placeholder exclusion. Residual risk: a legit file mis-tagged as an unrelated
+  artist gets rejected — acceptable, since Lexicon reads tags and would display
+  it wrong anyway.
+- **Eval delta**: none, and none expected — `matcher:eval` runs
+  `FuzzyMatchStrategy.match` and never calls `verifyDownload`; the veto is a
+  verdict-level decision on tags that aren't in the corpus (labels store the
+  winning path candidate, not the file's tags). Instrument is `mise run
+  tag-scan` + unit tests replicating the field cases. Confirmed no eval change
+  (fuzzy.ts untouched).
+- **Observed**: — (re-run tag-scan after a download batch; the contradicting-
+  tag class should drop toward zero).
+- **Status**: active. Complements the `f9f52e8` suspect flag (that catches
+  non-corroborating tags; this fails actively-contradicting ones).
 
 ## 2026-07-11 — Zero duration treated as unknown (`916e291`)
 
