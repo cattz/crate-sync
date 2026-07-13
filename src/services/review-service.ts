@@ -277,6 +277,12 @@ export class ReviewService {
     this.matches.updateStatus(matchId, "confirmed");
     this.recordLabel(match, "confirmed_good");
 
+    // A confirmed Lexicon link answers "which Lexicon track is this?" for the
+    // whole track — retire any other pending Lexicon proposals (bg61).
+    if (match.targetType === "lexicon") {
+      this.supersedeSiblingPending(match.sourceType, match.sourceId, matchId);
+    }
+
     // Placed-file verification (bg57): a confirm means "this file IS the
     // track" — settle the download's verdict manually.
     if (match.targetType === "soulseek") {
@@ -406,9 +412,35 @@ export class ReviewService {
       if (confirmedRow) this.recordLabel(confirmedRow, "confirmed_good");
     }
 
+    // The manual link settles the track — retire any other pending Lexicon
+    // proposals beyond the one just decided (bg61).
+    this.supersedeSiblingPending(match.sourceType, sourceId, matchId);
+
     // End the download loop: link once, loop ends (mirrors the bg59 guard).
     const downloadsCleaned = this.downloadRepo.deleteActiveByTrackId(sourceId);
     return { downloadsCleaned };
+  }
+
+  /**
+   * Retire pending Lexicon siblings once one Lexicon match is settled (bg61).
+   * Kept as plain "rejected" with their ORIGINAL method — deliberately NOT
+   * "manual" and NOT corpus-labeled: the user never judged these pairs, so
+   * they must land in the re-evaluable system-rejected pool (re-proposable if
+   * their score reaches notFoundThreshold on a future re-match), not in
+   * never-re-propose user-rejection memory.
+   */
+  private supersedeSiblingPending(
+    sourceType: string,
+    sourceId: string,
+    keepMatchId: string,
+  ): number {
+    const siblings = this.matches
+      .findBySourceIdAndTargetType(sourceType, sourceId, "lexicon")
+      .filter((m) => m.id !== keepMatchId && m.status === "pending");
+    for (const s of siblings) {
+      this.matches.updateStatus(s.id, "rejected");
+    }
+    return siblings.length;
   }
 
   /** Confirm multiple matches. Returns count of successful confirmations. */

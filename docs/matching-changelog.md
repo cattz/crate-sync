@@ -19,6 +19,33 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-07-13 — Confirm retires sibling pending Lexicon matches (bg61)
+
+- **Change**: `ReviewService.confirm()` and `manualAssign()` now retire every
+  *other* pending spotify→lexicon match for the same track when one Lexicon
+  link is settled: siblings flip to `rejected` with their **original method
+  kept** (never `manual`) and **no corpus label**. That routes them into the
+  re-evaluable system-rejected pool — re-proposable on a future re-match if
+  their score reaches `notFoundThreshold` — instead of never-re-propose
+  user-rejection memory or the false-positive corpus, since the user never
+  actually judged those pairs.
+- **Motivation**: a track carried a pending fuzzy match from April (Lexicon
+  target since deleted — dead-target rows wait for revalidate) *plus* a fresh
+  composite match created by re-match (different targetId → separate upsert
+  row). Confirming the new one left the stale sibling pending forever; Track
+  Detail showed a confusing confirmed+pending pair ("Stardust — Music Sounds
+  Better With You").
+- **Eval delta**: run 2026-07-13 shows `newly bad: 9 / newly good: 0` vs the
+  2026-07-12 snapshot — **all corpus growth, not regression**: 8 labels landed
+  between the runs (6 real-world false positives from review rejections), and
+  the eval path (`scripts/matcher-eval.ts` → `src/matching/eval.ts`) does not
+  import review-service; no scoring code changed.
+- **Expected**: pending sibling counts stop accumulating; no matcher behavior
+  change. Superseded pairs may legitimately re-enter review later if their
+  confirmed alternative is removed and they still score as genuine matches.
+- **Observed**: —
+- **Status**: active
+
 ## 2026-07-12 — Tag/filename disagreement → suspect on download (`f9f52e8`)
 
 - **Change**: `verifyDownload` already scored embedded tags, a remix-split of

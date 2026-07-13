@@ -261,6 +261,86 @@ describe("ReviewService", () => {
   });
 
   // =========================================================================
+  // sibling supersede on confirm (bg61)
+  // =========================================================================
+  describe("sibling pending matches on confirm (bg61)", () => {
+    it("confirming one Lexicon match retires other pending Lexicon matches for the track", async () => {
+      const trackId = seedTrack(db, "Track", "Artist");
+      const siblingId = seedMatch(db, trackId, "lex-old", "pending");
+      const matchId = seedMatch(db, trackId, "lex-new", "pending");
+
+      await svc.confirm(matchId);
+
+      const sibling = await db.query.matches.findFirst({
+        where: eq(schema.matches.id, siblingId),
+      });
+      expect(sibling!.status).toBe("rejected");
+      // Original method kept — NOT "manual": lands in the re-evaluable
+      // system-rejected pool, never in user-rejection memory.
+      expect(sibling!.method).toBe("fuzzy");
+    });
+
+    it("does not write a corpus label for the superseded sibling", async () => {
+      const trackId = seedTrack(db, "Track", "Artist");
+      const siblingId = seedMatch(db, trackId, "lex-old", "pending");
+      const matchId = seedMatch(db, trackId, "lex-new", "pending");
+
+      await svc.confirm(matchId);
+
+      // Only the confirmed match gets a label; the sibling was never judged,
+      // so no false_positive must be recorded for it.
+      const labels = db.select().from(schema.matchLabels).all();
+      expect(labels).toHaveLength(1);
+      expect(labels[0].label).toBe("confirmed_good");
+    });
+
+    it("leaves confirmed and rejected siblings untouched", async () => {
+      const trackId = seedTrack(db, "Track", "Artist");
+      const rejectedId = seedMatch(db, trackId, "lex-a", "rejected");
+      const confirmedId = seedMatch(db, trackId, "lex-b", "confirmed");
+      const matchId = seedMatch(db, trackId, "lex-new", "pending");
+
+      await svc.confirm(matchId);
+
+      const rejected = await db.query.matches.findFirst({ where: eq(schema.matches.id, rejectedId) });
+      const confirmed = await db.query.matches.findFirst({ where: eq(schema.matches.id, confirmedId) });
+      expect(rejected!.status).toBe("rejected");
+      expect(confirmed!.status).toBe("confirmed");
+    });
+
+    it("does not touch pending matches of OTHER tracks", async () => {
+      const trackId = seedTrack(db, "Track", "Artist");
+      const otherTrackId = seedTrack(db, "Other", "Artist");
+      const otherPendingId = seedMatch(db, otherTrackId, "lex-other", "pending");
+      const matchId = seedMatch(db, trackId, "lex-new", "pending");
+
+      await svc.confirm(matchId);
+
+      const other = await db.query.matches.findFirst({
+        where: eq(schema.matches.id, otherPendingId),
+      });
+      expect(other!.status).toBe("pending");
+    });
+
+    it("manualAssign also retires unrelated pending Lexicon siblings", async () => {
+      const trackId = seedTrack(db, "Track", "Artist");
+      const siblingId = seedMatch(db, trackId, "lex-old", "pending");
+      const matchId = seedMatch(db, trackId, "lex-proposed", "pending");
+
+      await svc.manualAssign(matchId, "lex-chosen", {
+        title: "Chosen",
+        artist: "Artist",
+      });
+
+      const sibling = await db.query.matches.findFirst({
+        where: eq(schema.matches.id, siblingId),
+      });
+      expect(sibling!.status).toBe("rejected");
+      expect(sibling!.method).toBe("fuzzy");
+    });
+  });
+
+  // =========================================================================
   // reject
   // =========================================================================
   describe("reject", () => {
