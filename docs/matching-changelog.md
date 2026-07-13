@@ -100,8 +100,12 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
   winning path candidate, not the file's tags). Instrument is `mise run
   tag-scan` + unit tests replicating the field cases. Confirmed no eval change
   (fuzzy.ts untouched).
-- **Observed**: — (re-run tag-scan after a download batch; the contradicting-
-  tag class should drop toward zero).
+- **Observed**: baseline tag-scan 2026-07-13 (post-restart, veto live): 3162
+  Lexicon tracks, 167 flagged — **88 with contradicting artist tags** (69
+  MISMATCH-artist + 19 MISMATCH-both), the exact class the veto targets. These
+  were placed *before* the veto and remain (it only stops new placements);
+  cleanup is separate. The number to watch is that this doesn't grow after new
+  download batches. (Full CSV: `~/Backups/crate-sync/lexicon-tag-scan-<date>.csv`.)
 - **Status**: active. Complements the `f9f52e8` suspect flag (that catches
   non-corroborating tags; this fails actively-contradicting ones).
 
