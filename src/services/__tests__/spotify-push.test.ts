@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import crypto from "node:crypto";
 import { pushPlaylist } from "../spotify-push.js";
 import type { SpotifyService } from "../spotify-service.js";
 import type { PlaylistService } from "../playlist-service.js";
@@ -395,6 +396,50 @@ describe("pushPlaylist", () => {
       const summary = await pushPlaylist("local-1", spotifySvc, playlistSvc);
 
       expect(summary.unmatched).toEqual([{ title: "Flaky Track", artist: "Flaky Artist" }]);
+    });
+
+    it("does not accept a review-confidence match — only high-confidence auto-accepts", async () => {
+      const playlist = makePlaylist({ spotifyId: null, name: "Local Mix" });
+      // Same title (so it's a plausible candidate) but a completely unrelated
+      // artist — this lands in the review band, not the auto-accept band.
+      const track = makeTrack({ title: "Midnight City", artist: "M83", album: "Some Album", spotifyUri: null });
+
+      playlistSvc = createMockPlaylistService({
+        getPlaylist: vi.fn().mockReturnValue(playlist),
+        getPlaylistTracks: vi.fn().mockReturnValue([track]),
+      });
+      spotifySvc = createMockSpotifyService({
+        searchTracks: vi.fn().mockResolvedValue([
+          makeSpotifyCandidate({ title: "Midnight City", artist: "Some Unrelated Person", album: "Some Album" }),
+        ]),
+      });
+
+      await expect(
+        pushPlaylist("local-1", spotifySvc, playlistSvc),
+      ).rejects.toThrow('Safety: none of the tracks in "Local Mix" could be matched on Spotify');
+
+      expect(playlistSvc.attachSpotifyMatch).not.toHaveBeenCalled();
+      expect(spotifySvc.createPlaylist).not.toHaveBeenCalled();
+    });
+
+    it("skips search for tracks with a blank title or artist (edge case: empty data)", async () => {
+      const playlist = makePlaylist({ spotifyId: null, name: "Local Mix" });
+      const blankTitle = makeTrack({ title: "   ", artist: "Some Artist", spotifyUri: null });
+      const blankArtist = makeTrack({ title: "Some Title", artist: "", spotifyUri: null });
+
+      playlistSvc = createMockPlaylistService({
+        getPlaylist: vi.fn().mockReturnValue(playlist),
+        getPlaylistTracks: vi.fn().mockReturnValue([blankTitle, blankArtist]),
+      });
+      spotifySvc = createMockSpotifyService({
+        searchTracks: vi.fn().mockResolvedValue([makeSpotifyCandidate()]),
+      });
+
+      await expect(
+        pushPlaylist("local-1", spotifySvc, playlistSvc),
+      ).rejects.toThrow("could be matched on Spotify");
+
+      expect(spotifySvc.searchTracks).not.toHaveBeenCalled();
     });
   });
 
@@ -1068,5 +1113,142 @@ describe("repair + push flow", () => {
     expect(spotifySvc.addTracksToPlaylist).toHaveBeenCalledWith("sp-1", ["spotify:track:brand-new"]);
     expect(summary.tracksAdded).toBe(1);
     expect(summary.tracksRemoved).toBe(0);
+  });
+});
+
+// ===========================================================================
+// Creating a new Spotify playlist — integration (real DB, mocked Spotify API)
+//
+// The mocked-PlaylistService tests above stub getPlaylistDiff/attachSpotifyMatch
+// directly, so they never exercise the real interaction between
+// attachSpotifyMatch's DB write and getPlaylistDiff's DB read that happens
+// on the very next line of pushPlaylist. These tests use a real in-memory DB
+// so that interaction is actually verified end to end.
+// ===========================================================================
+
+describe("creating a new Spotify playlist — integration", () => {
+  let db: ReturnType<typeof import("drizzle-orm/better-sqlite3").drizzle>;
+  let sqlite: InstanceType<typeof import("better-sqlite3").default>;
+  let svc: import("../playlist-service.js").PlaylistService;
+
+  beforeEach(async () => {
+    const Database = (await import("better-sqlite3")).default;
+    const { drizzle } = await import("drizzle-orm/better-sqlite3");
+    const { migrate } = await import("drizzle-orm/better-sqlite3/migrator");
+    const { resolve, dirname } = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const { PlaylistService } = await import("../playlist-service.js");
+    const schema = await import("../../db/schema.js");
+
+    const currentDir = dirname(fileURLToPath(import.meta.url));
+    const migrationsFolder = resolve(currentDir, "../../db/migrations");
+
+    const rawSqlite = new Database(":memory:");
+    rawSqlite.pragma("journal_mode = WAL");
+    const rawDb = drizzle(rawSqlite, { schema });
+    migrate(rawDb, { migrationsFolder });
+
+    sqlite = rawSqlite;
+    db = rawDb;
+    svc = PlaylistService.fromDb(rawDb);
+  });
+
+  afterEach(() => {
+    sqlite?.close();
+  });
+
+  it("full flow: searches, matches, creates the playlist, and the diff picks up the newly linked track", async () => {
+    const playlist = svc.createLocalPlaylist("Local Mix", "local");
+
+    const inserted = svc.upsertTrack({
+      spotifyId: `local-only-${crypto.randomUUID()}`,
+      title: "Some Track",
+      artist: "Some Artist",
+      durationMs: 200_000,
+    });
+    svc.setPlaylistTracks(playlist.id, [inserted.id]);
+
+    const spotifySvc = createMockSpotifyService({
+      searchTracks: vi.fn().mockResolvedValue([
+        makeSpotifyCandidate({ id: "sp-track-real", title: "Some Track", artist: "Some Artist", uri: "spotify:track:real" }),
+      ]),
+      createPlaylist: vi.fn().mockResolvedValue({
+        id: "sp-created",
+        name: "Local Mix",
+        snapshotId: "snap-created",
+        trackCount: 0,
+        uri: "spotify:playlist:sp-created",
+        ownerId: "user-1",
+        ownerName: "User",
+      }),
+      getPlaylistDetails: vi.fn().mockResolvedValue({ name: "Local Mix", description: "" }),
+      getPlaylistTracks: vi.fn().mockResolvedValue([]), // freshly created — nothing on Spotify yet
+    });
+
+    const summary = await pushPlaylist(playlist.id, spotifySvc, svc);
+
+    expect(summary.created).toBe(true);
+    expect(summary.unmatched).toEqual([]);
+    expect(summary.tracksAdded).toBe(1);
+    expect(spotifySvc.addTracksToPlaylist).toHaveBeenCalledWith("sp-created", ["spotify:track:real"]);
+
+    // The local track row itself was updated in place (not duplicated)
+    const tracksAfter = svc.getPlaylistTracks(playlist.id);
+    expect(tracksAfter).toHaveLength(1);
+    expect(tracksAfter[0].id).toBe(inserted.id);
+    expect(tracksAfter[0].spotifyUri).toBe("spotify:track:real");
+
+    // The playlist itself is now linked
+    const playlistAfter = svc.getPlaylist(playlist.id);
+    expect(playlistAfter?.spotifyId).toBe("sp-created");
+  });
+
+  it("dedupe: repoints onto an existing track row when the matched spotify_id is already in the DB", async () => {
+    const playlist = svc.createLocalPlaylist("Local Mix", "local");
+
+    // A different track row already owns this spotify_id — e.g. synced in
+    // from another playlist previously.
+    const canonical = svc.upsertTrack({
+      spotifyId: "sp-canonical",
+      title: "Some Track",
+      artist: "Some Artist",
+      durationMs: 200_000,
+      spotifyUri: "spotify:track:canonical",
+    });
+
+    const localOnly = svc.upsertTrack({
+      spotifyId: `local-only-${crypto.randomUUID()}`,
+      title: "Some Track",
+      artist: "Some Artist",
+      durationMs: 200_000,
+    });
+    svc.setPlaylistTracks(playlist.id, [localOnly.id]);
+
+    const spotifySvc = createMockSpotifyService({
+      searchTracks: vi.fn().mockResolvedValue([
+        makeSpotifyCandidate({ id: "sp-canonical", title: "Some Track", artist: "Some Artist", uri: "spotify:track:canonical" }),
+      ]),
+      createPlaylist: vi.fn().mockResolvedValue({
+        id: "sp-created",
+        name: "Local Mix",
+        snapshotId: "snap-created",
+        trackCount: 0,
+        uri: "spotify:playlist:sp-created",
+        ownerId: "user-1",
+        ownerName: "User",
+      }),
+      getPlaylistDetails: vi.fn().mockResolvedValue({ name: "Local Mix", description: "" }),
+      getPlaylistTracks: vi.fn().mockResolvedValue([]),
+    });
+
+    const summary = await pushPlaylist(playlist.id, spotifySvc, svc);
+
+    expect(summary.tracksAdded).toBe(1);
+    // Exactly one add call, for the canonical URI — no duplicate entries
+    expect(spotifySvc.addTracksToPlaylist).toHaveBeenCalledWith("sp-created", ["spotify:track:canonical"]);
+
+    const tracksAfter = svc.getPlaylistTracks(playlist.id);
+    expect(tracksAfter).toHaveLength(1);
+    expect(tracksAfter[0].id).toBe(canonical.id);
   });
 });
