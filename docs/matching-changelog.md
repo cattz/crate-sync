@@ -19,6 +19,79 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-08-02 — Artist-reject gate wired into Lexicon matching (bg63)
+
+- **Change**: `MatchingConfig` gains `artistRejectThreshold` (default `0.3`,
+  same value soulseek/post-download already hardcode), threaded through
+  `createMatcher` → `sync-pipeline.ts`'s three Lexicon matcher constructions
+  and `local-source.ts`'s `MATCH_CONFIG`. `FuzzyMatchStrategy` already had the
+  gate mechanism (added for soulseek) — candidates with both artists known
+  and artist score below the threshold are skipped entirely, before scoring.
+  It was simply never wired up for the Lexicon context. Also wired
+  `evalCorpus` (`src/matching/eval.ts`) to apply the same 0.3 default so the
+  harness measures what production actually does.
+- **Motivation**: the Review queue's "near miss" band (score
+  `[nearMissThreshold, notFoundThreshold)` = `[0.5, 0.65)`, bg45) was full of
+  same-title/unrelated-artist pairs a human instantly rejects — e.g. "I'm
+  Yours" by Miami Funk Machine vs. "I'm Yours" by Angus & Julia Stone (63%),
+  "Suedehead" by Morrissey vs. "Ironic" by Alanis Morissette (54%), several
+  Stone Roses/wrong-song pairs. Root cause: the Lexicon scorer is a pure
+  weighted sum (title 0.3, artist 0.3, album 0.15→redistributed, duration
+  0.25) with no artist veto, so an exact title match alone is worth ~35% of
+  the score — 70% of the way to the 0.5 near-miss floor — regardless of how
+  wrong the artist is. The corresponding gate existed for
+  soulseek/post-download (added alongside bg49) but `MatchingConfig`
+  structurally had no field for it, so it could never reach the Lexicon path.
+- **Eval delta** (`mise run matcher:eval`, 283 labels incl. 77 lexicon-context
+  — the live DB now has real lexicon labels the 2026-07-08 fixture snapshot
+  didn't; fixture re-exported to pick them up):
+  - Before: false positives fixed 72 / fooled 131.
+  - After: false positives fixed 111 / fooled 92.
+  - **39 newly fixed, 0 newly bad** — no confirmed-good regressions (same 55
+    kept / 5 pre-existing regressed, all pre-existing string-collision cases
+    unrelated to artist scoring, e.g. exact-title duplicate remixes).
+- **Known gap left open**: `artistUnknown` candidates (blank artist field on
+  one side — a Lexicon tagging problem, not a scoring one) still bypass the
+  gate by design (bg49: "unknown ≠ mismatch") and remain the largest fooled
+  cause (51 of 92). The "Michael Jackson - Smooth Criminal" and blank-artist
+  "Suedehead"/"Flume" cases from the same review screenshot fall in this
+  bucket — a tagging/field-quality issue, not an artist-scoring one; out of
+  scope here.
+- **Expected**: near-miss review cards for genuinely different artists should
+  mostly disappear (they now score below the 0.5 floor and never appear);
+  same-song-different-version near misses (the case bg45 was built for) are
+  unaffected since they still share a real artist.
+- **Retroactive cleanup**: the gate only changes what NEW matcher runs
+  produce — existing `pending` rows are never revisited by normal sync
+  (matching only writes new rows; a track with an existing pending match
+  that no longer finds a qualifying candidate just falls into `notFound`
+  with no DB write) or by the old `POST /api/matches/revalidate` (dead-target
+  handling only). Added `ReviewService.rescorePendingLexiconMatches()`:
+  re-runs the current matcher against every pending Lexicon match and
+  auto-rejects the ones that no longer qualify — original method kept (not
+  `manual`, so the corpus label correctly attributes the false positive to
+  the matcher), a fresh download queued (same as a real reject), matches
+  that still qualify left untouched. Wired into `POST /api/matches/revalidate`
+  (now always visible in Review, not just when dead targets exist) so this is
+  automatically reusable for every future matcher/threshold change, not just
+  this one.
+- **Observed**: ran against the live DB immediately: 40 pending Lexicon
+  matches re-scored, **17 auto-rejected** — including every wrong-artist
+  example from the motivating report (Miami Funk Machine/Angus & Julia Stone
+  "I'm Yours" 0.63, Junior Sanchez/Vulfmon "Got To Release" 0.52, Moon
+  Boots/Young Fathers "Get On Up" 0.58, Stone Roses/Dakar & Grinser "I Wanna
+  Be Adored" 0.52, Joy Division/R Plus "Love Will Tear Us Apart" 0.68, and
+  11 others). Re-running immediately after found 0 further rejections
+  (idempotent, as expected — 23 remaining pending matches all still
+  genuinely qualify). Each rejection wrote a corpus label, so the eval
+  corpus grew from 283 → 300 labels and fixed false positives from 111 →
+  **128/220** (fixture re-exported); this is the rescore mechanism's own
+  labels feeding back into eval, not independent verification of anything
+  new.
+- **Status**: active
+
+---
+
 ## 2026-07-13 — Confirm retires sibling pending Lexicon matches (bg61)
 
 - **Change**: `ReviewService.confirm()` and `manualAssign()` now retire every

@@ -39,6 +39,13 @@ const TEST_CONFIG: Config = {
   jobRunner: { pollIntervalMs: 1000 },
 };
 
+// TEST_CONFIG omits the optional artist-reject gate; rescore tests need it
+// explicitly set to exercise bg63's behavior.
+const RESCORE_CONFIG: Config = {
+  ...TEST_CONFIG,
+  matching: { ...TEST_CONFIG.matching, artistRejectThreshold: 0.3, nearMissThreshold: 0.5 },
+};
+
 function seedTrack(db: ReturnType<typeof drizzle<typeof schema>>, title: string, artist: string) {
   const id = crypto.randomUUID();
   const now = Date.now();
@@ -356,29 +363,32 @@ describe("ReviewService", () => {
       expect(match!.status).toBe("rejected");
     });
 
-    it("auto-queues a download on rejection", async () => {
+    it("queues a search job on rejection (bg66)", async () => {
       const trackId = seedTrack(db, "Track", "Artist");
+      seedPlaylist(db, "Test PL", [trackId]);
       const matchId = seedMatch(db, trackId, "lex-1", "pending");
 
       await svc.reject(matchId);
 
-      const downloads = db.select().from(schema.downloads).all();
-      expect(downloads).toHaveLength(1);
-      expect(downloads[0].trackId).toBe(trackId);
-      expect(downloads[0].status).toBe("pending");
-      expect(downloads[0].origin).toBe("review_rejected");
+      const jobs = db.select().from(schema.jobs).all();
+      expect(jobs).toHaveLength(1);
+      expect(jobs[0].type).toBe("search");
+      expect(jobs[0].status).toBe("queued");
+      const payload = JSON.parse(jobs[0].payload!);
+      expect(payload.trackId).toBe(trackId);
     });
 
     it("is idempotent on already-rejected matches", async () => {
       const trackId = seedTrack(db, "Track", "Artist");
+      seedPlaylist(db, "Test PL", [trackId]);
       const matchId = seedMatch(db, trackId, "lex-1", "rejected");
 
       // Should not throw
       await svc.reject(matchId);
 
-      // Should not create a duplicate download
-      const downloads = db.select().from(schema.downloads).all();
-      expect(downloads).toHaveLength(0);
+      // Should not queue a duplicate search job
+      const jobs = db.select().from(schema.jobs).all();
+      expect(jobs).toHaveLength(0);
     });
 
     it("throws for non-existent match", async () => {
@@ -575,6 +585,7 @@ describe("ReviewService", () => {
 
     it("reject fails the verdict, records rejection memory, labels, and re-queues", async () => {
       const trackId = seedTrack(db, "My Song", "My Artist");
+      seedPlaylist(db, "Test PL", [trackId]);
       const { matchId, downloadId } = seedPlacedReview(trackId);
 
       await svc.reject(matchId);
@@ -595,14 +606,10 @@ describe("ReviewService", () => {
       expect(labels[0].label).toBe("false_positive");
       expect(labels[0].context).toBe("post-download");
 
-      // Re-download queued
-      const requeued = db
-        .select()
-        .from(schema.downloads)
-        .where(eq(schema.downloads.origin, "review_rejected"))
-        .all();
-      expect(requeued).toHaveLength(1);
-      expect(requeued[0].status).toBe("pending");
+      // Re-search queued (bg66) — release to normal download search
+      const jobs = db.select().from(schema.jobs).where(eq(schema.jobs.type, "search")).all();
+      expect(jobs).toHaveLength(1);
+      expect(JSON.parse(jobs[0].payload!).trackId).toBe(trackId);
     });
   });
 
@@ -745,10 +752,11 @@ describe("ReviewService", () => {
   // bulkReject
   // =========================================================================
   describe("bulkReject", () => {
-    it("rejects multiple with downloads", async () => {
+    it("rejects multiple and queues search jobs", async () => {
       const t1 = seedTrack(db, "Track 1", "A");
       const t2 = seedTrack(db, "Track 2", "B");
       const t3 = seedTrack(db, "Track 3", "C");
+      seedPlaylist(db, "Test PL", [t1, t2, t3]);
 
       const m1 = seedMatch(db, t1, "lex-1", "pending");
       const m2 = seedMatch(db, t2, "lex-2", "pending");
@@ -758,8 +766,8 @@ describe("ReviewService", () => {
       expect(result.rejected).toBe(3);
       expect(result.downloadsQueued).toBe(3);
 
-      const downloads = db.select().from(schema.downloads).all();
-      expect(downloads).toHaveLength(3);
+      const jobs = db.select().from(schema.jobs).where(eq(schema.jobs.type, "search")).all();
+      expect(jobs).toHaveLength(3);
     });
 
     it("skips invalid IDs", async () => {
@@ -775,6 +783,67 @@ describe("ReviewService", () => {
       const result = await svc.bulkReject([]);
       expect(result.rejected).toBe(0);
       expect(result.downloadsQueued).toBe(0);
+    });
+  });
+
+  // =========================================================================
+  // rescorePendingLexiconMatches (bg63)
+  // =========================================================================
+  describe("rescorePendingLexiconMatches", () => {
+    it("auto-rejects a pending match that no longer qualifies, keeping the original method", async () => {
+      const svc2 = ReviewService.fromDb(RESCORE_CONFIG, db);
+      const trackId = seedTrack(db, "I'm Yours", "Miami Funk Machine");
+      seedPlaylist(db, "Test PL", [trackId]);
+      const matchId = seedMatch(db, trackId, "lex-1", "pending");
+
+      const result = await svc2.rescorePendingLexiconMatches(
+        new Map([["lex-1", { title: "I'm Yours", artist: "Angus & Julia Stone" }]]),
+      );
+
+      expect(result).toEqual({ checked: 1, rejected: 1 });
+
+      const match = await db.query.matches.findFirst({ where: eq(schema.matches.id, matchId) });
+      expect(match!.status).toBe("rejected");
+      expect(match!.method).toBe("fuzzy"); // unchanged — not a manual decision
+
+      const labels = db.select().from(schema.matchLabels).all();
+      expect(labels).toHaveLength(1);
+      expect(labels[0].label).toBe("false_positive");
+
+      // A search job should be auto-queued (bg66) — release to normal download search
+      const jobs = db.select().from(schema.jobs).where(eq(schema.jobs.type, "search")).all();
+      expect(jobs).toHaveLength(1);
+      expect(JSON.parse(jobs[0].payload!).trackId).toBe(trackId);
+    });
+
+    it("leaves a pending match untouched when it still qualifies", async () => {
+      const svc2 = ReviewService.fromDb(RESCORE_CONFIG, db);
+      const trackId = seedTrack(db, "Song", "Real Artist");
+      const matchId = seedMatch(db, trackId, "lex-2", "pending");
+
+      const result = await svc2.rescorePendingLexiconMatches(
+        new Map([["lex-2", { title: "Song", artist: "Real Artist", durationMs: 200_000 }]]),
+      );
+
+      expect(result).toEqual({ checked: 1, rejected: 0 });
+
+      const match = await db.query.matches.findFirst({ where: eq(schema.matches.id, matchId) });
+      expect(match!.status).toBe("pending");
+
+      const jobs = db.select().from(schema.jobs).all();
+      expect(jobs).toHaveLength(0);
+    });
+
+    it("skips pending matches whose target is no longer in the live Lexicon map", async () => {
+      const svc2 = ReviewService.fromDb(RESCORE_CONFIG, db);
+      const trackId = seedTrack(db, "Song", "Artist");
+      const matchId = seedMatch(db, trackId, "lex-dead", "pending");
+
+      const result = await svc2.rescorePendingLexiconMatches(new Map());
+
+      expect(result).toEqual({ checked: 0, rejected: 0 });
+      const match = await db.query.matches.findFirst({ where: eq(schema.matches.id, matchId) });
+      expect(match!.status).toBe("pending");
     });
   });
 

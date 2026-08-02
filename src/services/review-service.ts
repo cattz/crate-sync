@@ -11,6 +11,8 @@ import type {
 } from "../ports/repositories.js";
 import type { Match } from "../db/schema.js";
 import { getDb } from "../db/client.js";
+import * as schema from "../db/schema.js";
+import { eq, and, sql } from "drizzle-orm";
 import {
   DrizzleMatchRepository,
   DrizzleMatchLabelRepository,
@@ -21,6 +23,7 @@ import {
   DrizzleRejectionRepository,
 } from "../db/repositories/index.js";
 import { buildFileKey } from "./download-service.js";
+import { FuzzyMatchStrategy } from "../matching/fuzzy.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -82,6 +85,12 @@ export interface ReviewServiceDeps {
   downloads: IDownloadRepository;
   /** Optional: rejection memory, written when a placed file is rejected (bg57). */
   rejections?: IRejectionRepository;
+  /**
+   * Optional: raw DB handle for queries with no repository port (bg66's
+   * search-job queue/dedup). Absent in tests that hand-build a ReviewService
+   * from bare repository mocks — those code paths just no-op.
+   */
+  db?: ReturnType<typeof getDb>;
 }
 
 // ---------------------------------------------------------------------------
@@ -96,6 +105,7 @@ export class ReviewService {
   private playlistTrackRepo: IPlaylistTrackRepository;
   private downloadRepo: IDownloadRepository;
   private rejectionRepo?: IRejectionRepository;
+  private db?: ReturnType<typeof getDb>;
 
   constructor(
     private config: Config,
@@ -108,6 +118,7 @@ export class ReviewService {
     this.playlistTrackRepo = deps.playlistTracks;
     this.downloadRepo = deps.downloads;
     this.rejectionRepo = deps.rejections;
+    this.db = deps.db;
   }
 
   /** Create a ReviewService from a raw DB handle (convenience factory). */
@@ -121,6 +132,7 @@ export class ReviewService {
       playlistTracks: new DrizzlePlaylistTrackRepository(database),
       downloads: new DrizzleDownloadRepository(database),
       rejections: new DrizzleRejectionRepository(database),
+      db: database,
     });
   }
 
@@ -343,17 +355,130 @@ export class ReviewService {
       }
     }
 
-    // Auto-queue download — use try/catch to avoid duplicates
-    try {
-      this.downloadRepo.insert({
-        trackId: match.sourceId,
-        status: "pending",
-        origin: "review_rejected",
-        createdAt: Date.now(),
-      });
-    } catch {
-      // Ignore conflict (download already exists for this track)
+    // Release the track to normal download search (bg66).
+    this.queueSearchForTrack(match.sourceId);
+  }
+
+  /**
+   * Release a track back to normal download search after a reject (manual
+   * or rescore) by queuing a real "search" job — the SAME mechanism
+   * playlist Re-scan uses (`src/jobs/handlers/lexicon-match.ts`). Previously
+   * this wrote a bare `downloads` row (`status: "pending"`) that nothing in
+   * the app ever polls or processes — a dead-code auto-queue found while
+   * building bg63's rescore cleanup (89 such orphaned rows going back to
+   * 2026-07-08, none of which ever triggered a real search; see bg66).
+   * Deduplicates against an already queued/running search job for the
+   * track, same check `lexicon-match.ts` uses. No-ops if the track isn't in
+   * any playlist (a search job needs one for its payload) — shouldn't
+   * happen for a track that just had a review match — or if this service
+   * instance has no raw DB handle (hand-built repository mocks in tests).
+   */
+  private queueSearchForTrack(trackId: string): void {
+    if (!this.db) return;
+    const db = this.db;
+    const existingJob = db
+      .select({ id: schema.jobs.id })
+      .from(schema.jobs)
+      .where(
+        and(
+          eq(schema.jobs.type, "search"),
+          sql`${schema.jobs.status} IN ('queued', 'running')`,
+          sql`json_extract(${schema.jobs.payload}, '$.trackId') = ${trackId}`,
+        ),
+      )
+      .limit(1)
+      .get();
+    if (existingJob) return;
+
+    const track = this.trackRepo.findById(trackId);
+    if (!track) return;
+
+    const playlist = this.playlistTrackRepo.findPlaylistsForTrack(trackId)[0];
+    if (!playlist) return;
+
+    db.insert(schema.jobs)
+      .values({
+        type: "search",
+        status: "queued",
+        priority: 3,
+        payload: JSON.stringify({
+          trackId,
+          playlistId: playlist.playlistId,
+          title: track.title,
+          artist: track.artist,
+          album: track.album ?? undefined,
+          durationMs: track.durationMs,
+          queryIndex: 0,
+        }),
+      })
+      .run();
+  }
+
+  /**
+   * Re-run the current matcher against every pending Lexicon match and
+   * auto-reject the ones that no longer qualify — e.g. after a matcher/
+   * config change like bg63's artist-reject gate leaves stale near-miss rows
+   * behind (matching only ever writes NEW rows; it never revisits existing
+   * pending ones). Unlike a real reject(), this is a system decision, not a
+   * human one: the ORIGINAL method is kept (not "manual"), so the corpus
+   * label correctly attributes the false positive to the matcher. A fresh
+   * download is queued so the track isn't left stranded, same as a manual
+   * reject. Matches that still qualify are left untouched — this never
+   * auto-confirms anything a human hasn't seen.
+   */
+  async rescorePendingLexiconMatches(
+    liveLexiconTracks: Map<string, { title: string; artist: string; album?: string; durationMs?: number }>,
+  ): Promise<{ checked: number; rejected: number }> {
+    const pending = this.matches.findByStatus("pending", "spotify", "lexicon");
+    const nearMissThreshold = this.config.matching.nearMissThreshold ?? 0.5;
+    const matcher = new FuzzyMatchStrategy({
+      autoAcceptThreshold: this.config.matching.autoAcceptThreshold,
+      reviewThreshold: this.config.matching.reviewThreshold,
+      context: "lexicon",
+      weights: this.config.matching.lexiconWeights,
+      artistRejectThreshold: this.config.matching.artistRejectThreshold,
+    });
+
+    let checked = 0;
+    let rejected = 0;
+
+    for (const match of pending) {
+      // Dead targets are revalidate/cleanup's job, not ours.
+      const candidate = liveLexiconTracks.get(match.targetId);
+      if (!candidate) continue;
+
+      const sourceRow = this.trackRepo.findById(match.sourceId);
+      if (!sourceRow) continue;
+
+      const source: TrackInfo = {
+        title: sourceRow.title,
+        artist: sourceRow.artist,
+        album: sourceRow.album ?? undefined,
+        durationMs: sourceRow.durationMs,
+        isrc: sourceRow.isrc ?? undefined,
+      };
+      const candidateTrack: TrackInfo = {
+        title: candidate.title,
+        artist: candidate.artist,
+        album: candidate.album,
+        durationMs: candidate.durationMs,
+      };
+
+      checked++;
+      const results = matcher.match(source, [candidateTrack]);
+      const score = results.length > 0 ? results[0].score : 0;
+
+      // Still qualifies under the current matcher — leave it for human review.
+      if (score >= nearMissThreshold) continue;
+
+      this.matches.updateStatus(match.id, "rejected");
+      this.recordLabel(match, "false_positive");
+      this.queueSearchForTrack(match.sourceId);
+
+      rejected++;
     }
+
+    return { checked, rejected };
   }
 
   /**

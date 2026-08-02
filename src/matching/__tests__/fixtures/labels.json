@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-07-08T13:03:43.059Z",
+  "generatedAt": "2026-08-02T21:27:48.744Z",
   "labels": [
     {
-      "id": "129744c7-763c-405f-92cb-0fbee8ec00d7",
+      "id": "62369804-6ffd-422b-afc9-e2b69978211f",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"so unique\",\"artist\":\"Tikhet, Sepalot, Angela Aux\",\"album\":\"mixtape suite\",\"durationMs\":150027,\"isrc\":\"DEOL52400020\"}",
@@ -11,7 +11,7 @@
       "threshold": 0.5
     },
     {
-      "id": "1d01481d-b742-448a-a57d-ae6831baadee",
+      "id": "868b0e9d-fa9b-4d3a-85a6-973fe3bf30ab",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"House Music Machine\",\"artist\":\"Pedroz\",\"album\":\"House Music Machine\",\"durationMs\":193846,\"isrc\":\"QZZ8A2575440\"}",
@@ -20,7 +20,7 @@
       "threshold": 0.5
     },
     {
-      "id": "8df7f635-9c4d-401d-bb3a-f5fe1cafbe6f",
+      "id": "758de664-4a43-40ec-bb8a-d6af9b6a9c12",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Flashback\",\"artist\":\"Soul Disc\",\"album\":\"Flashback\",\"durationMs\":209999,\"isrc\":\"QZZ7U2421181\"}",
@@ -29,7 +29,7 @@
       "threshold": 0.5
     },
     {
-      "id": "722bfedb-b3d4-4ca7-b391-80b0d540dfe9",
+      "id": "924654bd-3297-47fd-97b3-746b43591ed5",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Seventeen (Soulwax Remix)\",\"artist\":\"Ladytron\",\"album\":\"Most Of The Remixes...\",\"durationMs\":133880,\"isrc\":\"GBAWV0203013\"}",
@@ -38,7 +38,7 @@
       "threshold": 0.5
     },
     {
-      "id": "8f8e6237-0a36-4e8d-88c4-d72842908488",
+      "id": "cb4f93e5-45f3-43ff-8a25-5e9587e0fddb",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Dance On - Radio-Edit\",\"artist\":\"Valmer\",\"album\":\"Dance On\",\"durationMs\":162461,\"isrc\":\"DEH742509193\"}",
@@ -47,7 +47,7 @@
       "threshold": 0.5
     },
     {
-      "id": "612f5b18-eac6-4603-8436-54b4cb99845d",
+      "id": "2141539a-86f4-4d55-a0e7-e0f63abd6e6d",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"I'm Yours\",\"artist\":\"Miami Funk Machine\",\"album\":\"I'm Yours\",\"durationMs\":178669,\"isrc\":\"GBLFP2465129\"}",
@@ -56,7 +56,7 @@
       "threshold": 0.5
     },
     {
-      "id": "f667482b-9fac-472c-88b8-dfffe9c33f54",
+      "id": "7f8ac730-2979-4e66-8714-868ee5454ae6",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"By Your Side (feat. Bajka)\",\"artist\":\"Mich Gerber\",\"album\":\"Wanderer\",\"durationMs\":239720,\"isrc\":\"ch0550802001\"}",
@@ -65,7 +65,7 @@
       "threshold": 0.5
     },
     {
-      "id": "432533fe-9460-4636-a04c-9f78f275f444",
+      "id": "ea8a6c13-d171-4447-a887-db5b3d693ca8",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Yes Baby\",\"artist\":\"Chris Luno\",\"album\":\"Yes Baby\",\"durationMs\":183624,\"isrc\":\"US38Y2535005\"}",
@@ -74,7 +74,7 @@
       "threshold": 0.5
     },
     {
-      "id": "df347c49-a5fe-4901-9b3c-2ae582ebdd5c",
+      "id": "102b42c4-d1ae-49eb-865b-31b5a46171f0",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Weapon of Choice - feat. Bootsy Collins - KiNK Remix\",\"artist\":\"Fatboy Slim, Bootsy Collins, Kink\",\"album\":\"Weapon of Choice (feat. Bootsy Collins - KiNK Remixes)\",\"durationMs\":327560,\"isrc\":\"GB5KW2101502\"}",
@@ -83,7 +83,7 @@
       "threshold": 0.5
     },
     {
-      "id": "8852e76e-4b57-4fe3-b21f-bdf4ab563ef4",
+      "id": "1a8f0b67-4e4d-410d-abb2-a82fc158ceee",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Tainted Love - DJ Hell Remix\",\"artist\":\"Soft Cell, DJ Hell\",\"album\":\"Tainted Love\",\"durationMs\":414843,\"isrc\":\"QM6XS2100212\"}",
@@ -92,7 +92,7 @@
       "threshold": 0.5
     },
     {
-      "id": "b188bf91-0ea8-4b25-8e3b-cbc05115d155",
+      "id": "0105d3f3-ccb5-4894-b92a-17d1e429212f",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"We Are Your Friends - Justice Vs Simian\",\"artist\":\"Justice, Simian\",\"album\":\"We Are Your Friends\",\"durationMs\":262773,\"isrc\":\"GBAAA0600209\"}",
@@ -101,7 +101,7 @@
       "threshold": 0.5
     },
     {
-      "id": "0ddcef5f-5cfc-4032-bb88-0e3660dbc870",
+      "id": "0fac2951-249b-4d95-ada2-5de53da92d1c",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Phantom Pt II - Soulwax Remix\",\"artist\":\"Justice, Soulwax\",\"album\":\"Phantom\",\"durationMs\":444746,\"isrc\":\"FR0NT0700510\"}",
@@ -110,7 +110,7 @@
       "threshold": 0.5
     },
     {
-      "id": "08010397-6272-4eac-b39e-709b836b0bb5",
+      "id": "90babec3-5c80-4923-bc48-61b92b0feae1",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Block Rockin' Beats - Don Diablo Remix\",\"artist\":\"The Chemical Brothers, Don Diablo\",\"album\":\"Block Rockin' Beats (Don Diablo Remix)\",\"durationMs\":187743,\"isrc\":\"GBUM72504547\"}",
@@ -119,7 +119,7 @@
       "threshold": 0.5
     },
     {
-      "id": "f89c1b09-f5e5-4c85-b55a-6715fa62d7e2",
+      "id": "15819942-ec01-4938-9d96-003f27a2b47f",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Shoot The Runner - Shakes Remix\",\"artist\":\"Kasabian, Shakes\",\"album\":\"Shoot The Runner\",\"durationMs\":433080,\"isrc\":\"GBARL0601577\"}",
@@ -128,7 +128,7 @@
       "threshold": 0.5
     },
     {
-      "id": "153c85f3-490c-494c-8005-6a6459ebb855",
+      "id": "078b28a2-13d4-4fb1-9136-53282049b5e6",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"We Are Your Friends - Justice Vs Simian\",\"artist\":\"Justice, Simian\",\"album\":\"We Are Your Friends\",\"durationMs\":262773,\"isrc\":\"GBAAA0600209\"}",
@@ -137,7 +137,7 @@
       "threshold": 0.5
     },
     {
-      "id": "1db77dba-49b6-4114-8285-ed392cfdf1dd",
+      "id": "11cb31df-a1ec-4d6d-bfd4-dfe6107b3a1a",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"GOAT\",\"artist\":\"BLOND:ISH, Darco, Broken Hill\",\"album\":\"GOAT\",\"durationMs\":193826,\"isrc\":\"QMFMF2549071\"}",
@@ -146,7 +146,7 @@
       "threshold": null
     },
     {
-      "id": "589b67d7-f138-4558-b8e4-dbca35523cc4",
+      "id": "fa2d20f2-8fe1-4673-8cfa-3bdf87cedeb5",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Everything In Its Right Place (House) [Extended]\",\"artist\":\"PJ\",\"album\":\"Everything In Its Right Place (House) [Extended]\",\"durationMs\":218709,\"isrc\":\"QZTAT2363824\"}",
@@ -155,7 +155,7 @@
       "threshold": null
     },
     {
-      "id": "27f93edd-7a82-40ae-8a7e-39a8e8272d30",
+      "id": "f5433317-3a3e-4714-b52b-89841a0171a5",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Baby - Tony Romera Remix\",\"artist\":\"Four Tet, Tony Romera\",\"album\":\"Baby Love Cry\",\"durationMs\":401860,\"isrc\":\"GBXNG2629001\"}",
@@ -164,7 +164,7 @@
       "threshold": 0.5
     },
     {
-      "id": "d0fab648-9e1c-4497-873c-e59ea51b7564",
+      "id": "44b7875a-e49b-4a17-857f-a5248f876f13",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"GTFU - Etienne de Crécy Remix\",\"artist\":\"Contrefaçon, Etienne de Crécy , Mat \\\"Boots\\\" Di Pilla\",\"album\":\"GTFU (Etienne de Crécy Remix)\",\"durationMs\":327373,\"isrc\":\"FR8JL2600020\"}",
@@ -173,7 +173,7 @@
       "threshold": 0.5
     },
     {
-      "id": "d3cd6cab-5e79-42a1-9e98-4bb2c06f6bdb",
+      "id": "9a5a7c72-b020-4aa3-872c-393acb87348d",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"The Gift - OCULA Remix\",\"artist\":\"Lane 8, OCULA\",\"album\":\"Brightest Lights Remixed\",\"durationMs\":408000,\"isrc\":\"GBEWA1908708\"}",
@@ -182,7 +182,7 @@
       "threshold": 0.5
     },
     {
-      "id": "cac4c3dc-9712-45b8-896c-5c4e5f8b08c9",
+      "id": "1ac9c9cc-e8cd-4e97-9fd6-0451c36a8a5f",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Bounty Hunter\",\"artist\":\"Anish Kumar\",\"album\":\"Bounty Hunter\",\"durationMs\":284835,\"isrc\":\"US23A8692004\"}",
@@ -191,7 +191,7 @@
       "threshold": 0.5
     },
     {
-      "id": "ee485dd5-5f34-470d-babb-e929daefaf20",
+      "id": "66152fcc-647d-4685-838a-0060bc97ba8e",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"House At The Sea - Psychemagik Edit\",\"artist\":\"Goya, Psychemagik\",\"album\":\"Psychemagik Presents Magik Cyrkles\",\"durationMs\":414412,\"isrc\":\"GB7RM1200011\"}",
@@ -200,7 +200,7 @@
       "threshold": 0.5
     },
     {
-      "id": "8217b43f-4370-4bcf-9339-dface13a63de",
+      "id": "e389c808-1c5e-4855-b62b-e563b42bf933",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Golden Era - David Morales Album Mix\",\"artist\":\"David Morales, Róisín Murphy\",\"album\":\"Changes\",\"durationMs\":344540,\"isrc\":\"USUS11200261\"}",
@@ -209,7 +209,7 @@
       "threshold": 0.5
     },
     {
-      "id": "5c782cb5-e3d2-49fc-a427-51cd19f8619f",
+      "id": "77c15cc5-1932-4907-8be4-6cfdc689adac",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"You Got It\",\"artist\":\"Mandy Jones\",\"album\":\"You Got It\",\"durationMs\":220151,\"isrc\":\"ARF412400528\"}",
@@ -218,7 +218,7 @@
       "threshold": 0.5
     },
     {
-      "id": "b1bd18ca-69c2-40a5-9992-75eca812869c",
+      "id": "2bb30d41-7dff-4fdb-8bde-de00885bb798",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"It'll All Be Over - DJ Koze Remix - Radio Edit\",\"artist\":\"Gerry Read, DJ Koze\",\"album\":\"It'll All Be Over (DJ Koze Remix - Radio Edit)\",\"durationMs\":188048,\"isrc\":\"DEMM11900018\"}",
@@ -227,7 +227,7 @@
       "threshold": 0.5
     },
     {
-      "id": "ed9d043f-bbb9-48f3-af47-b1cf6574cc6f",
+      "id": "04dd408c-5b17-4230-87ce-34b34a9952b3",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Lou's Tune - Live Version\",\"artist\":\"DARGZ\",\"album\":\"Lou's Tune (Live Version)\",\"durationMs\":296113,\"isrc\":\"DEWA72400001\"}",
@@ -236,7 +236,7 @@
       "threshold": 0.5
     },
     {
-      "id": "bded1f79-8877-4991-867a-9122a62b6e0a",
+      "id": "c73390f7-c02c-4166-8cef-570be6e4d995",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Gangsters\",\"artist\":\"Mark Pritchard, Thom Yorke\",\"album\":\"Tall Tales\",\"durationMs\":209486,\"isrc\":\"GBBPW2401028\"}",
@@ -245,7 +245,7 @@
       "threshold": 0.5
     },
     {
-      "id": "663ecc99-2335-4316-87ec-89ccb068b357",
+      "id": "f43ade1d-ebec-413e-b0c4-efeae3973f84",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Amber Hour\",\"artist\":\"Assaf Spector, Gitkin, Van Goose\",\"album\":\"Amber Hour\",\"durationMs\":218461,\"isrc\":\"QZMER2568745\"}",
@@ -254,7 +254,7 @@
       "threshold": 0.5
     },
     {
-      "id": "441070e5-79d0-4d70-a953-794585498488",
+      "id": "d88923d7-fd23-4152-b07f-c686c571b421",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Ghost Track Man - Briskey Remix\",\"artist\":\"Buscemi, Briskey\",\"album\":\"Remixed by the Hands of Gods\",\"durationMs\":239080,\"isrc\":\"BED761202059\"}",
@@ -263,7 +263,7 @@
       "threshold": 0.5
     },
     {
-      "id": "273f8c99-d7ec-4977-88da-e5b018801245",
+      "id": "4cc77f1c-f83f-4586-b908-19455c513c70",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Closer to the Sun\",\"artist\":\"Marcus Cito, Thaïs Sala\",\"album\":\"Closer to the Sun\",\"durationMs\":203858,\"isrc\":\"DEH742535127\"}",
@@ -272,7 +272,7 @@
       "threshold": 0.5
     },
     {
-      "id": "b1b5d2bc-af6c-4c4e-8400-ea3106e936ae",
+      "id": "6609fb4b-65ce-4b31-bd62-2787f2c8ad14",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Like It Is - Mixed\",\"artist\":\"Coeo\",\"album\":\"Defected In The House Radio Show Episode 041 (hosted by Sam Divine)\",\"durationMs\":262923,\"isrc\":\"GBCPZ1710834\"}",
@@ -281,7 +281,7 @@
       "threshold": 0.5
     },
     {
-      "id": "ced4d59f-a680-47e3-a4ea-2dc154e0cc35",
+      "id": "2c3393e6-47fe-4756-bc09-662c6b9d6695",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Tainted Love - DJ Hell Remix\",\"artist\":\"Soft Cell, DJ Hell\",\"album\":\"Tainted Love\",\"durationMs\":414843,\"isrc\":\"QM6XS2100212\"}",
@@ -290,7 +290,7 @@
       "threshold": 0.5
     },
     {
-      "id": "285d0c32-104a-4549-bbc6-4692ea75e370",
+      "id": "46f7798d-7bda-44f7-a529-c519ee9524f2",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"GOD SAVE THE PONY.\",\"artist\":\"BIG SPECIAL\",\"album\":\"NATIONAL AVERAGE.\",\"durationMs\":189842,\"isrc\":\"GBAJC2500331\"}",
@@ -299,7 +299,7 @@
       "threshold": 0.5
     },
     {
-      "id": "bd260743-8b2c-47c7-990b-f41c999b32b9",
+      "id": "370ae0e1-2dbd-4b08-ad7c-7b67d1afa946",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Rebel Girl\",\"artist\":\"Bikini Kill\",\"album\":\"The Singles\",\"durationMs\":157333,\"isrc\":\"USKRS0329802\"}",
@@ -308,7 +308,7 @@
       "threshold": 0.5
     },
     {
-      "id": "b61541d4-8044-4e35-bab3-fcef48b6680f",
+      "id": "3bc3ecf2-0ff9-40c2-96db-5f5e9ebe1566",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"The Mole (Trentemøller Remix)\",\"artist\":\"Chimes & Bells\",\"album\":\"The Mole (Trentemøller Remix)\",\"durationMs\":503696,\"isrc\":\"USA371169703\"}",
@@ -317,7 +317,7 @@
       "threshold": 0.5
     },
     {
-      "id": "2c309595-c814-4332-b33e-bc5263ee2c29",
+      "id": "653769bc-e24c-422b-8f4c-3aa40c205af2",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Tengo Nada feat. Clémentine Célarié\",\"artist\":\"Charles Schillings\",\"album\":\"It's About…\",\"durationMs\":299053,\"isrc\":\"FRR640100019\"}",
@@ -326,7 +326,7 @@
       "threshold": 0.5
     },
     {
-      "id": "d119f2c7-d552-4645-b867-21ae31558125",
+      "id": "a088feb3-57eb-48c4-891e-8a1f98f50e10",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"My Brother\",\"artist\":\"Really Good Time\",\"album\":\"My Brother\",\"durationMs\":121666,\"isrc\":\"QZTBF2488697\"}",
@@ -335,7 +335,7 @@
       "threshold": 0.5
     },
     {
-      "id": "922dfc0b-487c-4b6b-a40d-cc79b3868f1b",
+      "id": "da833562-ec99-478d-84d1-baf826531e49",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Dance On - Radio-Edit\",\"artist\":\"Valmer\",\"album\":\"Dance On\",\"durationMs\":162461,\"isrc\":\"DEH742509193\"}",
@@ -344,7 +344,7 @@
       "threshold": 0.5
     },
     {
-      "id": "8c7b0605-fbd9-44ba-8d85-81585dd7b814",
+      "id": "ac00226a-2cc0-4bd1-afee-5deec46a95af",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Music\",\"artist\":\"Funk Empire\",\"album\":\"Music\",\"durationMs\":386573,\"isrc\":\"ES6100051102\"}",
@@ -353,7 +353,7 @@
       "threshold": 0.5
     },
     {
-      "id": "70d7f0c3-67df-4218-812c-18b6c69c5397",
+      "id": "55ed7cc1-2c1e-4161-a745-45e0536ced22",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"You're The Love Of My Life\",\"artist\":\"Dbreathe, Freakonomix\",\"album\":\"You're The Love Of My Life\",\"durationMs\":248292,\"isrc\":\"QT6EG2568066\"}",
@@ -362,7 +362,7 @@
       "threshold": 0.5
     },
     {
-      "id": "6183b60b-afd6-48ab-b1a3-eb6949566974",
+      "id": "5d817552-c681-4d13-8fff-c1e7b3a46fed",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Rhythm Queen\",\"artist\":\"40 Thieves\",\"album\":\"The Sky Is Yours\",\"durationMs\":311760,\"isrc\":\"GB7RM1300040\"}",
@@ -371,7 +371,7 @@
       "threshold": 0.5
     },
     {
-      "id": "4a282379-b823-4f9b-97fe-e4ea0cb3084e",
+      "id": "0bcf24ff-5aa9-49af-bf35-cdb498b09594",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Rehash\",\"artist\":\"Last Waltzon\",\"album\":\"Rehash\",\"durationMs\":87486,\"isrc\":\"QZK6K2493096\"}",
@@ -380,7 +380,7 @@
       "threshold": 0.5
     },
     {
-      "id": "899a710e-f71e-4ac4-8752-2156925b6136",
+      "id": "6a0ce023-1eb9-47c3-b3c8-1d2aa10283dc",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Hojas Blancas\",\"artist\":\"La Hora Exacta\",\"album\":\"Mind Games\",\"durationMs\":236000,\"isrc\":\"QZRP42441161\"}",
@@ -389,7 +389,7 @@
       "threshold": 0.5
     },
     {
-      "id": "b74eaf26-afc5-4645-865c-76748e7c7683",
+      "id": "643b8e0f-2c19-4f53-8a2e-3c4ecd9b90da",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Nutrias\",\"artist\":\"Nutrias\",\"album\":\"El Alborotado Sonido de las Nutrias\",\"durationMs\":158375,\"isrc\":\"ES71G2426542\"}",
@@ -398,7 +398,7 @@
       "threshold": 0.5
     },
     {
-      "id": "09593626-497a-4e1f-aee6-b52b3321e08f",
+      "id": "6db937b6-04a7-4411-b44e-88ebe8ec7430",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Stallin'\",\"artist\":\"Betty Taylor\",\"album\":\"Stallin'\",\"durationMs\":265030,\"isrc\":\"AUGBT2216818\"}",
@@ -407,7 +407,7 @@
       "threshold": 0.5
     },
     {
-      "id": "dd120cb2-1a4a-401a-b58b-dad976413325",
+      "id": "b7059171-091d-453f-a723-2b58bb965089",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"House At The Sea - Psychemagik Edit\",\"artist\":\"Goya, Psychemagik\",\"album\":\"Psychemagik Presents Magik Cyrkles\",\"durationMs\":414412,\"isrc\":\"GB7RM1200011\"}",
@@ -416,7 +416,7 @@
       "threshold": 0.5
     },
     {
-      "id": "2da20a7c-8559-4417-a558-61641d13219e",
+      "id": "4d633c34-e99d-4708-aa27-5afb91b27ef5",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"back and better\",\"artist\":\"ittibitti, phoebemonster\",\"album\":\"back and better\",\"durationMs\":141290,\"isrc\":\"QZWFQ2441902\"}",
@@ -425,7 +425,7 @@
       "threshold": 0.5
     },
     {
-      "id": "a2d38083-cc1e-456f-81b6-cf124b90f59d",
+      "id": "dd278741-940a-4094-89ae-d354efe0dc1c",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Golden Era - David Morales Album Mix\",\"artist\":\"David Morales, Róisín Murphy\",\"album\":\"Changes\",\"durationMs\":344540,\"isrc\":\"USUS11200261\"}",
@@ -434,7 +434,7 @@
       "threshold": 0.5
     },
     {
-      "id": "c1e94964-e839-4d79-81f5-69512049b15e",
+      "id": "0268e166-2c81-4ea2-b7b7-186629117881",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Bounty Hunter\",\"artist\":\"Anish Kumar\",\"album\":\"Bounty Hunter\",\"durationMs\":284835,\"isrc\":\"US23A8692004\"}",
@@ -443,7 +443,7 @@
       "threshold": 0.5
     },
     {
-      "id": "cc275b04-086c-4bc8-ae73-2a584e9b023a",
+      "id": "ecaf90d7-dd56-4d7c-abd6-031ed1a1be1a",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Keep Pushin' - Purple Disco Machine Vox Mix\",\"artist\":\"Boris Dlugosch, Inaya Day\",\"album\":\"Keep Pushin' (2015 Remixes)\",\"durationMs\":406056,\"isrc\":\"DEP081500031\"}",
@@ -452,7 +452,7 @@
       "threshold": 0.5
     },
     {
-      "id": "f3b1e02c-5078-475d-a269-4189657c01a3",
+      "id": "589b2088-61bd-4e9a-a57a-74cc8db46d75",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Rehash\",\"artist\":\"Last Waltzon\",\"album\":\"Rehash\",\"durationMs\":87486,\"isrc\":\"QZK6K2493096\"}",
@@ -461,7 +461,7 @@
       "threshold": 0.5
     },
     {
-      "id": "78196cc1-988b-49f8-8315-bf23e29a5c86",
+      "id": "1058b3dd-48db-4d8b-bc4d-304436d34585",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"At the Door\",\"artist\":\"ILYICH, Takuya Nakamura\",\"album\":\"At the Door\",\"durationMs\":122762,\"isrc\":\"USL4Q2389509\"}",
@@ -470,7 +470,7 @@
       "threshold": 0.5
     },
     {
-      "id": "9791a44b-3144-4e36-9e44-92e5475f2828",
+      "id": "8cb3abdb-68da-45a8-87b7-e0b408403801",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"WHO'S GONNA CARRY THE BOATS (THEY DON'T KNOW ME SON)\",\"artist\":\"Akira The Don, David Goggins\",\"album\":\"GOGGINS II\",\"durationMs\":192000,\"isrc\":\"QM6P42441746\"}",
@@ -479,7 +479,7 @@
       "threshold": 0.5
     },
     {
-      "id": "853be08b-9a35-4128-88d3-08358bc0432c",
+      "id": "ab27c403-5dcb-45a8-9977-87e043f401cb",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Where You Been\",\"artist\":\"Kraak & Smaak\",\"album\":\"Chrome Waves\",\"durationMs\":242146,\"isrc\":\"GBFBC1301040\"}",
@@ -488,7 +488,7 @@
       "threshold": 0.5
     },
     {
-      "id": "aa266643-1570-465e-a519-eb409a61f9c8",
+      "id": "c0538806-3ddc-41cc-ac2b-f83412ae488c",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Beto’s Horns - fred remix\",\"artist\":\"Fred again.., CA7RIEL & Paco Amoroso\",\"album\":\"Beto's Horns\",\"durationMs\":226222,\"isrc\":\"GBAHS2501558\"}",
@@ -497,7 +497,7 @@
       "threshold": 0.5
     },
     {
-      "id": "d85c6528-ff96-457a-9f1c-09bb461877c6",
+      "id": "bc96fd86-fa39-485e-ac36-2043d28fcada",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Jazzed Up\",\"artist\":\"Bellaire\",\"album\":\"Jazzed Up\",\"durationMs\":169173,\"isrc\":\"US39N2547049\"}",
@@ -506,7 +506,7 @@
       "threshold": 0.5
     },
     {
-      "id": "033fdea9-f212-4230-ad36-f8cf5f81b61c",
+      "id": "bd1f7787-9c4b-4ef7-ab83-ad4f43502624",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Poor Boy Long Ways From Home\",\"artist\":\"Howlin Jackson\",\"album\":\"Poor Boy Long Ways From Home\",\"durationMs\":230280,\"isrc\":\"QZWFR2572133\"}",
@@ -515,7 +515,7 @@
       "threshold": 0.5
     },
     {
-      "id": "0fb2e505-5bc0-4e08-afaf-8b52efbb0316",
+      "id": "8a33f336-d0b0-428f-95c4-4ce57b67030e",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Rebels of the Night\",\"artist\":\"Yuko Rade, Chase Farley\",\"album\":\"Rebels of the Night\",\"durationMs\":190867,\"isrc\":\"QZZ8B2410563\"}",
@@ -524,7 +524,7 @@
       "threshold": 0.5
     },
     {
-      "id": "5ec173b9-d2d3-4d1f-9339-179c8f916445",
+      "id": "b7ed1117-f163-4e23-8f6b-b3f18a12da92",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Devices\",\"artist\":\"Tycho\",\"album\":\"Infinite Health\",\"durationMs\":310560,\"isrc\":\"GBCFB2400521\"}",
@@ -533,7 +533,7 @@
       "threshold": 0.5
     },
     {
-      "id": "ea00522c-44c2-490c-86c5-2491778b43ea",
+      "id": "58360dff-be30-4cf2-8942-595f79ed5b1f",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Dead Man's Bones\",\"artist\":\"Howlin Jackson\",\"album\":\"Dead Man's Bones\",\"durationMs\":256000,\"isrc\":\"QZZ7N2525772\"}",
@@ -542,7 +542,7 @@
       "threshold": 0.5
     },
     {
-      "id": "4b901361-6129-4bb3-96ea-6a0f3003b558",
+      "id": "279c1851-6693-4210-b873-80df0734835d",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Rhythm Queen\",\"artist\":\"40 Thieves\",\"album\":\"The Sky Is Yours\",\"durationMs\":311760,\"isrc\":\"GB7RM1300040\"}",
@@ -551,7 +551,7 @@
       "threshold": 0.5
     },
     {
-      "id": "4f1cc77e-c206-486c-afc2-12690bacc0ab",
+      "id": "201c7783-9b5b-4b4b-8a92-a48086c4b896",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Thunder\",\"artist\":\"Kaive\",\"album\":\"wAoDhE Sampler\",\"durationMs\":365760,\"isrc\":\"DGA052588760\"}",
@@ -560,7 +560,7 @@
       "threshold": 0.5
     },
     {
-      "id": "16fc8e49-c43c-4097-8c20-4d3b41a8602b",
+      "id": "3af44a87-a7fb-4491-bcba-3577686eb547",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Laïka (Hannes Fischer Remix)\",\"artist\":\"Camel Power Club, Hannes Fischer\",\"album\":\"Laïka (Hannes Fischer Remix)\",\"durationMs\":292362,\"isrc\":\"TCACX1740537\"}",
@@ -569,7 +569,7 @@
       "threshold": 0.5
     },
     {
-      "id": "35c182f5-5323-4397-bad6-1ac2d76330bd",
+      "id": "2d28df52-789a-4b0c-b54f-5fc5e0f4e9b5",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Distractions\",\"artist\":\"Frank Marsilio\",\"album\":\"Distractions\",\"durationMs\":181636,\"isrc\":\"ushm22305747\"}",
@@ -578,7 +578,7 @@
       "threshold": 0.5
     },
     {
-      "id": "9daf04a1-56cc-4844-9ef8-6764f8f3afb9",
+      "id": "1d6b23ae-ec52-4f7f-8029-df1964a713df",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"F.E.A.R\",\"artist\":\"Ian Brown\",\"album\":\"Music of the Spheres\",\"durationMs\":268986,\"isrc\":\"GBAKW0100123\"}",
@@ -587,7 +587,7 @@
       "threshold": 0.5
     },
     {
-      "id": "557a5fbe-74f8-43a9-b993-649238bef3e5",
+      "id": "97029a90-2859-45fe-8182-72e49d29e875",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Dead Man's Bones\",\"artist\":\"Howlin Jackson\",\"album\":\"Dead Man's Bones\",\"durationMs\":256000,\"isrc\":\"QZZ7N2525772\"}",
@@ -596,7 +596,7 @@
       "threshold": 0.5
     },
     {
-      "id": "c2b2e35f-e906-46bb-aa7c-8a64f8697b3a",
+      "id": "ac865399-5f4f-48a0-a200-37eafd43466f",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"(Your Love Keeps Lifting Me) Higher & Higher\",\"artist\":\"Jackie Wilson\",\"album\":\"Higher And Higher\",\"durationMs\":179120,\"isrc\":\"USBWC0010022\"}",
@@ -605,7 +605,7 @@
       "threshold": 0.5
     },
     {
-      "id": "d088b59e-eed3-4681-a91b-627c4c35693b",
+      "id": "dd3e6c51-acee-428a-93ba-8585305400a6",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"She's a Lover\",\"artist\":\"The Pretty Things\",\"album\":\"Parachute\",\"durationMs\":212066,\"isrc\":\"GBCQV7000011\"}",
@@ -614,7 +614,7 @@
       "threshold": 0.5
     },
     {
-      "id": "30521697-ae12-41fe-8af9-ab6f921ac34c",
+      "id": "7298b58b-3512-4fd0-953c-0a82ece3207f",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Walkin' Blues\",\"artist\":\"Howlin Jackson\",\"album\":\"Walkin' Blues\",\"durationMs\":232625,\"isrc\":\"QZWFS2566841\"}",
@@ -623,7 +623,7 @@
       "threshold": 0.5
     },
     {
-      "id": "f6ed4540-3d9c-422c-bce2-d4e00ecc4369",
+      "id": "e399ef1e-54a3-4fa4-bdd5-e4731f7faa98",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Season of the Witch\",\"artist\":\"Donovan\",\"album\":\"Sunshine Superman\",\"durationMs\":293933,\"isrc\":\"USSM19916827\"}",
@@ -632,7 +632,7 @@
       "threshold": 0.5
     },
     {
-      "id": "d37680b8-ee9a-4d0a-bf83-5af5210460ec",
+      "id": "acb35e3e-bdce-4449-b024-860d03d55b08",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Can't Find My Way Home\",\"artist\":\"Blind Faith\",\"album\":\"Blind Faith\",\"durationMs\":196133,\"isrc\":\"NLF056990018\"}",
@@ -641,7 +641,7 @@
       "threshold": 0.5
     },
     {
-      "id": "74d5e07b-cf01-4597-84f1-75661144cd2f",
+      "id": "5f6c669c-b37b-40ee-88e4-c6eec3c14392",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Debora\",\"artist\":\"T. Rex\",\"album\":\"Get It On: The Collection\",\"durationMs\":187760,\"isrc\":\"GBCHM0000023\"}",
@@ -650,7 +650,7 @@
       "threshold": 0.5
     },
     {
-      "id": "439c39e4-98cf-43da-928b-82eb6c5e8f65",
+      "id": "c6cdfeb6-39fc-4496-83e4-47383e34f1cd",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"I Want Candy\",\"artist\":\"The Strangeloves\",\"album\":\"I Want Candy: The Best Of The Strangeloves\",\"durationMs\":177506,\"isrc\":\"USSM16501312\"}",
@@ -659,7 +659,7 @@
       "threshold": 0.5
     },
     {
-      "id": "07a01b10-be1a-4cf8-a0c6-36763ef60e79",
+      "id": "44d28f40-d1e7-4fb0-9b88-fd3d14b0b182",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Friday On My Mind\",\"artist\":\"The Easybeats\",\"album\":\"Easy\",\"durationMs\":174760,\"isrc\":\"AUAP06600062\"}",
@@ -668,7 +668,7 @@
       "threshold": 0.5
     },
     {
-      "id": "95d59042-849d-4c62-b3d3-c632f933bc1e",
+      "id": "20d79491-ae37-491e-9a2f-1d227ba64fff",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Making Time\",\"artist\":\"The Creation\",\"album\":\"Our Music Is Red - With Purple Flashes\",\"durationMs\":178066,\"isrc\":\"GBAFR6610028\"}",
@@ -677,7 +677,7 @@
       "threshold": 0.5
     },
     {
-      "id": "6447f615-e0e4-4630-a23f-c78dfdd2402c",
+      "id": "2f40adbb-4fc6-45b9-aca9-efeeb6094f2e",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Over Under Sideways Down - The Mono Album\",\"artist\":\"The Yardbirds\",\"album\":\"Roger the Engineer\",\"durationMs\":142506,\"isrc\":\"GBAFR6610027\"}",
@@ -686,7 +686,7 @@
       "threshold": 0.5
     },
     {
-      "id": "f95ee273-5143-43f7-873f-af2f19a7238e",
+      "id": "7f1b0d16-5cdc-4966-aac7-ca1373d90520",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Liar, Liar\",\"artist\":\"The Castaways\",\"album\":\"One Hit Wonders - Vol. 1\",\"durationMs\":110493,\"isrc\":\"USDEI6504431\"}",
@@ -695,7 +695,7 @@
       "threshold": 0.5
     },
     {
-      "id": "867d31a2-b7c1-4a08-af79-f8b176ac45ca",
+      "id": "155e7eef-19df-4ef6-848b-18f6b7843aa1",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"White Rabbit\",\"artist\":\"Jefferson Airplane\",\"album\":\"Surrealistic Pillow\",\"durationMs\":150640,\"isrc\":\"USRC10301017\"}",
@@ -704,7 +704,7 @@
       "threshold": 0.5
     },
     {
-      "id": "dd36c76b-feba-4d3c-8924-60e76a532c79",
+      "id": "b4467d77-3913-4b3b-bcf3-0eec7ef095b0",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Smokebelch II (Beatless Mix) - Remastered\",\"artist\":\"The Sabres Of Paradise\",\"album\":\"Sabresonic (Remastered)\",\"durationMs\":256456,\"isrc\":\"GBBPW2501810\"}",
@@ -713,7 +713,7 @@
       "threshold": 0.5
     },
     {
-      "id": "2fd36ae4-4bbd-428b-bbcb-07c65037b8ee",
+      "id": "b6b6ff64-b35f-4a37-9202-fb39cb9703ce",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Victory Lap\",\"artist\":\"Fred again.., Skepta, PlaqueBoyMax\",\"album\":\"Victory Lap\",\"durationMs\":165857,\"isrc\":\"GBAHS2500558\"}",
@@ -722,7 +722,7 @@
       "threshold": 0.5
     },
     {
-      "id": "95d8111d-b099-484c-b83f-7af306e2bcc5",
+      "id": "d70f42c0-a620-49f2-8e78-fdf544f8ac63",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Bad Desire\",\"artist\":\"The Dead Rose Music Company\",\"album\":\"Bad Desire\",\"durationMs\":597272,\"isrc\":\"QZTAS2122515\"}",
@@ -731,7 +731,7 @@
       "threshold": 0.5
     },
     {
-      "id": "b6847a35-22a3-4752-815a-71d4e39dd42c",
+      "id": "2901608d-ff6d-4e87-82d8-4e6cba1023ee",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Heartbreaker\",\"artist\":\"Crazy P\",\"album\":\"When We On\",\"durationMs\":326809,\"isrc\":\"GBEWY1100051\"}",
@@ -740,7 +740,7 @@
       "threshold": 0.5
     },
     {
-      "id": "ee5e798d-c802-4acc-8e0e-b2d00212ee50",
+      "id": "0abae72e-04ee-46f0-bc14-889df6841680",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"For the Time Being\",\"artist\":\"Phonique, Erlend Øye\",\"album\":\"Identification\",\"durationMs\":413066,\"isrc\":\"DEL020480028\"}",
@@ -749,7 +749,7 @@
       "threshold": 0.5
     },
     {
-      "id": "edd72358-1ded-4453-bc4e-0ed2fa03a725",
+      "id": "66465a30-d3e1-4846-badc-0bc5fce311fa",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"The Center of Texas\",\"artist\":\"Dirty Texans, KONGOS\",\"album\":\"The Center of Texas\",\"durationMs\":211625,\"isrc\":\"USY742400008\"}",
@@ -758,7 +758,7 @@
       "threshold": 0.5
     },
     {
-      "id": "7c4baae6-fab5-4c7b-8713-3d7e000b90cf",
+      "id": "86330ead-03b5-4a83-a7b2-993747700b07",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"I Feel Love\",\"artist\":\"Donna Summer\",\"album\":\"I Remember Yesterday\",\"durationMs\":355173,\"isrc\":\"USPR39402393\"}",
@@ -767,7 +767,7 @@
       "threshold": 0.5
     },
     {
-      "id": "4ace49d3-473b-4dee-b5b5-561a7dfedca8",
+      "id": "af28a8fd-1335-4878-a835-bad0299c3129",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"House The Groove\",\"artist\":\"dj funk\",\"album\":\"Hardcore Traxx: Dance Mania Records 1986-1995\",\"durationMs\":292581,\"isrc\":\"DEG931490910\"}",
@@ -776,7 +776,7 @@
       "threshold": 0.5
     },
     {
-      "id": "2f462504-c113-40ff-b52a-6a7bdc377007",
+      "id": "91b2dc43-7f8c-4ccb-8993-d629395884f5",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Rehash\",\"artist\":\"Last Waltzon\",\"album\":\"Rehash\",\"durationMs\":87486,\"isrc\":\"QZK6K2493096\"}",
@@ -785,7 +785,7 @@
       "threshold": 0.5
     },
     {
-      "id": "df8ac4b4-e9f4-4c64-b35f-8077228e4ad5",
+      "id": "c877783d-9bab-4df1-a7b9-320115791169",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Sugarpill\",\"artist\":\"Maz\",\"album\":\"Sugarpill\",\"durationMs\":177807,\"isrc\":\"USAT22303864\"}",
@@ -794,7 +794,7 @@
       "threshold": 0.5
     },
     {
-      "id": "62691670-6052-4cd1-88d3-16340f40d629",
+      "id": "cee8e702-2b50-418f-b8f1-fcdc34e9eff5",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Heart Opener\",\"artist\":\"Andreas Henneberg, Eleonora\",\"album\":\"Heart Opener\",\"durationMs\":272028,\"isrc\":\"DENM92600040\"}",
@@ -803,7 +803,7 @@
       "threshold": 0.5
     },
     {
-      "id": "0fb358dc-294c-4c6b-af17-5423294b42c3",
+      "id": "96ba09b4-d9c6-403a-9548-efa93c5b4a5a",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Heart Opener\",\"artist\":\"Andreas Henneberg, Eleonora\",\"album\":\"Heart Opener\",\"durationMs\":272028,\"isrc\":\"DENM92600040\"}",
@@ -812,7 +812,7 @@
       "threshold": 0.5
     },
     {
-      "id": "a5518a0d-ddd1-4693-876d-04d9663ca1a1",
+      "id": "024e9fe2-2a24-480b-a464-1bf277d98d32",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"En la Ciudad de la Furia (Hernan Cattaneo & Verlk Remix)\",\"artist\":\"Soda Stereo, Hernan Cattaneo, Verlk\",\"album\":\"En la Ciudad de la Furia (Hernan Cattaneo & Verlk Remix)\",\"durationMs\":260787,\"isrc\":\"ARF102300336\"}",
@@ -821,7 +821,7 @@
       "threshold": null
     },
     {
-      "id": "ed7157e3-bde5-441b-bb9c-1cb4632dcb97",
+      "id": "bdbfa28a-809d-41ba-8eed-b9033363c279",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Yo quiero bailar\",\"artist\":\"Me Fritos and the Gimme Cheetos\",\"album\":\"Radio Fritanga\",\"durationMs\":82290,\"isrc\":\"GBSMU5642560\"}",
@@ -830,7 +830,7 @@
       "threshold": 0.5
     },
     {
-      "id": "a64a6a06-f1ea-4879-9464-8529d7c56449",
+      "id": "e7047806-a55b-4550-8876-338e53c6f5f0",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Jazzmin\",\"artist\":\"Bonafique, KADI (IL)\",\"album\":\"Jazzmin\",\"durationMs\":186269,\"isrc\":\"AUDCB2500169\"}",
@@ -839,7 +839,7 @@
       "threshold": null
     },
     {
-      "id": "920825d6-08ac-4899-ad6a-b0ef5ec1804b",
+      "id": "e5d5aff1-5fb6-42d2-a7d6-faa13b3cd2e6",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Nutrias\",\"artist\":\"Nutrias\",\"album\":\"El Alborotado Sonido de las Nutrias\",\"durationMs\":158375,\"isrc\":\"ES71G2426542\"}",
@@ -848,7 +848,7 @@
       "threshold": 0.5
     },
     {
-      "id": "0d597433-808e-47f4-bb25-c85224896951",
+      "id": "06a65afe-1be5-4d00-8b29-da62133985ae",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Stallin'\",\"artist\":\"Betty Taylor\",\"album\":\"Stallin'\",\"durationMs\":265030,\"isrc\":\"AUGBT2216818\"}",
@@ -857,7 +857,7 @@
       "threshold": 0.5
     },
     {
-      "id": "98446bf9-7131-4cff-8431-b4a04c281c4d",
+      "id": "a64642fc-dc3c-42f4-82d4-34c1cd1bffdf",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Chicago Express\",\"artist\":\"Tigerhorse\",\"album\":\"Tigerhorse\",\"durationMs\":228744,\"isrc\":\"TCAHC2353461\"}",
@@ -866,7 +866,7 @@
       "threshold": 0.5
     },
     {
-      "id": "fd103c9e-a5db-4629-b760-d08f49163291",
+      "id": "ecee39f7-2456-41ae-bdf3-268dd9e51dd0",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Jazzmin\",\"artist\":\"Bonafique, KADI (IL)\",\"album\":\"Jazzmin\",\"durationMs\":186269,\"isrc\":\"AUDCB2500169\"}",
@@ -875,7 +875,7 @@
       "threshold": null
     },
     {
-      "id": "d5c959ee-2423-4b5f-abfb-6f24a2cbe9ad",
+      "id": "d2d9e876-4880-4ffa-b1e0-a607bcfb1856",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Jazzmin\",\"artist\":\"Bonafique, KADI (IL)\",\"album\":\"Jazzmin\",\"durationMs\":186269,\"isrc\":\"AUDCB2500169\"}",
@@ -884,7 +884,7 @@
       "threshold": 0.5
     },
     {
-      "id": "41520609-14d3-4645-a8f4-73da44a080fc",
+      "id": "c7dd42fe-375c-42fa-823f-6b9c0f048047",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"All Eyes On This\",\"artist\":\"ittibitti\",\"album\":\"All Eyes On This\",\"durationMs\":163305,\"isrc\":\"QZHNC2577561\"}",
@@ -893,7 +893,7 @@
       "threshold": 0.5
     },
     {
-      "id": "68e773af-a376-4e5c-9fed-a7a69e231eeb",
+      "id": "5a2ed9d3-1825-4a44-b23c-fe9e5433d0b8",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Rio's Dance\",\"artist\":\"Tigerhorse\",\"album\":\"Tigerhorse\",\"durationMs\":194509,\"isrc\":\"TCAHL2307165\"}",
@@ -902,7 +902,7 @@
       "threshold": 0.5
     },
     {
-      "id": "90af5747-3c10-44d0-8455-58cb77a3c52e",
+      "id": "3701ee8c-d156-4d5a-a0eb-89892f941d13",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Pension Fund\",\"artist\":\"Really Good Time\",\"album\":\"Pension Fund\",\"durationMs\":204800,\"isrc\":\"QZTB22426403\"}",
@@ -911,7 +911,7 @@
       "threshold": 0.5
     },
     {
-      "id": "6e59bf55-00e7-4e02-a30d-d692e601a563",
+      "id": "836dd391-e6f3-41bb-9f8f-259f1e74bc13",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Yo quiero bailar\",\"artist\":\"Me Fritos and the Gimme Cheetos\",\"album\":\"Radio Fritanga\",\"durationMs\":82290,\"isrc\":\"GBSMU5642560\"}",
@@ -920,7 +920,7 @@
       "threshold": 0.5
     },
     {
-      "id": "85a8d08e-d883-4298-859c-adc1621fd335",
+      "id": "6b35a2c0-94f9-4d9f-a1d4-3e0e53bc8ccc",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Please Please Please\",\"artist\":\"David Shaw and The Beat\",\"album\":\"Please Please Please\",\"durationMs\":278521,\"isrc\":\"FRPFO1900170\"}",
@@ -929,7 +929,7 @@
       "threshold": 0.5
     },
     {
-      "id": "ce2504d7-50cb-40aa-8d3c-8eb8167127ed",
+      "id": "62aefe32-d8cf-4035-841a-7804610458b1",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"She's a Lover\",\"artist\":\"The Pretty Things\",\"album\":\"Parachute\",\"durationMs\":212066,\"isrc\":\"GBCQV7000011\"}",
@@ -938,7 +938,7 @@
       "threshold": 0.5
     },
     {
-      "id": "77ee674d-2899-4efd-8997-b875cc609961",
+      "id": "b43584df-d44e-4262-8387-aa5b0518f5ba",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Nice To Meet You\",\"artist\":\"Harry Romero\",\"album\":\"Nice To Meet You\",\"durationMs\":213333,\"isrc\":\"GBLTF2500005\"}",
@@ -947,7 +947,7 @@
       "threshold": null
     },
     {
-      "id": "418c5829-1620-4ab7-91b9-7e95d2c1ae50",
+      "id": "fdc298c5-fe66-44cd-8454-7d67378a31c4",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Season of the Witch\",\"artist\":\"Donovan\",\"album\":\"Sunshine Superman\",\"durationMs\":293933,\"isrc\":\"USSM19916827\"}",
@@ -956,7 +956,7 @@
       "threshold": 0.5
     },
     {
-      "id": "ec199fa7-73bf-4ede-80ca-18a10b78d12d",
+      "id": "ce172f30-5299-4437-a36e-ec80efc13518",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Can't Find My Way Home\",\"artist\":\"Blind Faith\",\"album\":\"Blind Faith\",\"durationMs\":196133,\"isrc\":\"NLF056990018\"}",
@@ -965,7 +965,7 @@
       "threshold": 0.5
     },
     {
-      "id": "b82bc1d3-aeb7-4407-ab92-e5dcfeade0a7",
+      "id": "2f54ad0a-6642-454a-9687-50be3a5f60e2",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"I Want Candy\",\"artist\":\"The Strangeloves\",\"album\":\"I Want Candy: The Best Of The Strangeloves\",\"durationMs\":177506,\"isrc\":\"USSM16501312\"}",
@@ -974,7 +974,7 @@
       "threshold": 0.5
     },
     {
-      "id": "3ccf7825-68d1-4e79-aa18-fb61aa9b9781",
+      "id": "03698d98-82e9-4ca4-88df-f411869ff34b",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Magic Carpet Ride\",\"artist\":\"Steppenwolf\",\"album\":\"The Second\",\"durationMs\":271573,\"isrc\":\"USMC16819955\"}",
@@ -983,7 +983,7 @@
       "threshold": null
     },
     {
-      "id": "05b423cf-facb-4b26-a252-8644076e9975",
+      "id": "569d330f-27d7-4f03-b819-37aabf07ac61",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Love At First Sight\",\"artist\":\"the impliers\",\"album\":\"Love At First Sight\",\"durationMs\":206366,\"isrc\":\"QZTNP2300003\"}",
@@ -992,7 +992,7 @@
       "threshold": 0.5
     },
     {
-      "id": "d98ae5f8-3c6d-421b-8ad0-f453476c184b",
+      "id": "16678011-f44e-4b81-b0a3-ff589b0f865d",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Sugarpill\",\"artist\":\"Maz\",\"album\":\"Sugarpill\",\"durationMs\":177807,\"isrc\":\"USAT22303864\"}",
@@ -1001,7 +1001,7 @@
       "threshold": 0.5
     },
     {
-      "id": "b1c3283e-a73e-4b07-9572-6c69ab6143a3",
+      "id": "d524c055-c756-48c9-99d0-e7629223893a",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Yes Baby\",\"artist\":\"Chris Luno\",\"album\":\"Yes Baby\",\"durationMs\":183624,\"isrc\":\"US38Y2535005\"}",
@@ -1010,7 +1010,7 @@
       "threshold": null
     },
     {
-      "id": "43d2a202-8861-471d-9d2f-b895c9036f99",
+      "id": "88f6b582-3932-461a-a487-8394929b239a",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Vaccine\",\"artist\":\"Mike Cerda\",\"album\":\"Vaccine\",\"durationMs\":267790,\"isrc\":\"QZGLS2364524\"}",
@@ -1019,7 +1019,7 @@
       "threshold": 0.5
     },
     {
-      "id": "9b5546a6-67fe-4017-8df4-872bc887cb67",
+      "id": "06c0925d-d85b-476b-a226-b583200f88ec",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"I'm Electric\",\"artist\":\"MonteRosso\",\"album\":\"I'm Electric\",\"durationMs\":271366,\"isrc\":\"FR9W11702100\"}",
@@ -1028,7 +1028,7 @@
       "threshold": 0.5
     },
     {
-      "id": "ee01bc31-4ad1-4b90-bbda-d7d51285a506",
+      "id": "3d427c86-3fc0-4d34-9242-7c816ce5d73c",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Debora\",\"artist\":\"T. Rex\",\"album\":\"Get It On: The Collection\",\"durationMs\":187760,\"isrc\":\"GBCHM0000023\"}",
@@ -1037,7 +1037,7 @@
       "threshold": null
     },
     {
-      "id": "32359216-fb72-4ab8-a3ee-56bf38d14543",
+      "id": "58eb0b03-16e3-4c37-9278-5cb2e0c0ea72",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Rio's Dance\",\"artist\":\"Tigerhorse\",\"album\":\"Tigerhorse\",\"durationMs\":194509,\"isrc\":\"TCAHL2307165\"}",
@@ -1046,7 +1046,7 @@
       "threshold": 0.5
     },
     {
-      "id": "a228d899-8ec9-4d6c-9579-4f11fb345e35",
+      "id": "7140d07e-ff3c-44f0-9690-ca454839f5a2",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Over Under Sideways Down - The Mono Album\",\"artist\":\"The Yardbirds\",\"album\":\"Roger the Engineer\",\"durationMs\":142506,\"isrc\":\"GBAFR6610027\"}",
@@ -1055,7 +1055,7 @@
       "threshold": 0.5
     },
     {
-      "id": "8fbde428-7043-49f0-8248-163c4a3d5f71",
+      "id": "903a7db1-46f8-4c8f-ac1e-87125770c8ff",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"The Religion\",\"artist\":\"Nobody Knows\",\"album\":\"The Religion\",\"durationMs\":194880,\"isrc\":\"NL2J92512809\"}",
@@ -1064,7 +1064,7 @@
       "threshold": 0.5
     },
     {
-      "id": "3389101e-a10f-4622-8c7e-8ad392fd892e",
+      "id": "34e1483a-6615-436e-b5b6-d210f196bd3a",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Bounty Hunter\",\"artist\":\"Anish Kumar\",\"album\":\"Bounty Hunter\",\"durationMs\":284835,\"isrc\":\"US23A8692004\"}",
@@ -1073,7 +1073,7 @@
       "threshold": 0.5
     },
     {
-      "id": "927b98e3-b0b9-4bb5-8a0e-a554a741bf5b",
+      "id": "152a3a13-3a89-481d-864e-666be5e9d1a2",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Bad Desire\",\"artist\":\"The Dead Rose Music Company\",\"album\":\"Bad Desire\",\"durationMs\":597272,\"isrc\":\"QZTAS2122515\"}",
@@ -1082,7 +1082,7 @@
       "threshold": 0.5
     },
     {
-      "id": "b161283d-e1ee-4d1f-bb67-32d0fcf6921a",
+      "id": "ef1b2474-7660-4e4e-a344-f4bf68d3f47b",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Oops (Oh My) [feat. Missy Elliott]\",\"artist\":\"Tweet, Missy Elliott\",\"album\":\"Southern Hummingbird\",\"durationMs\":237800,\"isrc\":\"USEE10140449\"}",
@@ -1091,7 +1091,7 @@
       "threshold": null
     },
     {
-      "id": "92cb49b2-9c05-420f-9abf-853912661291",
+      "id": "851a3f6b-bd2d-4a0a-8b4a-da2c788bb583",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"For the Time Being\",\"artist\":\"Phonique, Erlend Øye\",\"album\":\"Identification\",\"durationMs\":413066,\"isrc\":\"DEL020480028\"}",
@@ -1100,7 +1100,7 @@
       "threshold": 0.5
     },
     {
-      "id": "0353ec9d-5b44-4ad5-b7ae-08a01f43d71a",
+      "id": "5bc6c2f2-b174-4c0a-a54e-b208be0ddedc",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"White Rabbit\",\"artist\":\"Jefferson Airplane\",\"album\":\"Surrealistic Pillow\",\"durationMs\":150640,\"isrc\":\"USRC10301017\"}",
@@ -1109,7 +1109,7 @@
       "threshold": null
     },
     {
-      "id": "372ae889-341c-4ae4-9a89-5800571c64d6",
+      "id": "8a3df056-3453-4461-a20a-59fac4d92e24",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Bad Desire\",\"artist\":\"The Dead Rose Music Company\",\"album\":\"Bad Desire\",\"durationMs\":597272,\"isrc\":\"QZTAS2122515\"}",
@@ -1118,7 +1118,7 @@
       "threshold": null
     },
     {
-      "id": "12586515-a187-4bb0-981b-379c94aac19e",
+      "id": "25a1769f-6c28-4f30-8ae9-169404e316bc",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"For the Time Being\",\"artist\":\"Phonique, Erlend Øye\",\"album\":\"Identification\",\"durationMs\":413066,\"isrc\":\"DEL020480028\"}",
@@ -1127,7 +1127,7 @@
       "threshold": null
     },
     {
-      "id": "68f0f03b-f4d4-4367-83b1-eb33402e852c",
+      "id": "df1ef250-9a06-4979-a241-4d0ebf4cf0d2",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Signatune - Thomas Bangalter Edit\",\"artist\":\"DJ Mehdi, Thomas Bangalter\",\"album\":\"Lucky Girl\",\"durationMs\":379226,\"isrc\":\"FR0NT0700140\"}",
@@ -1136,7 +1136,7 @@
       "threshold": null
     },
     {
-      "id": "90c9f89d-b76c-49fc-a019-32f88accf22a",
+      "id": "224a3a8c-4c69-4663-8098-35de21a2786b",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Aua\",\"artist\":\"Mine, Fatoni, Danger Dan\",\"album\":\"Alle Liebe nachträglich\",\"durationMs\":320104,\"isrc\":\"DEUM71716909\"}",
@@ -1145,7 +1145,7 @@
       "threshold": 0.5
     },
     {
-      "id": "86f6defa-36c8-4294-b792-a1637ee89a52",
+      "id": "b89a0cfd-cd80-40dd-b865-54bf044ac7b6",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"House The Groove\",\"artist\":\"dj funk\",\"album\":\"Hardcore Traxx: Dance Mania Records 1986-1995\",\"durationMs\":292581,\"isrc\":\"DEG931490910\"}",
@@ -1154,7 +1154,7 @@
       "threshold": 0.5
     },
     {
-      "id": "dbe37031-4307-4da8-ab53-4fd7c744b03d",
+      "id": "df04d047-78c0-4b59-aab7-de70f42e4111",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Dragon Fly\",\"artist\":\"Moosetone\",\"album\":\"Dragon Fly\",\"durationMs\":162124,\"isrc\":\"USCGH2432325\"}",
@@ -1163,16 +1163,16 @@
       "threshold": 0.5
     },
     {
-      "id": "ff1f4800-8d5f-443f-a555-bf9760610976",
+      "id": "feade9bc-cc2f-4333-81ff-000712972bb8",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Playtime\",\"artist\":\"Dance System\",\"album\":\"Playtime\",\"durationMs\":248738,\"isrc\":\"FR96X2391758\"}",
-      "candidate": "{\"title\":\"Playtime Club Mix\",\"artist\":\"Dance System\",\"path\":\"@@soqld\\\\Music\\\\Dance System\\\\Playtime\\\\Playtime Club Mix.mp3\",\"tagArtistTitle\":\"Dance System - Playtime Club Mix\",\"fileArtistTitle\":\"Dance System - Playtime Club Mix\"}",
-      "score": 0.49,
-      "threshold": 0.5
+      "candidate": "{\"title\":\"\",\"artist\":\"\",\"path\":\"@@soqld\\\\Music\\\\Dance System\\\\Playtime\\\\Playtime Club Mix.mp3\",\"durationMs\":356000,\"expectedDurationMs\":249000}",
+      "score": null,
+      "threshold": null
     },
     {
-      "id": "a3ae84ca-9b8c-4b39-bfed-84a2c4aa78f8",
+      "id": "f451913a-6080-4c88-8f41-01b0dd3b09b8",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Flat Beat\",\"artist\":\"Mr. Oizo\",\"album\":\"Flat Beat\",\"durationMs\":325173,\"isrc\":\"FRV229900020\"}",
@@ -1181,16 +1181,7 @@
       "threshold": null
     },
     {
-      "id": "0bbd4e2a-3a5e-481c-a4d7-62f183b06526",
-      "label": "false_positive",
-      "context": "post-download",
-      "expected": "{\"title\":\"Keep Pushin' - Purple Disco Machine Vox Mix\",\"artist\":\"Boris Dlugosch, Inaya Day\",\"album\":\"Keep Pushin' (2015 Remixes)\",\"durationMs\":406056,\"isrc\":\"DEP081500031\"}",
-      "candidate": "{\"title\":\"\",\"artist\":\"\",\"path\":\"Music\\\\Armada Music\\\\2017 - ARMADA MUSIC Chill Top 50\\\\18 - Boris Dlugosch feat. Inaya Day - Keep Pushin' (ATFC Mellow Mix).flac\",\"durationMs\":341000,\"expectedDurationMs\":406000}",
-      "score": null,
-      "threshold": null
-    },
-    {
-      "id": "d89f17cc-22e1-42a1-84df-0c982d202f4b",
+      "id": "3c4c9a5a-b7a3-421b-bed1-f30c013bdc0e",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"En la Ciudad de la Furia (Hernan Cattaneo & Verlk Remix)\",\"artist\":\"Soda Stereo, Hernan Cattaneo, Verlk\",\"album\":\"En la Ciudad de la Furia (Hernan Cattaneo & Verlk Remix)\",\"durationMs\":260787,\"isrc\":\"ARF102300336\"}",
@@ -1199,7 +1190,7 @@
       "threshold": 0.5
     },
     {
-      "id": "bea5b94b-1624-4b40-9d02-6ceac00e65eb",
+      "id": "1610e24a-6c97-444a-8284-7ce3421c7ab9",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"The Center of Texas\",\"artist\":\"Dirty Texans, KONGOS\",\"album\":\"The Center of Texas\",\"durationMs\":211625,\"isrc\":\"USY742400008\"}",
@@ -1208,7 +1199,7 @@
       "threshold": 0.5
     },
     {
-      "id": "13e374f0-ba81-4560-a22c-75235a5f9e4e",
+      "id": "6b2c05f3-96f5-4081-882a-c60cf90a3122",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Thousand Miles\",\"artist\":\"Imbermind\",\"album\":\"Thousand Miles\",\"durationMs\":289996,\"isrc\":\"QMDA72485697\"}",
@@ -1217,7 +1208,7 @@
       "threshold": null
     },
     {
-      "id": "bf67db4f-1ad0-44b3-ae22-22b78a4f3de4",
+      "id": "62626f4c-0a28-433f-8b21-2a9e5750e1e2",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Mi peña\",\"artist\":\"Parquesvr, Teo Lucadamo, PatataOnStereo, Escandaloso Xpósito\",\"album\":\"Mi peña\",\"durationMs\":194806,\"isrc\":\"QM4TX2606536\"}",
@@ -1226,7 +1217,7 @@
       "threshold": 0.5
     },
     {
-      "id": "fb141d85-ccbc-4ba1-b564-10c5dc95026d",
+      "id": "b18677bb-19a4-456a-819e-725308840625",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Wild\",\"artist\":\"You Citizen\",\"album\":\"Wild\",\"durationMs\":197161,\"isrc\":\"USL4R2365157\"}",
@@ -1235,7 +1226,7 @@
       "threshold": 0.5
     },
     {
-      "id": "636f85fe-1409-4cfa-87e4-de36ec439f31",
+      "id": "eae163e3-2174-44cc-ab79-e41b52a977ef",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Folder\",\"artist\":\"Plastic Operator\",\"album\":\"Different Places\",\"durationMs\":253333,\"isrc\":\"GBGNS0500101\"}",
@@ -1244,16 +1235,7 @@
       "threshold": 0.5
     },
     {
-      "id": "c69bc038-f641-4f23-a951-a1a66bb755dd",
-      "label": "false_positive",
-      "context": "post-download",
-      "expected": "{\"title\":\"House Music Machine\",\"artist\":\"Pedroz\",\"album\":\"House Music Machine\",\"durationMs\":193846,\"isrc\":\"QZZ8A2575440\"}",
-      "candidate": "{\"title\":\"\",\"artist\":\"\",\"path\":\"New folder\\\\Pedroz (BR) - House Music Machine (Original Mix).mp3\",\"durationMs\":355000,\"expectedDurationMs\":194000}",
-      "score": null,
-      "threshold": null
-    },
-    {
-      "id": "ab9781c4-0b06-439b-8dda-617ca33d43c4",
+      "id": "f047f152-3d90-4935-9729-71ea73d29db5",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Noddy Goes to the Pentagon\",\"artist\":\"The Len Price 3\",\"album\":\"The Strood Recording Company\",\"durationMs\":168213,\"isrc\":\"UK3VM2000003\"}",
@@ -1262,7 +1244,7 @@
       "threshold": null
     },
     {
-      "id": "6cc21e3c-5ba1-4edf-8d18-53247eb3bdeb",
+      "id": "a9b05762-7a09-4dc9-b9ce-cda0d2b00250",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Stallin'\",\"artist\":\"Betty Taylor\",\"album\":\"Stallin'\",\"durationMs\":265030,\"isrc\":\"AUGBT2216818\"}",
@@ -1271,7 +1253,7 @@
       "threshold": 0.5
     },
     {
-      "id": "be65a368-7743-45db-8635-2e1e213c8565",
+      "id": "3d183551-0899-41b8-8d98-0635d012b74e",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Chicago Express\",\"artist\":\"Tigerhorse\",\"album\":\"Tigerhorse\",\"durationMs\":228744,\"isrc\":\"TCAHC2353461\"}",
@@ -1280,7 +1262,7 @@
       "threshold": 0.5
     },
     {
-      "id": "40ee5ebf-8f35-4d63-a2f1-a43121018230",
+      "id": "5129c440-5a48-476a-ac6a-77b78a173e59",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Yo quiero bailar\",\"artist\":\"Me Fritos and the Gimme Cheetos\",\"album\":\"Radio Fritanga\",\"durationMs\":82290,\"isrc\":\"GBSMU5642560\"}",
@@ -1289,7 +1271,7 @@
       "threshold": 0.5
     },
     {
-      "id": "592b2c68-e29a-4f76-8c17-8ee6e57f2e37",
+      "id": "af8c7bc6-f38f-4d1c-be99-50a3bbca2e14",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Projections\",\"artist\":\"José Junior\",\"album\":\"Spanish Leather\",\"durationMs\":211412,\"isrc\":\"TCAIQ2409161\"}",
@@ -1298,7 +1280,7 @@
       "threshold": 0.5
     },
     {
-      "id": "f89c2072-9331-4732-9440-b3cbf7abba32",
+      "id": "1703f62e-50a2-48aa-8b26-c24ec33f9c03",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Rehash\",\"artist\":\"Last Waltzon\",\"album\":\"Rehash\",\"durationMs\":87486,\"isrc\":\"QZK6K2493096\"}",
@@ -1307,82 +1289,1604 @@
       "threshold": 0.5
     },
     {
-      "id": "bbcd0257-41a9-431b-8005-f916f0f84a59",
+      "id": "62ea07d7-f7af-468d-b574-73541c9b15dc",
       "label": "false_positive",
       "context": "post-download",
       "expected": "{\"title\":\"Lou's Tune - Live Version\",\"artist\":\"DARGZ\",\"album\":\"Lou's Tune (Live Version)\",\"durationMs\":296113,\"isrc\":\"DEWA72400001\"}",
       "candidate": "{\"title\":\"\",\"artist\":\"\",\"path\":\"music\\\\DARGZ\\\\Happiness (2023)\\\\01 - Lou’s Tune.flac\",\"durationMs\":103000,\"expectedDurationMs\":296000}",
       "score": null,
       "threshold": null
+    },
+    {
+      "id": "a7bfc331-3195-437a-aab8-7469a9eab397",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"so unique\",\"artist\":\"Tikhet, Sepalot, Angela Aux\",\"album\":\"mixtape suite\",\"durationMs\":150027,\"isrc\":\"DEOL52400020\"}",
+      "candidate": "{\"title\":\"You're So Unique\",\"artist\":\"Billy Preston\",\"path\":\"l:\\\\flac archive\\\\various artists (multi)\\\\b\\\\billy preston\\\\(1973) everybody likes some kind of music\\\\02 - you're so unique.flac\",\"tagArtistTitle\":\"Billy Preston - You're So Unique\",\"fileArtistTitle\":\"02 - you're so unique\"}",
+      "score": 0.36,
+      "threshold": 0.5
+    },
+    {
+      "id": "a2e5b318-8826-4018-8539-af8f6fd44eef",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"House Music Machine\",\"artist\":\"Pedroz\",\"album\":\"House Music Machine\",\"durationMs\":193846,\"isrc\":\"QZZ8A2575440\"}",
+      "candidate": "{\"title\":\"\",\"artist\":\"\",\"path\":\"@@kiqtp\\\\Löschen 2025\\\\Beatport sonstige\\\\Hype Chart Toppers 2025 Tech House\\\\Pedroz (BR) - House Music Machine (Original Mix).flac\",\"durationMs\":354000,\"expectedDurationMs\":194000}",
+      "score": null,
+      "threshold": null
+    },
+    {
+      "id": "896de74a-6085-4237-abd1-ca6e64039f1b",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Pension Fund\",\"artist\":\"Really Good Time\",\"album\":\"Pension Fund\",\"durationMs\":204800,\"isrc\":\"QZTB22426403\"}",
+      "candidate": "{\"title\":\"Mirror Pension Fund\",\"artist\":\"Have I Got News For You\",\"path\":\"@@oexeh\\\\Shared Humour\\\\Entertainment\\\\TV\\\\Have I Got News For You (1990-present - Complete)\\\\Other\\\\Have I Got News For You 2\\\\Disc 2\\\\18 - Mirror Pension Fund.flac\",\"tagArtistTitle\":\"Have I Got News For You - Mirror Pension Fund\",\"fileArtistTitle\":\"18 - Mirror Pension Fund\"}",
+      "score": 0.36,
+      "threshold": 0.5
+    },
+    {
+      "id": "7fa461e6-6135-47c0-b7dc-1cfa5871f88d",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Rehash\",\"artist\":\"Last Waltzon\",\"album\":\"Rehash\",\"durationMs\":87486,\"isrc\":\"QZK6K2493096\"}",
+      "candidate": "{\"title\":\"Rehash\",\"artist\":\"Kurt Cobain\",\"path\":\"@@eumjt\\\\Music\\\\[1] Albums\\\\C\\\\Cobain, Kurt\\\\Montage Of Heck ∶ The Home Recordings\\\\12 - Rehash.mp3\",\"tagArtistTitle\":\"Kurt Cobain - Rehash\",\"fileArtistTitle\":\"12 - Rehash\"}",
+      "score": 0.47,
+      "threshold": 0.5
+    },
+    {
+      "id": "a54aed5f-07c9-4e7c-b75b-391cf4d6e2a9",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Rio's Dance\",\"artist\":\"Tigerhorse\",\"album\":\"Tigerhorse\",\"durationMs\":194509,\"isrc\":\"TCAHL2307165\"}",
+      "candidate": "{\"title\":\"Herrmann's Dance\",\"artist\":\"Ludovic Bource\",\"path\":\"SHARED\\\\MUSIC\\\\SOUNDTRACK\\\\OSS 117\\\\Ludovic Bource [2009] OSS 117 (Lost in Rio)\\\\21 - Herrmann's Dance.flac\",\"tagArtistTitle\":\"Ludovic Bource - Herrmann's Dance\",\"fileArtistTitle\":\"21 - Herrmann's Dance\"}",
+      "score": 0.32,
+      "threshold": 0.5
+    },
+    {
+      "id": "77163537-8dd3-4506-8c72-cb3f03b3ff06",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Nutrias\",\"artist\":\"Nutrias\",\"album\":\"El Alborotado Sonido de las Nutrias\",\"durationMs\":158375,\"isrc\":\"ES71G2426542\"}",
+      "candidate": "{\"title\":\"Nutrias\",\"artist\":\"Danny Playamaqui\",\"path\":\"@@lozzv\\\\Music 2\\\\Electronic\\\\Danny Playamaqui\\\\Danny Playamaqui - 479² (2022)\\\\33 Nutrias.flac\",\"tagArtistTitle\":\"Danny Playamaqui - Nutrias\",\"fileArtistTitle\":\"Danny Playamaqui - 33 Nutrias\"}",
+      "score": 0.37,
+      "threshold": 0.5
+    },
+    {
+      "id": "1945b1f6-e153-4018-aa9d-e0db4e6838b6",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Stallin'\",\"artist\":\"Betty Taylor\",\"album\":\"Stallin'\",\"durationMs\":265030,\"isrc\":\"AUGBT2216818\"}",
+      "candidate": "{\"title\":\"Stallin'\",\"artist\":\"Airling\",\"path\":\"Music\\\\VA  MoS Chillout Sessions [Australia]\\\\Chillout Sessions XVIII\\\\05 Stallin'.flac\",\"tagArtistTitle\":\"Airling - Stallin'\",\"fileArtistTitle\":\"VA  MoS Chillout Sessions [Australia] - Stallin'\"}",
+      "score": 0.47,
+      "threshold": 0.5
+    },
+    {
+      "id": "f98d092c-bb40-4ce0-b9e2-73663dbb0394",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Don't Wait Up\",\"artist\":\"Midnight Generation\",\"album\":\"Don't Wait Up\",\"durationMs\":227973,\"isrc\":\"MXD782500052\"}",
+      "candidate": "{\"title\":\"Don't Wait Up\",\"artist\":\"Midnight Generation\",\"album\":\"Tender Love\",\"durationMs\":228023}",
+      "score": 0.9499965979309128,
+      "threshold": null
+    },
+    {
+      "id": "c95f55f6-a21b-4cb0-aa96-e4b64dc584e3",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Hypnotized\",\"artist\":\"Oliver Koletzki, Fran\",\"album\":\"Großstadtmärchen\",\"durationMs\":340560,\"isrc\":\"DEKN60900180\"}",
+      "candidate": "{\"title\":\"Hypnotized\",\"artist\":\"Oliver Koletzki ft. Fran\",\"album\":\"Hypnotized (20yrs SVT Remixed)\",\"durationMs\":340611}",
+      "score": 0.8322806134470538,
+      "threshold": null
+    },
+    {
+      "id": "486bb7ef-5554-4e6e-8faf-12471015762b",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Moira Jane's Cafe - Edit\",\"artist\":\"Definition Of Sound\",\"album\":\"Love And Life. A Journey With The Chameleons.\",\"durationMs\":285160,\"isrc\":\"GBAAA9000255\"}",
+      "candidate": "{\"title\":\"Moira Jane's Cafe\",\"artist\":\"Definition of Sound\",\"album\":\"Love and Life: A Journey With the Chameleons\",\"durationMs\":285067}",
+      "score": 0.9285282783976165,
+      "threshold": null
+    },
+    {
+      "id": "ba413c80-80ff-487b-85ff-71b13ff3b909",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Mirror Ballin'\",\"artist\":\"X-Ray Ted\",\"album\":\"Mirror Ballin' EP\",\"durationMs\":292000,\"isrc\":\"GBRGV1920521\"}",
+      "candidate": "{\"title\":\"Mirror Ballin'\",\"artist\":\"X-Ray Ted\",\"album\":\"Mirror Ballin' EP\",\"durationMs\":292000}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "db90ead5-dc28-41a9-86dc-d4a73c123a61",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Capsized\",\"artist\":\"Andrew Bird\",\"album\":\"Are You Serious\",\"durationMs\":221213,\"isrc\":\"USC4R1501482\"}",
+      "candidate": "{\"title\":\"Capsized\",\"artist\":\"Andrew Bird\",\"album\":\"Are You Serious (Deluxe Edition)\",\"durationMs\":221213}",
+      "score": 0.94,
+      "threshold": null
+    },
+    {
+      "id": "538a181c-a5f8-40d7-a5d8-bdbfb57d5125",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Vivrant Thing - Club Mix\",\"artist\":\"Q-Tip\",\"album\":\"Something From Nothing: The Art of Rap\",\"durationMs\":190440,\"isrc\":\"USAR10000327\"}",
+      "candidate": "{\"title\":\"Vivrant Thing (club mix)\",\"artist\":\"Q‐Tip\",\"album\":\"Anthems: Hip-Hop\",\"durationMs\":192320}",
+      "score": 0.8785105470203908,
+      "threshold": null
+    },
+    {
+      "id": "f22a6d29-c7a1-4381-be69-aca6ce05ea43",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"To the Bone\",\"artist\":\"Kabanjak\",\"album\":\"Grow (feat. The Jungle Brothers)\",\"durationMs\":244013,\"isrc\":\"DET980400009\"}",
+      "candidate": "{\"title\":\"To the Bone\",\"artist\":\"Kabanjak\",\"album\":\"Grow (feat. The Jungle Brothers)\",\"durationMs\":244000}",
+      "score": 0.9999977448618339,
+      "threshold": null
+    },
+    {
+      "id": "fe9b359d-0d05-4460-a44f-d08c4d243f5e",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Road\",\"artist\":\"Lane 8, Arctic Lake\",\"album\":\"Brightest Lights\",\"durationMs\":238032,\"isrc\":\"GBEWA1902991\"}",
+      "candidate": "{\"title\":\"Road\",\"artist\":\"Lane 8\",\"album\":\"Brightest Lights\",\"durationMs\":238000}",
+      "score": 0.9099912907031368,
+      "threshold": null
+    },
+    {
+      "id": "1e4439fc-23fd-45dd-bf7e-37b2e397cdc4",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Swastika Eyes - Jagz Kooner Mix\",\"artist\":\"Primal Scream, Jagz Kooner\",\"album\":\"XTRMNTR (Expanded Edition)\",\"durationMs\":425413,\"isrc\":\"GBAAW9900194\"}",
+      "candidate": "{\"title\":\"Swastika Eyes (Jagz Kooner Mix)\",\"artist\":\"Primal Scream\",\"album\":\"XTRMNTR (Expanded Edition)\",\"durationMs\":425000}",
+      "score": 0.9995961842961385,
+      "threshold": null
+    },
+    {
+      "id": "6e6879b9-8c6f-45e6-b5c9-5c739ab58234",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"BLACK COUNTRY GOTHIC\",\"artist\":\"BIG SPECIAL\",\"album\":\"POSTINDUSTRIAL HOMETOWN BLUES\",\"durationMs\":177597,\"isrc\":\"GBAJC2400061\"}",
+      "candidate": "{\"title\":\"BLACK COUNTRY GOTHIC\",\"artist\":\"Big Special\",\"album\":\"Postindustrial Hometown Blues\",\"durationMs\":177633}",
+      "score": 0.9999896076951545,
+      "threshold": null
+    },
+    {
+      "id": "f85aa932-d258-4c86-928c-e8be5f92737c",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Song 2 - 2012 Remaster\",\"artist\":\"Blur\",\"album\":\"Blur (Special Edition)\",\"durationMs\":121160,\"isrc\":\"GBAYE1200348\"}",
+      "candidate": "{\"title\":\"Song 2 - 2012 Remaster\",\"artist\":\"Blur\",\"album\":\"Blur (Special Edition)\",\"durationMs\":121208}",
+      "score": 0.999984,
+      "threshold": null
+    },
+    {
+      "id": "a7a13ddc-2a32-4e7d-8f90-d5089057ad59",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Visions of You - New Version\",\"artist\":\"Jah Wobble's Invaders Of The Heart\",\"album\":\"Redux: Anthology 1978 - 2015\",\"durationMs\":231933,\"isrc\":\"GBBLY1501655\"}",
+      "candidate": "{\"title\":\"Visions of You (New Version) (feat. Jah Wobble's Invaders Of The Heart)\",\"artist\":\"Jah Wobble\",\"album\":\"Redux: Anthology 1978 - 2015\",\"durationMs\":231933}",
+      "score": 0.7715384615384615,
+      "threshold": null
+    },
+    {
+      "id": "7c2a58df-2eda-43a4-8e54-126d77240ae7",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Everything Happens for a Reason\",\"artist\":\"Pool Attendant\",\"album\":\"Everything Happens for a Reason\",\"durationMs\":189000,\"isrc\":\"NL1AP2010530\"}",
+      "candidate": "{\"title\":\"Everything Happens for a Reason\",\"artist\":\"Pool Attendant\",\"album\":\"Everything Happens for a Reason\",\"durationMs\":189000}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "043e541a-f627-4e61-9d22-6e7d84f5fc77",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Neverender\",\"artist\":\"Justice, Tame Impala\",\"album\":\"Hyperdrama\",\"durationMs\":266493,\"isrc\":\"FR8EU2300010\"}",
+      "candidate": "{\"title\":\"Neverender\",\"artist\":\"Justice\",\"album\":\"Hyperdrama\",\"durationMs\":266493}",
+      "score": 0.91,
+      "threshold": null
+    },
+    {
+      "id": "741698ad-4360-48d5-851c-ac84ce8b2de8",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Bocat\",\"artist\":\"Albertina, Guy Gerber\",\"album\":\"Bocat\",\"durationMs\":385567,\"isrc\":\"CH7532100014\"}",
+      "candidate": "{\"title\":\"Bocat\",\"artist\":\"Guy Gerber, Albertina\",\"album\":\"Bocat\",\"durationMs\":386000}",
+      "score": 0.999566499132279,
+      "threshold": null
+    },
+    {
+      "id": "2d99eeb8-0c47-4cfa-af6b-9b330e3c2444",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Squeeze Me\",\"artist\":\"Kraak & Smaak, Ben Westbeech\",\"album\":\"Squeeze Me\",\"durationMs\":197804,\"isrc\":\"GBFBC0800387\"}",
+      "candidate": "{\"title\":\"Squeeze Me\",\"artist\":\"Kraak & Smaak feat.Ben Westbeech\",\"album\":\"Jalapeno Records: Two Decades of Funk Fire\",\"durationMs\":198000}",
+      "score": 0.8317970258016382,
+      "threshold": null
+    },
+    {
+      "id": "d66a4ec3-4ffc-4276-8bb2-85be1ab3b7ff",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Digital Love\",\"artist\":\"Daft Punk\",\"album\":\"Discovery\",\"durationMs\":301373,\"isrc\":\"GBDUW0000058\"}",
+      "candidate": "{\"title\":\"Digital Love\",\"artist\":\"Daft Punk, DJ Sneak, George Duke\",\"album\":\"Discovery\",\"durationMs\":298307}",
+      "score": 0.9018319882774326,
+      "threshold": null
+    },
+    {
+      "id": "65f76e82-c8b8-477a-a501-82105062c73e",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"We Will Become Silhouettes\",\"artist\":\"The Postal Service\",\"album\":\"Give Up\",\"durationMs\":300546,\"isrc\":\"USSUB0300125\"}",
+      "candidate": "{\"title\":\"We Will Become Silhouettes\",\"artist\":\"The Postal Service\",\"album\":\"Give Up\",\"durationMs\":300547}",
+      "score": 0.9999999518874776,
+      "threshold": null
+    },
+    {
+      "id": "36c934d0-ae92-4066-95f8-a05bd1093d3a",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"My Addiction\",\"artist\":\"Alex Guesta\",\"album\":\"My Addiction\",\"durationMs\":157680,\"isrc\":\"ITL012000065\"}",
+      "candidate": "{\"title\":\"My Addiction\",\"artist\":\"Alex Guesta\",\"album\":\"My Addiction\",\"durationMs\":157681}",
+      "score": 0.9999999518874776,
+      "threshold": null
+    },
+    {
+      "id": "261da3cb-9ccc-4239-8765-b0ffe5eebc60",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"I'm on It\",\"artist\":\"The Allergies, Dr. Syntax, Skunkadelic\",\"album\":\"Say the Word\",\"durationMs\":197000,\"isrc\":\"GBFBC2001866\"}",
+      "candidate": "{\"title\":\"I'm on It\",\"artist\":\"The Allergies/Dr Syntax/Skunkadelic\",\"album\":\"Say the Word\",\"durationMs\":197000}",
+      "score": 0.9806451612903225,
+      "threshold": null
+    },
+    {
+      "id": "1cc306c1-1401-4bbb-b7be-1a90101180de",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Ghost Track Man - Briskey Remix\",\"artist\":\"Buscemi, Briskey\",\"album\":\"Remixed by the Hands of Gods\",\"durationMs\":239080,\"isrc\":\"BED761202059\"}",
+      "candidate": "{\"title\":\"Ghost Track Man - Briskey Remix\",\"artist\":\"Buscemi\",\"album\":\"Remixed By The Hands Of Gods\",\"durationMs\":239080}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "aab7ba73-cd00-4cac-b6e7-ddb15c5ffedd",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"New York, Let's Do Nothing\",\"artist\":\"King Hannah\",\"album\":\"Big Swimmer\",\"durationMs\":202048,\"isrc\":\"DED622400067\"}",
+      "candidate": "{\"title\":\"New York, Let's Do Nothing\",\"artist\":\"King Hannah\",\"album\":\"Big Swimmer\",\"durationMs\":202083}",
+      "score": 0.9999900376867553,
+      "threshold": null
+    },
+    {
+      "id": "3a58a6e7-1964-4cc2-b316-06f90899d243",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Dragon Fly\",\"artist\":\"Moosetone\",\"album\":\"Dragon Fly\",\"durationMs\":162124,\"isrc\":\"USCGH2432325\"}",
+      "candidate": "{\"title\":\"Dragon Fly\",\"artist\":\"\",\"album\":\"The Fly 2\",\"durationMs\":162168,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Moosetone - Dragon Fly.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.861089267588949,
+      "threshold": null
+    },
+    {
+      "id": "8adeace1-2df8-42a4-a9c2-d66a489e5920",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"I'm A Man - Remastered 2010\",\"artist\":\"The Spencer Davis Group\",\"album\":\"Revolutions: The Very Best Of Steve Winwood (Deluxe)\",\"durationMs\":177000,\"isrc\":\"GBUM71002675\"}",
+      "candidate": "{\"title\":\"pimpinela punk\",\"artist\":\"is\",\"album\":\"istochnikov\",\"durationMs\":189731}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "89c6efb4-1fd7-463d-8da1-35a8a628260c",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Turn! Turn! Turn! (To Everything There Is a Season)\",\"artist\":\"The Byrds\",\"album\":\"Turn! Turn! Turn!\",\"durationMs\":229360,\"isrc\":\"USSM16500041\"}",
+      "candidate": "{\"title\":\"Turn Turn Turn\",\"artist\":\"The Byrds\",\"album\":\"\",\"durationMs\":237513}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "891d089a-3fed-409f-9d2c-a7762290e90b",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Mystery\",\"artist\":\"Boxed In\",\"album\":\"Boxed In\",\"durationMs\":236626,\"isrc\":\"CAN111400120\"}",
+      "candidate": "{\"title\":\"Mystery\",\"artist\":\"Dio\",\"album\":\"A Decade of Dio: 1983-1993\",\"durationMs\":235467}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "c05dd1e7-040f-458b-b780-f7c40ba97450",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"All Day and All of the Night\",\"artist\":\"The Kinks\",\"album\":\"Kinks (Deluxe Edition)\",\"durationMs\":142226,\"isrc\":\"GBAJE6400007\"}",
+      "candidate": "{\"title\":\"All Day And All Of The Night\",\"artist\":\"The Kinks\",\"album\":\"The Boat That Rocked (Movie Soundtrack)\",\"durationMs\":143000}",
+      "score": 0.9497927953185857,
+      "threshold": null
+    },
+    {
+      "id": "0d0f22c7-8fa2-4b60-810c-7334685664e7",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Fever (Original Mix)\",\"artist\":\"Joachim Pastor feat. Mischa\",\"durationMs\":0}",
+      "candidate": "{\"title\":\"Fever (Original Mix)\",\"artist\":\"Joachim Pastor feat. Mischa\",\"album\":\"Fever\",\"durationMs\":213000}",
+      "score": 0.9,
+      "threshold": null
+    },
+    {
+      "id": "fc586062-5a2e-4660-9ba6-8522023485de",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"The Wind Cries Mary\",\"artist\":\"Jimi Hendrix\",\"album\":\"Are You Experienced\",\"durationMs\":200733,\"isrc\":\"USQX90900771\"}",
+      "candidate": "{\"title\":\"The Wind Cries Mary\",\"artist\":\"Jimi Hendrix\",\"album\":\"Smash Hits\",\"durationMs\":202011}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "c77a72a4-a7c8-432e-b92c-77c51ee8d058",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Boogie\",\"artist\":\"Uptown Funk Empire\",\"album\":\"The Empire Strikes Back\",\"durationMs\":328120,\"isrc\":\"DEZ650810866\"}",
+      "candidate": "{\"title\":\"Uptown Funk Empire - Boogie (The Gemini Bros Sweet Mix) - Soulab Records\",\"artist\":\"Uptown Funk Empire\",\"album\":\"Boogie EP\",\"durationMs\":328206}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "c5f2747e-46a4-4ab8-be3f-fc084fdd08b7",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"I Can't Explain - Mono Version\",\"artist\":\"The Who\",\"album\":\"My Generation (50th Anniversary / Super Deluxe)\",\"durationMs\":125320,\"isrc\":\"GBUM71406061\"}",
+      "candidate": "{\"title\":\"I Can't Explain\",\"artist\":\"The Who\",\"album\":\"Best Who\",\"durationMs\":125027}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "005d285a-1a47-47e9-a1ed-a19d76ba7b9a",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"White Rabbit\",\"artist\":\"Jefferson Airplane\",\"album\":\"Surrealistic Pillow\",\"durationMs\":150640,\"isrc\":\"USRC10301017\"}",
+      "candidate": "{\"title\":\"White Rabbit\",\"artist\":\"Jefferson Airplane\",\"album\":\"Surrealistic Pillow\",\"durationMs\":150674}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "6980939c-5f60-4f1e-9621-27c65089c179",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Everything In Its Right Place\",\"artist\":\"Crowd Controlol, Nikola Sy\",\"album\":\"Everything In Its Right Place\",\"durationMs\":393500,\"isrc\":\"USNRS2544081\"}",
+      "candidate": "{\"title\":\"Everything In Its Right Place\",\"artist\":\"Crowd Controlol, Nikola Sy\",\"album\":\"Beatport Top 100 Melodic House & Techno May 2025\",\"durationMs\":393500}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "061b69b7-cb0b-4041-bf48-ad44db33b054",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Gloria (Stereo Version)\",\"artist\":\"Them, Van Morrison\",\"album\":\"The Essential Van Morrison\",\"durationMs\":158506,\"isrc\":\"USQX91501653\"}",
+      "candidate": "{\"title\":\"Gloria\",\"artist\":\"Them\",\"album\":\"The angry young Them\",\"durationMs\":163400}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "fbcbf7c0-fd99-4c84-872b-b2415dc5a168",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Misirlou\",\"artist\":\"Dick Dale & His Del-Tones\",\"album\":\"Greatest Hits 1961 - 1976\",\"durationMs\":160840,\"isrc\":\"US29S0400634\"}",
+      "candidate": "{\"title\":\"Misirlou (Pulp Fiction Theme)\",\"artist\":\"Dick Dale\",\"album\":\"\",\"durationMs\":149556}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "23a6af8b-ae91-440f-bb51-91523fc41e35",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"I Wanna Be Your Dog\",\"artist\":\"The Stooges\",\"album\":\"The Stooges\",\"durationMs\":188560,\"isrc\":\"USEE10000948\"}",
+      "candidate": "{\"title\":\"The Stooges I Wanna Be Your Do\",\"artist\":\"The Stooges\",\"album\":\"The Stooges\",\"durationMs\":189936}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "1109d465-0f8d-44f9-a83f-c0b4c0b033a0",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Have Love Will Travel\",\"artist\":\"The Sonics\",\"album\":\"Here Are the Sonics\",\"durationMs\":160400,\"isrc\":\"TCABN1301566\"}",
+      "candidate": "{\"title\":\"Have Love Will Travel\",\"artist\":\"The Sonics\",\"album\":\"Here Are The Sonics!!! (1999 Remaster)\",\"durationMs\":160400}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "5287bacb-faa9-4e35-ac61-3b8afdca26d5",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"So Long, Marianne\",\"artist\":\"Leonard Cohen\",\"album\":\"Songs Of Leonard Cohen\",\"durationMs\":340164,\"isrc\":\"USSM10013406\"}",
+      "candidate": "{\"title\":\"So Long, Marianne\",\"artist\":\"Leonard Cohen\",\"album\":\"Greatest Hits\",\"durationMs\":340748}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "5c6acec5-ee3c-4fba-b279-474f529520b2",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Miracle (Original Mix)\",\"artist\":\"Adriatique; WhoMadeWho\",\"durationMs\":0}",
+      "candidate": "{\"title\":\"Miracle (Original Mix)\",\"artist\":\"Adriatique, WhoMadeWho\",\"album\":\"electronicfresh.com\",\"durationMs\":303000}",
+      "score": 0.9,
+      "threshold": null
+    },
+    {
+      "id": "8a4ec992-eaa4-4f54-abad-189d540c194c",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"House of the Rising Sun\",\"artist\":\"The Animals\",\"album\":\"The Singles Plus\",\"durationMs\":269906,\"isrc\":\"GBAYE6400209\"}",
+      "candidate": "{\"title\":\"House of the Rising Sun\",\"artist\":\"The Animals\",\"album\":\"The Animals\",\"durationMs\":270580}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "7ef0d31a-1595-4187-a2f5-675b3f2b8d67",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Send Me A Postcard\",\"artist\":\"Shocking Blue\",\"album\":\"Scorpio's Dance\",\"durationMs\":160826,\"isrc\":\"NLC286800002\"}",
+      "candidate": "{\"title\":\"Send Me A Postcard\",\"artist\":\"Shocking Blue\",\"album\":\"20 Greatest Hits\",\"durationMs\":159721}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "f2543827-c5ee-45d5-8147-40f8b1cd3001",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Piece of My Heart\",\"artist\":\"Big Brother & The Holding Company, Janis Joplin\",\"album\":\"Cheap Thrills\",\"durationMs\":253909,\"isrc\":\"USSM16800982\"}",
+      "candidate": "{\"title\":\"Piece of my heart\",\"artist\":\"Janis Joplin\",\"album\":\"Best of Janis Joplin\",\"durationMs\":256658}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "ae4a1b69-35a7-46cc-98c8-2f3a8dbde115",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"How We Do\",\"artist\":\"Mount Sims\",\"album\":\"UltraSex\",\"durationMs\":234000,\"isrc\":\"US25T9915124\"}",
+      "candidate": "{\"title\":\"How We Do\",\"artist\":\"Mount Sims\",\"album\":\"The Japanese Gigolo Inferno\",\"durationMs\":177093,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Mount Sims - How We Do.flac\",\"verifyStatus\":\"failed\",\"verifyReason\":\"Duration mismatch: 56.9s difference (expected 234s, got 177s)\"}",
+      "score": 0.5611111111111111,
+      "threshold": null
+    },
+    {
+      "id": "e8102591-dbe7-4f64-afa1-66bba308dcef",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"The Bay\",\"artist\":\"Metronomy\",\"album\":\"The Bay\",\"durationMs\":290173,\"isrc\":\"GBMVH1100060\"}",
+      "candidate": "{\"title\":\"The Bay (Erol Alkan's extended rework)\",\"artist\":\"Metronomy\",\"album\":\"The Bay\",\"durationMs\":567615,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/Unknown/Metronomy - The Bay.mp3\",\"verifyStatus\":\"failed\",\"verifyReason\":\"Duration mismatch: 277.4s difference (expected 290s, got 568s)\"}",
+      "score": 0.65,
+      "threshold": null
+    },
+    {
+      "id": "c747086e-1e13-4f0c-b8df-d87461d0b9e2",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Nine Acre Dust - Chemical Brothers Remix\",\"artist\":\"The Charlatans, The Chemical Brothers\",\"album\":\"The Charlatans UK v. The Chemical Brothers\",\"durationMs\":388400,\"isrc\":\"GBAZP9500079\"}",
+      "candidate": "{\"title\":\"Nine Acre Dust (The Chemical Brothers Remix)\",\"artist\":\"The Charlatans\",\"album\":\"Remixes\",\"durationMs\":387000}",
+      "score": 0.7794309314628143,
+      "threshold": null
+    },
+    {
+      "id": "e4652b9c-edd3-4745-9543-7b16d51aacb7",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Everything In Its Right Place (House) [Extended]\",\"artist\":\"PJ\",\"album\":\"Everything In Its Right Place (House) [Extended]\",\"durationMs\":218709,\"isrc\":\"QZTAT2363824\"}",
+      "candidate": "{\"title\":\"Everything In Its Right Place (House)\",\"artist\":\"PJ\",\"album\":\"Everything In Its Right Place (House)\",\"durationMs\":156813}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "9ddb53c9-dff4-4d82-93bf-19006caa768d",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Everything In Its Right Place\",\"artist\":\"Crowd Controlol, Nikola Sy\",\"album\":\"Everything In Its Right Place\",\"durationMs\":393500,\"isrc\":\"USNRS2544081\"}",
+      "candidate": "{\"title\":\"Everything In Its Right Place (Original Mix)\",\"artist\":\"Crowd Controlol, Nikola Sy\",\"album\":\"Everything In Its Right Place\",\"durationMs\":393500}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "3595e33f-3a0c-4d3b-9c8d-61e3bd689121",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"More (feat. Elena Pitoulis)\",\"artist\":\"Jan Blomqvist\",\"durationMs\":0}",
+      "candidate": "{\"title\":\"More (feat. Elena Pitoulis)\",\"artist\":\"Jan Blomqvist\",\"album\":\"Robbie Rivera: Juicy Beach - Miami 2017\",\"durationMs\":217000}",
+      "score": 0.9,
+      "threshold": null
+    },
+    {
+      "id": "b99e766e-fc8f-4afb-8672-a77902ca85dc",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Maggie's Farm\",\"artist\":\"Bob Dylan\",\"album\":\"Bringing It All Back Home\",\"durationMs\":239669,\"isrc\":\"USSM19922511\"}",
+      "candidate": "{\"title\":\"Maggie's Farm (Newport Folk Festival)\",\"artist\":\"Bob Dylan\",\"album\":\"Bootleg Series, Vol. 7 No Direction Home (Disc 2)\",\"durationMs\":303156}",
+      "score": 1,
+      "threshold": null
+    },
+    {
+      "id": "682cfeeb-5c55-496b-b7c1-716a10bfe016",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Jist\",\"artist\":\"Boxed In\",\"album\":\"Melt\",\"durationMs\":283906,\"isrc\":\"CAN111600159\"}",
+      "candidate": "{\"title\":\"Jist\",\"artist\":\"Boxed In\",\"album\":\"Melt\",\"durationMs\":284000}",
+      "score": 0.9999561519880935,
+      "threshold": null
+    },
+    {
+      "id": "c61240cc-a4a6-4dcf-a776-6a577b43f4a5",
+      "label": "confirmed_good",
+      "context": "post-download",
+      "expected": "{\"title\":\"D.A.N.C.E.\",\"artist\":\"Justice\",\"album\":\"Cross\",\"durationMs\":209986,\"isrc\":\"FR0NT0700420\"}",
+      "candidate": "{\"title\":\"D.A.N.C.E.\",\"artist\":\"Justice\",\"album\":\"D.A.N.C.E EP\",\"durationMs\":274181,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/EVX 26 Joyce-50/Justice - D.A.N.C.E..mp3\",\"verifyStatus\":\"failed\",\"verifyReason\":\"Duration mismatch: 64.2s difference (expected 210s, got 274s)\"}",
+      "score": 0.6111111111111112,
+      "threshold": null
+    },
+    {
+      "id": "3f6445d6-2180-42bb-ab2d-35825186918b",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Mi peña\",\"artist\":\"Parquesvr, Teo Lucadamo, PatataOnStereo, Escandaloso Xpósito\",\"album\":\"Mi peña\",\"durationMs\":194806,\"isrc\":\"QM4TX2606536\"}",
+      "candidate": "{\"title\":\"23 - Pena\",\"artist\":\"\",\"album\":\"Mi Vida…My Life\",\"durationMs\":205693,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Parquesvr, Teo Lucadamo, PatataOnStereo, Escandaloso Xpósito - Mi peña.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6808559745119263,
+      "threshold": null
+    },
+    {
+      "id": "71151ded-b37a-4a6b-aeb7-7a424d654f5e",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"The Party - Acoustic\",\"artist\":\"Arms Akimbo\",\"album\":\"The Party (Acoustic)\",\"durationMs\":238260,\"isrc\":\"CA5KR2478171\"}",
+      "candidate": "{\"title\":\"Silence (Acoustic)\",\"artist\":\"\",\"album\":\"Religion, Revolution and Railways: The Complete Recordings\",\"durationMs\":213107,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Arms Akimbo - The Party - Acoustic.flac\",\"verifyStatus\":\"failed\",\"verifyReason\":\"Score 0.40 below threshold 0.50 (moderate) — tags: \\\"The Dream Academy - The Party (Acoustic Version)\\\", file: \\\"03 - Silence (Acoustic)\\\"\"}",
+      "score": 0.39588670137684495,
+      "threshold": null
+    },
+    {
+      "id": "21dbc45a-05b9-47ea-aeea-b93ebb8522b0",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Pogo\",\"artist\":\"Skeleten\",\"album\":\"Pogo\",\"durationMs\":264512,\"isrc\":\"AUVWE2100928\"}",
+      "candidate": "{\"title\":\"Pogo People\",\"artist\":\"\",\"album\":\"Tesla\",\"durationMs\":253806,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 26 Indie MT/Skeleten - Pogo.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6115387213727735,
+      "threshold": null
+    },
+    {
+      "id": "73a3050e-f078-4ede-a7b5-66f13e9aaeb3",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Mouth Shut\",\"artist\":\"Baby Said\",\"album\":\"Mouth Shut\",\"durationMs\":135317,\"isrc\":\"GBD7U2300633\"}",
+      "candidate": "{\"title\":\"Hungry Mouth, Shut\",\"artist\":\"\",\"album\":\"Piety of Ashes\",\"durationMs\":141280,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 25 Genre DF Indie/Baby Said - Mouth Shut.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.7155379691517199,
+      "threshold": null
+    },
+    {
+      "id": "705adf36-c7f0-438d-9ce4-c0bd44578174",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"back and better\",\"artist\":\"ittibitti, phoebemonster\",\"album\":\"back and better\",\"durationMs\":141290,\"isrc\":\"QZWFQ2441902\"}",
+      "candidate": "{\"title\":\"Back To Better\",\"artist\":\"\",\"album\":\"Ten Stories High\",\"durationMs\":130795,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 25 Genre DF Indie/ittibitti, phoebemonster - back and better.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.7806442024356217,
+      "threshold": null
+    },
+    {
+      "id": "02a6233c-3105-4abb-891f-8a6a82fa936c",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Sugarpill\",\"artist\":\"Maz\",\"album\":\"Sugarpill\",\"durationMs\":177807,\"isrc\":\"USAT22303864\"}",
+      "candidate": "{\"title\":\"Sugarpill\",\"artist\":\"\",\"album\":\"Stir The Blood\",\"durationMs\":200516,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 25 Genre DF Indie/Maz - Sugarpill.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6049927770327908,
+      "threshold": null
+    },
+    {
+      "id": "d95d5fd8-b8c1-46e1-95db-518c59a2b4ef",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Cool Girls\",\"artist\":\"Sylvan Paul\",\"album\":\"Cool Girls\",\"durationMs\":218690,\"isrc\":\"USUS12300449\"}",
+      "candidate": "{\"title\":\"All the Cool Girls\",\"artist\":\"\",\"album\":\"The Dream\",\"durationMs\":217469,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Sylvan Paul - Cool Girls.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.7468068659658766,
+      "threshold": null
+    },
+    {
+      "id": "ed3b0768-acca-4a88-8795-8cdc92749ffc",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"JOY (Back On 74)\",\"artist\":\"Jungle, Joy Anonymous\",\"album\":\"JOY (Back on 74)\",\"durationMs\":271395,\"isrc\":\"QMDA72395255\"}",
+      "candidate": "{\"title\":\"Joy (Back On 74)\",\"artist\":\"Jungle\",\"album\":\"Singles\",\"durationMs\":271395}",
+      "score": 0.8049999999999999,
+      "threshold": null
+    },
+    {
+      "id": "7f2834c3-b5d0-4a85-af0c-7f385031bd05",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Imprint Of Pleasure (original mix)\",\"artist\":\"Tube & Berger\",\"durationMs\":0}",
+      "candidate": "{\"title\":\"Imprint of Pleasure Original Mix\",\"artist\":\"Tube & Berger\",\"album\":\"\",\"durationMs\":442671}",
+      "score": 0.7058823529411764,
+      "threshold": null
+    },
+    {
+      "id": "388082f5-9092-4c43-b5d1-f53f011c1cb7",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Casualities - YAME Remix\",\"artist\":\"Phonique, YAME, Erlend Øye\",\"album\":\"Casualities (Yame Remix)\",\"durationMs\":414193,\"isrc\":\"DEL022330025\"}",
+      "candidate": "{\"title\":\"Casualities (YAME Remix)\",\"artist\":\"Phonique ft. Erlend Øye\",\"album\":\"Casualities\",\"durationMs\":414194}",
+      "score": 0.8799999518874775,
+      "threshold": null
+    },
+    {
+      "id": "d523d65e-6403-4187-88ed-636f457421b4",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Neverender\",\"artist\":\"Justice, Tame Impala\",\"album\":\"Neverender\",\"durationMs\":266493,\"isrc\":\"FR8EU2300010\"}",
+      "candidate": "{\"title\":\"Neverender\",\"artist\":\"Justice\",\"album\":\"Hyperdrama\",\"durationMs\":266493}",
+      "score": 0.835,
+      "threshold": null
+    },
+    {
+      "id": "75daa4c1-a7cd-4a0e-8fb4-1147913525db",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Hypnotized\",\"artist\":\"Oliver Koletzki, Fran\",\"album\":\"Großstadtmärchen\",\"durationMs\":340560,\"isrc\":\"DEKN60900180\"}",
+      "candidate": "{\"title\":\"Hypnotized\",\"artist\":\"Oliver Koletzki feat. Fran\",\"album\":\"Deep Sounds The Very Best Of Deep House\",\"durationMs\":340680}",
+      "score": 0.8241675236775658,
+      "threshold": null
+    },
+    {
+      "id": "176396dc-95c1-4c5e-bcf8-4bc161abcb6b",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Nine Acre Dust - Chemical Brothers Remix\",\"artist\":\"The Charlatans, The Chemical Brothers\",\"album\":\"The Charlatans UK v. The Chemical Brothers\",\"durationMs\":388400,\"isrc\":\"GBAZP9500079\"}",
+      "candidate": "{\"title\":\"Nine Acre Dust (The Chemical Brothers Remix)\",\"artist\":\"The Charlatans\",\"album\":\"Remixes\",\"durationMs\":386653}",
+      "score": 0.8234380631141229,
+      "threshold": null
+    },
+    {
+      "id": "67ea87d1-75b4-49a3-bd29-c6717f9d457f",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Run It Back\",\"artist\":\"The Allergies, Andy Cooper\",\"album\":\"Can't Keep Working This Hard / Run It Back\",\"durationMs\":182364,\"isrc\":\"GBFBC1801696\"}",
+      "candidate": "{\"title\":\"Run It Back\",\"artist\":\"Allergies, The\",\"album\":\"Steal The Show\",\"durationMs\":182365}",
+      "score": 0.8319230288105545,
+      "threshold": null
+    },
+    {
+      "id": "55d55ba0-70e6-44b5-b55d-8e313478501a",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Squeeze Me\",\"artist\":\"Kraak & Smaak, Ben Westbeech\",\"album\":\"Squeeze Me\",\"durationMs\":197804,\"isrc\":\"GBFBC0800387\"}",
+      "candidate": "{\"title\":\"Squeeze Me\",\"artist\":\"Kraak & Smaak Feat. Ben Westbeech\",\"album\":\"London Lounge - The Finest UK Downtempo Selection\",\"durationMs\":196507}",
+      "score": 0.8259754420491631,
+      "threshold": null
+    },
+    {
+      "id": "2fdf3f63-2ed0-4721-b8d0-7d3a5c63d39e",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Swastika Eyes - Jagz Kooner Mix\",\"artist\":\"Primal Scream, Jagz Kooner\",\"album\":\"XTRMNTR (Expanded Edition)\",\"durationMs\":425413,\"isrc\":\"GBAAW9900194\"}",
+      "candidate": "{\"title\":\"Swastika Eyes (Jagz Kooner mix)\",\"artist\":\"Primal Scream\",\"album\":\"XTRMNTR\",\"durationMs\":425960}",
+      "score": 0.8543844843267784,
+      "threshold": null
+    },
+    {
+      "id": "9a335850-6727-4e0b-8d41-d5e31f191fdd",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Visions of You - New Version\",\"artist\":\"Jah Wobble's Invaders Of The Heart\",\"album\":\"Redux: Anthology 1978 - 2015\",\"durationMs\":231933,\"isrc\":\"GBBLY1501655\"}",
+      "candidate": "{\"title\":\"Visions of You (New Version) (Feat. Jah Wobble's Invaders of the Heart)\",\"artist\":\"Jah Wobble\",\"album\":\"Redux, Anthology 1978 - 2015 CD1\",\"durationMs\":231933}",
+      "score": 0.7508488063660477,
+      "threshold": null
+    },
+    {
+      "id": "e0597852-cae1-423c-9a82-366f7faa238b",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Everything In Its Right Place (House) [Extended]\",\"artist\":\"PJ\",\"album\":\"Everything In Its Right Place (House) [Extended]\",\"durationMs\":218709,\"isrc\":\"QZTAT2363824\"}",
+      "candidate": "{\"title\":\"PJ - Everything In Its Right Place (House) (Extended)\",\"artist\":\"\",\"album\":\"\",\"durationMs\":218710}",
+      "score": 0.8010011949614879,
+      "threshold": null
+    },
+    {
+      "id": "904e6c37-20d9-44bb-9647-6ab4bdd2eea6",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Music\",\"artist\":\"Funk Empire\",\"album\":\"Music\",\"durationMs\":386573,\"isrc\":\"ES6100051102\"}",
+      "candidate": "{\"title\":\"Music Of The Mind (Remastered)\",\"artist\":\"\",\"album\":\"Emergency On Planet Earth (CD1)\",\"durationMs\":383360,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 24 Venue Quinto Electronica/Funk Empire - Music.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6808140086572071,
+      "threshold": null
+    },
+    {
+      "id": "830033f0-236e-402c-854c-4fad034db6be",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Killer\",\"artist\":\"litesleeper\",\"album\":\"Killer\",\"durationMs\":315154,\"isrc\":\"GXHG92505137\"}",
+      "candidate": "{\"title\":\"Killer\",\"artist\":\"\",\"album\":\"Anjunadeep: 01\",\"durationMs\":327693,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/litesleeper - Killer.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.7560267697837941,
+      "threshold": null
+    },
+    {
+      "id": "0725b91f-f5d9-435a-95f9-6b3f3ab33a6a",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"I'm Electric\",\"artist\":\"MonteRosso\",\"album\":\"I'm Electric\",\"durationMs\":271366,\"isrc\":\"FR9W11702100\"}",
+      "candidate": "{\"title\":\"This Electric\",\"artist\":\"\",\"durationMs\":258693,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 24 Genre MT Indie/MonteRosso - I'm Electric.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6774146998575236,
+      "threshold": null
+    },
+    {
+      "id": "28b179f2-be3d-4136-a171-bdf5981b79ac",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Already Here\",\"artist\":\"BONAM\",\"album\":\"Already Here\",\"durationMs\":247272,\"isrc\":\"QM6MZ2521689\"}",
+      "candidate": "{\"title\":\"He Is Already Here\",\"artist\":\"\",\"album\":\"From There to Here: Greatest Hits\",\"durationMs\":253780,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/BONAM - Already Here.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.710707019814626,
+      "threshold": null
+    },
+    {
+      "id": "7478aa08-107b-418c-869a-518527171778",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Complication\",\"artist\":\"c4nmooztury\",\"album\":\"Further and Closer\",\"durationMs\":143402,\"isrc\":\"QZF972568983\"}",
+      "candidate": "{\"title\":\"Complication\",\"artist\":\"\",\"album\":\"Black Monk Time\",\"durationMs\":143856,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/XDF 26 Como electricista na auga/c4nmooztury - Complication.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.8603871296721818,
+      "threshold": null
+    },
+    {
+      "id": "a24a760f-57d2-4f00-b31e-cb0a45e7827d",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"back and better\",\"artist\":\"ittibitti, phoebemonster\",\"album\":\"back and better\",\"durationMs\":141290,\"isrc\":\"QZWFQ2441902\"}",
+      "candidate": "{\"title\":\"Back To Better\",\"artist\":\"\",\"album\":\"Ten Stories High\",\"durationMs\":130795,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/ittibitti, phoebemonster - back and better.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.7806442024356217,
+      "threshold": null
+    },
+    {
+      "id": "e903c548-5f92-4d58-a0a0-582acff3a45c",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Vaccine\",\"artist\":\"Mike Cerda\",\"album\":\"Vaccine\",\"durationMs\":267790,\"isrc\":\"QZGLS2364524\"}",
+      "candidate": "{\"title\":\"A Vaccine\",\"artist\":\"\",\"album\":\"crunkkidz.blogspot.com\",\"durationMs\":262322,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 24 Venue Quinto Electronica/Mike Cerda - Vaccine.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.8308498925895949,
+      "threshold": null
+    },
+    {
+      "id": "19c26a6f-872b-43d4-8ae1-4d25c7d65da9",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Phantom Pt II - Soulwax Remix\",\"artist\":\"Justice, Soulwax\",\"album\":\"Phantom\",\"durationMs\":444746,\"isrc\":\"FR0NT0700510\"}",
+      "candidate": "{\"title\":\"Phantom Pt II - Soulwax Remix\",\"artist\":\"Justice, Soulwax\",\"album\":\"✝\",\"durationMs\":200882,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/Thomas Bangalter B2B Fred Again.. Setlist/Justice, Soulwax - Phantom Pt II - Soulwax Remix.mp3\",\"verifyStatus\":\"failed\",\"verifyReason\":\"Duration mismatch: 243.9s difference (expected 445s, got 201s)\"}",
+      "score": 0.6111111111111112,
+      "threshold": null
+    },
+    {
+      "id": "b397b5d1-9c2d-419a-8498-dea6314d72b4",
+      "label": "confirmed_good",
+      "context": "post-download",
+      "expected": "{\"title\":\"Musique Non Stop - 2009 Remaster\",\"artist\":\"Kraftwerk\",\"album\":\"Techno Pop (2009 Remaster)\",\"durationMs\":344480,\"isrc\":\"GB01A0900388\"}",
+      "candidate": "{\"title\":\"Musique Non Stop - 2009 Remaster\",\"artist\":\"Kraftwerk\",\"album\":\"Trans-Europe Express\",\"durationMs\":403461,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/Thomas Bangalter B2B Fred Again.. Setlist/Kraftwerk - Musique Non Stop - 2009 Remaster.mp3\",\"verifyStatus\":\"failed\",\"verifyReason\":\"Duration mismatch: 59.0s difference (expected 344s, got 403s)\"}",
+      "score": 0.6111111111111112,
+      "threshold": null
+    },
+    {
+      "id": "27effa88-c377-4e75-bd07-a24b9cadfcd6",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Theme From Vicarious Bliss - Lifelike Remix\",\"artist\":\"Vicarious Bliss\",\"album\":\"Theme From Vicarious Bliss\",\"durationMs\":301546,\"isrc\":\"FR0NT0400030\"}",
+      "candidate": "{\"title\":\"Theme From Vicarious Bliss - Lifelike Remix\",\"artist\":\"Vicarious Bliss\",\"album\":\"Louden Up Now\",\"durationMs\":150727,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/Thomas Bangalter B2B Fred Again.. Setlist/Vicarious Bliss - Theme From Vicarious Bliss - Lifelike Remix.mp3\",\"verifyStatus\":\"failed\",\"verifyReason\":\"Duration mismatch: 150.8s difference (expected 302s, got 151s)\"}",
+      "score": 0.6111111111111112,
+      "threshold": null
+    },
+    {
+      "id": "eb52d2e6-d7db-4170-a2ab-85ffa6ae5718",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"No Power over Me\",\"artist\":\"Rayko, Fran Deeper\",\"album\":\"No Power over Me\",\"durationMs\":304695,\"isrc\":\"UKACT2230805\"}",
+      "candidate": "{\"title\":\"13 Power Over Me\",\"artist\":\"\",\"album\":\"The Best Of\",\"durationMs\":302132,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 24 Venue Quinto Electronica/Rayko, Fran Deeper - No Power over Me.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.8097333861286583,
+      "threshold": null
+    },
+    {
+      "id": "2f4d29ae-81aa-4829-8be2-9b695047e5e0",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Already Here\",\"artist\":\"BONAM\",\"album\":\"Already Here\",\"durationMs\":247272,\"isrc\":\"QM6MZ2521689\"}",
+      "candidate": "{\"title\":\"28 He Is Already Here\",\"artist\":\"\",\"album\":\"From There to Here: Greatest Hits\",\"durationMs\":253780,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/BONAM - Already Here.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6789609880685943,
+      "threshold": null
+    },
+    {
+      "id": "fa279878-8c95-479b-9266-914b8dc7c261",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Mouth Shut\",\"artist\":\"Baby Said\",\"album\":\"Mouth Shut\",\"durationMs\":135317,\"isrc\":\"GBD7U2300633\"}",
+      "candidate": "{\"title\":\"Hungry Mouth, Shut\",\"artist\":\"\",\"album\":\"Love Hate and Then There's You\",\"durationMs\":142547,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Baby Said - Mouth Shut.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.7039901201900781,
+      "threshold": null
+    },
+    {
+      "id": "d6fd1b49-9e4b-4f5b-90d2-95f66739b986",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"No Power over Me\",\"artist\":\"Rayko, Fran Deeper\",\"album\":\"No Power over Me\",\"durationMs\":304695,\"isrc\":\"UKACT2230805\"}",
+      "candidate": "{\"title\":\"13 Power Over Me\",\"artist\":\"\",\"album\":\"The Best Of\",\"durationMs\":302132,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 24 Venue Quinto Electronica/Rayko, Fran Deeper - No Power over Me.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.8097333861286583,
+      "threshold": null
+    },
+    {
+      "id": "7f5414de-4855-416c-b8d2-ea3b5bd90958",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Vaccine\",\"artist\":\"Mike Cerda\",\"album\":\"Vaccine\",\"durationMs\":267790,\"isrc\":\"QZGLS2364524\"}",
+      "candidate": "{\"title\":\"Vaccine (ESKMO Remix)\",\"artist\":\"\",\"album\":\"crunkkidz.blogspot.com\",\"durationMs\":262322,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 24 Venue Quinto Electronica/Mike Cerda - Vaccine.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.8308498925895949,
+      "threshold": null
+    },
+    {
+      "id": "cd7bee6e-8871-4ff5-9d27-56727bc6361b",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"City Lights\",\"artist\":\"Naked Karaoke\",\"album\":\"City Lights\",\"durationMs\":172027,\"isrc\":\"QT6EC2508750\"}",
+      "candidate": "{\"title\":\"City Lights (Martin Buttich Remix)\",\"artist\":\"\",\"album\":\"WipEout Pulse\",\"durationMs\":177763,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Naked Karaoke - City Lights.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.828598086946237,
+      "threshold": null
+    },
+    {
+      "id": "1babcd8b-7265-4389-bcc5-d4286ed1ef39",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Amber Hour\",\"artist\":\"Assaf Spector, Gitkin, Van Goose\",\"album\":\"Amber Hour\",\"durationMs\":218461,\"isrc\":\"QZMER2568745\"}",
+      "candidate": "{\"title\":\"07 In the Amber Hour\",\"artist\":\"\",\"album\":\"Sunset Mountain (Eon Isle)\",\"durationMs\":235729,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Assaf Spector, Gitkin, Van Goose - Amber Hour.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Passed within 0.1 of threshold (score 0.58, threshold 0.50)\"}",
+      "score": 0.5801730097903919,
+      "threshold": null
+    },
+    {
+      "id": "bb96030c-f3c6-4515-9d5c-0234e26295fd",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Take Me Home\",\"artist\":\"Goldtooth\",\"album\":\"Take Me Home\",\"durationMs\":205874,\"isrc\":\"QZS7J2449581\"}",
+      "candidate": "{\"title\":\"Take Me Home\",\"artist\":\"\",\"album\":\"Brand Loyalty\",\"durationMs\":200867,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Goldtooth - Take Me Home.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.8345949871938474,
+      "threshold": null
+    },
+    {
+      "id": "e66dd557-6cde-40a6-bace-b1c9ee84d9ee",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"By Your Side (feat. Bajka)\",\"artist\":\"Mich Gerber\",\"album\":\"Wanderer\",\"durationMs\":239720,\"isrc\":\"ch0550802001\"}",
+      "candidate": "{\"title\":\"By Your Side\",\"artist\":\"\",\"album\":\"La Maison De Mon Rêve\",\"durationMs\":239667,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Mich Gerber - By Your Side (feat. Bajka).flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.8610822337530926,
+      "threshold": null
+    },
+    {
+      "id": "9d1467d6-676a-4597-a4cf-7df16113bd62",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"The Religion\",\"artist\":\"Nobody Knows\",\"album\":\"The Religion\",\"durationMs\":194880,\"isrc\":\"NL2J92512809\"}",
+      "candidate": "{\"title\":\"good religion (feat. Mick Barr)\",\"artist\":\"\",\"album\":\"The Divine Move\",\"durationMs\":197424,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 26 Venue Quinto/Nobody Knows - The Religion.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.7489437347019487,
+      "threshold": null
+    },
+    {
+      "id": "76447aa0-7e9e-4b73-bfd7-80f02b0e7c2a",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Complication\",\"artist\":\"c4nmooztury\",\"album\":\"Further and Closer\",\"durationMs\":143402,\"isrc\":\"QZF972568983\"}",
+      "candidate": "{\"title\":\"Complication\",\"artist\":\"\",\"album\":\"Black Monk Time\",\"durationMs\":143800,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/XDF 26 Como electricista na auga/c4nmooztury - Complication.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.8605168623828978,
+      "threshold": null
+    },
+    {
+      "id": "74b0125c-2d7a-4aea-a78c-1a0dd62a9c29",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"I'm Electric\",\"artist\":\"MonteRosso\",\"album\":\"I'm Electric\",\"durationMs\":271366,\"isrc\":\"FR9W11702100\"}",
+      "candidate": "{\"title\":\"This Electric\",\"artist\":\"\",\"durationMs\":258693,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 24 Genre MT Indie/MonteRosso - I'm Electric.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6774146998575236,
+      "threshold": null
+    },
+    {
+      "id": "3ecfa463-6029-4179-aa81-f998f9bc26c9",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"All Eyes On This\",\"artist\":\"ittibitti\",\"album\":\"All Eyes On This\",\"durationMs\":163305,\"isrc\":\"QZHNC2577561\"}",
+      "candidate": "{\"title\":\"Her Eyes...So Inncocent\",\"artist\":\"\",\"album\":\"The Crow: Original Motion Picture Score\",\"durationMs\":166322,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 25 Venue Quinto 250725/ittibitti - All Eyes On This.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6320420191975546,
+      "threshold": null
+    },
+    {
+      "id": "4b3c26a3-ec23-43ba-846e-815ad33b2a5b",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"The Religion\",\"artist\":\"Nobody Knows\",\"album\":\"The Religion\",\"durationMs\":194880,\"isrc\":\"NL2J92512809\"}",
+      "candidate": "{\"title\":\"New Religion\",\"artist\":\"\",\"album\":\"From the Tea-rooms of Mars ... To the Hell-holes of Uranus\",\"durationMs\":194987,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 26 Venue Quinto/Nobody Knows - The Religion.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.777694941739645,
+      "threshold": null
+    },
+    {
+      "id": "43941dbb-62e0-40cb-bd6f-b81d1680db1a",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Music\",\"artist\":\"Funk Empire\",\"album\":\"Music\",\"durationMs\":386573,\"isrc\":\"ES6100051102\"}",
+      "candidate": "{\"title\":\"You're The Music\",\"artist\":\"\",\"album\":\"Emergency On Planet Earth (CD1)\",\"durationMs\":383360,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 24 Venue Quinto Electronica/Funk Empire - Music.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6808140086572071,
+      "threshold": null
+    },
+    {
+      "id": "32343fc2-480b-4aa0-8872-a00063239863",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Hojas Blancas\",\"artist\":\"La Hora Exacta\",\"album\":\"Mind Games\",\"durationMs\":236000,\"isrc\":\"QZRP42441161\"}",
+      "candidate": "{\"title\":\"Hojas Blancas 1\",\"artist\":\"\",\"album\":\"[Primrose] - PRCD 138 - Sergio Lavia - Argentina\",\"durationMs\":222787,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/La Hora Exacta - Hojas Blancas.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.7029966809779968,
+      "threshold": null
+    },
+    {
+      "id": "f528e879-4708-4fcf-85c6-075b949a7957",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Amber Hour\",\"artist\":\"Assaf Spector, Gitkin, Van Goose\",\"album\":\"Amber Hour\",\"durationMs\":218461,\"isrc\":\"QZMER2568745\"}",
+      "candidate": "{\"title\":\"In the Amber Hour\",\"artist\":\"\",\"album\":\"Eon Isle: Sunset Mountain\",\"durationMs\":235680,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Assaf Spector, Gitkin, Van Goose - Amber Hour.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6920064642300631,
+      "threshold": null
+    },
+    {
+      "id": "021d9ca7-8b53-4883-a7b1-a470358a0393",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Rhythm Queen\",\"artist\":\"40 Thieves\",\"album\":\"The Sky Is Yours\",\"durationMs\":311760,\"isrc\":\"GB7RM1300040\"}",
+      "candidate": "{\"title\":\"57 Queen Of The Rhythm (X Tented Party Mix)\",\"artist\":\"\",\"album\":\"Queen Of The Rhythm\",\"durationMs\":302707,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/40 Thieves - Rhythm Queen.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6855337462386306,
+      "threshold": null
+    },
+    {
+      "id": "0b0b8078-8441-4564-b1ec-7182aa29dbba",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Killer\",\"artist\":\"litesleeper\",\"album\":\"Killer\",\"durationMs\":315154,\"isrc\":\"GXHG92505137\"}",
+      "candidate": "{\"title\":\"Killer\",\"artist\":\"\",\"album\":\"The Judas Table\",\"durationMs\":313887,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/litesleeper - Killer.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.8577358406772813,
+      "threshold": null
+    },
+    {
+      "id": "96f95288-ff7c-4af1-90a0-d177ebfab0fe",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Killer\",\"artist\":\"litesleeper\",\"album\":\"Killer\",\"durationMs\":315154,\"isrc\":\"GXHG92505137\"}",
+      "candidate": "{\"title\":\"killer\",\"artist\":\"\",\"album\":\"The Judas Table\",\"durationMs\":313887,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/litesleeper - Killer.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.8577358406772813,
+      "threshold": null
+    },
+    {
+      "id": "92941718-a82e-4f44-8ead-2cce0b43df7b",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"The Party - Acoustic\",\"artist\":\"Arms Akimbo\",\"album\":\"The Party (Acoustic)\",\"durationMs\":238260,\"isrc\":\"CA5KR2478171\"}",
+      "candidate": "{\"title\":\"The Party (Acoustic Version)\",\"artist\":\"\",\"album\":\"Religion, Revolution and Railways: The Complete Recordings\",\"durationMs\":213107,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Arms Akimbo - The Party - Acoustic.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Passed within 0.1 of threshold (score 0.56, threshold 0.50)\"}",
+      "score": 0.5625533680435115,
+      "threshold": null
+    },
+    {
+      "id": "b2205da3-a191-4ef9-87d1-e39afca355ae",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Hojas Blancas\",\"artist\":\"La Hora Exacta\",\"album\":\"Mind Games\",\"durationMs\":236000,\"isrc\":\"QZRP42441161\"}",
+      "candidate": "{\"title\":\"Hojas Blancas 1\",\"artist\":\"\",\"album\":\"[Primrose] - PRCD 138 - Sergio Lavia - Argentina\",\"durationMs\":222787,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/La Hora Exacta - Hojas Blancas.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.7029966809779968,
+      "threshold": null
+    },
+    {
+      "id": "439e2857-b8b2-49e5-89ca-5d67a8ee4327",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Amber Hour\",\"artist\":\"Assaf Spector, Gitkin, Van Goose\",\"album\":\"Amber Hour\",\"durationMs\":218461,\"isrc\":\"QZMER2568745\"}",
+      "candidate": "{\"title\":\"In the Amber Hour\",\"artist\":\"\",\"album\":\"Eon Isle: Sunset Mountain\",\"durationMs\":235680,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Assaf Spector, Gitkin, Van Goose - Amber Hour.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6920064642300631,
+      "threshold": null
+    },
+    {
+      "id": "f6a14a37-5aa3-4b9e-b093-7b2535d4d839",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Already Here\",\"artist\":\"BONAM\",\"album\":\"Already Here\",\"durationMs\":247272,\"isrc\":\"QM6MZ2521689\"}",
+      "candidate": "{\"title\":\"I’m Already There [MP3 320 kbps]\",\"artist\":\"\",\"album\":\"From There to Here: Greatest Hits\",\"durationMs\":253780,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/BONAM - Already Here.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.7384847975924038,
+      "threshold": null
+    },
+    {
+      "id": "4b558494-2366-4ff1-b093-b2411a10f087",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Mouth Shut\",\"artist\":\"Baby Said\",\"album\":\"Mouth Shut\",\"durationMs\":135317,\"isrc\":\"GBD7U2300633\"}",
+      "candidate": "{\"title\":\"Shut Your Mouth\",\"artist\":\"\",\"album\":\"Love Hate and Then There's You\",\"durationMs\":142547,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Baby Said - Mouth Shut.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.7039901201900781,
+      "threshold": null
+    },
+    {
+      "id": "2c917937-b0d3-456e-b16f-a32f1e2a27b7",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"No Power over Me\",\"artist\":\"Rayko, Fran Deeper\",\"album\":\"No Power over Me\",\"durationMs\":304695,\"isrc\":\"UKACT2230805\"}",
+      "candidate": "{\"title\":\"It's All Over Now, Baby Blue\",\"artist\":\"\",\"album\":\"Cat Power Sings Dylan: The 1966 Royal Albert Hall Concert\",\"durationMs\":310100,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/Unknown/Rayko, Fran Deeper - No Power over Me.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6006021380898251,
+      "threshold": null
+    },
+    {
+      "id": "ea80efc9-1f45-41c8-9277-a121cd517e54",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Vaccine\",\"artist\":\"Mike Cerda\",\"album\":\"Vaccine\",\"durationMs\":267790,\"isrc\":\"QZGLS2364524\"}",
+      "candidate": "{\"title\":\"Palace Vaccine\",\"artist\":\"\",\"album\":\"All Destructive Urges... Seem So Perfect\",\"durationMs\":265218,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/Unknown/Mike Cerda - Vaccine.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6846821905340004,
+      "threshold": null
+    },
+    {
+      "id": "770a909c-4810-4e7a-af6e-e8fff77498bc",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"All Eyes On This\",\"artist\":\"ittibitti\",\"album\":\"All Eyes On This\",\"durationMs\":163305,\"isrc\":\"QZHNC2577561\"}",
+      "candidate": "{\"title\":\"Her Eyes...So Inncocent\",\"artist\":\"\",\"album\":\"The Crow: Original Motion Picture Score\",\"durationMs\":166322,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/Unknown/ittibitti - All Eyes On This.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.6320420191975546,
+      "threshold": null
+    },
+    {
+      "id": "c0cf320c-4c49-4f3b-855d-290a318c3a43",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Pogo\",\"artist\":\"Skeleten\",\"album\":\"Pogo\",\"durationMs\":264512,\"isrc\":\"AUVWE2100928\"}",
+      "candidate": "{\"title\":\"Pogo\",\"artist\":\"\",\"album\":\"Neon Musik 16\",\"durationMs\":261818,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/Unknown/Skeleten - Pogo.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Winning candidate has unknown artist — matched on title/duration only\"}",
+      "score": 0.8506460916594589,
+      "threshold": null
+    },
+    {
+      "id": "80312fef-60cd-4bab-9527-1e5022002424",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"MY ADDICTION\",\"artist\":\"Alex Guesta\",\"durationMs\":0}",
+      "candidate": "{\"title\":\"My Addiction (Extended Mix)\",\"artist\":\"Alex Guesta\",\"album\":\"My Addiction\",\"durationMs\":221000}",
+      "score": 0.7058823529411764,
+      "threshold": null
+    },
+    {
+      "id": "b3dbad83-8cc4-408e-93df-75fbb6ea189b",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Rollerdisko (Original Mix) (Rare Wiri Records) 117\",\"artist\":\"Fran Deeper\",\"durationMs\":0}",
+      "candidate": "{\"title\":\"Rollerdisko (Original Mix)\",\"artist\":\"Fran Deeper\",\"album\":\"Best Originals of 2023\",\"durationMs\":402226}",
+      "score": 0.611764705882353,
+      "threshold": null
+    },
+    {
+      "id": "91ff553f-7b0f-4988-bfec-f317e8f1d295",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"More (feat. Elena Pitoulis)\",\"artist\":\"Jan Blomqvist\",\"durationMs\":0}",
+      "candidate": "{\"title\":\"More\",\"artist\":\"Jan Blomqvist\",\"album\":\"More\",\"durationMs\":216700}",
+      "score": 0.7058823529411764,
+      "threshold": null
+    },
+    {
+      "id": "421995c4-24b9-4c3d-b55c-1d244a89d7f5",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Fever (Original Mix)\",\"artist\":\"Joachim Pastor feat. Mischa\",\"durationMs\":0}",
+      "candidate": "{\"title\":\"Fever\",\"artist\":\"Joachim Pastor/Mischa\",\"album\":\"Fever\",\"durationMs\":213000}",
+      "score": 0.6529411764705881,
+      "threshold": null
+    },
+    {
+      "id": "7a2588fe-0bc1-4085-a5f9-581af4eb7a7f",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Spaceship: Earth\",\"artist\":\"Mop Mop, Anthony Joseph\",\"album\":\"Lunar Love\",\"durationMs\":358800,\"isrc\":\"DEEQ71607904\"}",
+      "candidate": "{\"title\":\"Heart of Hearts\",\"artist\":\"!!!\",\"album\":\"Myth Takes\",\"durationMs\":362978}",
+      "score": 0.5020069598623526,
+      "threshold": null
+    },
+    {
+      "id": "a8f1c822-601a-4880-bd9a-623a0378566f",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Rio's Dance\",\"artist\":\"Tigerhorse\",\"album\":\"Tigerhorse\",\"durationMs\":194509,\"isrc\":\"TCAHL2307165\"}",
+      "candidate": "{\"title\":\"You And Me\",\"artist\":\"Lifehouse\",\"album\":\"Throwback 00's\",\"durationMs\":195493}",
+      "score": 0.530053378375807,
+      "threshold": null
+    },
+    {
+      "id": "bf2600c0-accd-47bb-a4ae-d602ca3076b0",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Stallin'\",\"artist\":\"Betty Taylor\",\"album\":\"Stallin'\",\"durationMs\":265030,\"isrc\":\"AUGBT2216818\"}",
+      "candidate": "{\"title\":\"Betty Taylor - Stallin'\",\"artist\":\"\",\"album\":\"\",\"durationMs\":261813}",
+      "score": 0.5837896574518042,
+      "threshold": null
+    },
+    {
+      "id": "f97dee1f-14d6-414a-9cae-ed3e3c92689b",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Let's consume\",\"artist\":\"superserious\",\"album\":\"Seriously?\",\"durationMs\":163300,\"isrc\":\"ISB112101301\"}",
+      "candidate": "{\"title\":\"Tikhet - so unique\",\"artist\":\"\",\"album\":\"\",\"durationMs\":153733}",
+      "score": 0.5279156595244151,
+      "threshold": null
+    },
+    {
+      "id": "f1514bf2-abdf-487c-ab71-13914c457ed9",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Weapon of Choice - feat. Bootsy Collins - KiNK Remix\",\"artist\":\"Fatboy Slim, Bootsy Collins, Kink\",\"album\":\"Weapon of Choice (feat. Bootsy Collins - KiNK Remixes)\",\"durationMs\":327560,\"isrc\":\"GB5KW2101502\"}",
+      "candidate": "{\"title\":\"Praise You (Maribou State remix)\",\"artist\":\"Fatboy Slim\",\"album\":\"Praise You (Maribou State remix)\",\"durationMs\":343581}",
+      "score": 0.5040983833020869,
+      "threshold": null
+    },
+    {
+      "id": "d672bff6-83e4-41e0-80b8-9d1ad72ac8d5",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Rollerdisko (Original Mix) (Rare Wiri Records) 117\",\"artist\":\"Fran Deeper\",\"durationMs\":0}",
+      "candidate": "{\"title\":\"Mink & Shoes - Original Mix - Psychemagik, Navid Izadi\",\"artist\":\"\",\"album\":\"\",\"durationMs\":0}",
+      "score": 0.5832290362953692,
+      "threshold": null
+    },
+    {
+      "id": "aca0585f-ccdc-4f32-968a-588a4ed22fa7",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Dance On - Radio-Edit\",\"artist\":\"Valmer\",\"album\":\"Dance On\",\"durationMs\":162461,\"isrc\":\"DEH742509193\"}",
+      "candidate": "{\"title\":\"Karma Supra (Radio Edit)\",\"artist\":\"Hanne, Lore\",\"album\":\"Armada Deep House Selection Vol. 8\",\"durationMs\":164560}",
+      "score": 0.5262823329101225,
+      "threshold": null
+    },
+    {
+      "id": "59a174f5-41f0-4d6b-b931-4a9404002427",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"I'm Yours\",\"artist\":\"Miami Funk Machine\",\"album\":\"I'm Yours\",\"durationMs\":178669,\"isrc\":\"GBLFP2465129\"}",
+      "candidate": "{\"title\":\"I'm Yours\",\"artist\":\"Miami Funk Machine\",\"album\":\"\",\"durationMs\":219226}",
+      "score": 0.7058823529411764,
+      "threshold": null
+    },
+    {
+      "id": "b98ef69c-f635-4035-b628-fe041616f9f9",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Diamond\",\"artist\":\"Worries And Other Plants\",\"album\":\"Travel in Cycles\",\"durationMs\":226134,\"isrc\":\"CH6542414382\"}",
+      "candidate": "{\"title\":\"Seasons (Waiting on You)\",\"artist\":\"Future Islands\",\"album\":\"Singles\",\"durationMs\":226440}",
+      "score": 0.5001888911955004,
+      "threshold": null
+    },
+    {
+      "id": "310edb88-dbe4-483e-9d68-1cc05eee3f76",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"You Need...\",\"artist\":\"L¥O\",\"album\":\"You Need...\",\"durationMs\":181301,\"isrc\":\"US39N2615286\"}",
+      "candidate": "{\"title\":\"Young Men\",\"artist\":\"Weird Bloom\",\"album\":\"Glam & Glitter Vol 2\",\"durationMs\":195587}",
+      "score": 0.5611802069746852,
+      "threshold": null
+    },
+    {
+      "id": "ac2bf96d-0287-4f80-8123-9328f220efa2",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Love Me Right\",\"artist\":\"THEOS, Fleur De Mur\",\"album\":\"Love Me Right\",\"durationMs\":217634,\"isrc\":\"DEY472673586\"}",
+      "candidate": "{\"title\":\"Wrong Is Right\",\"artist\":\"Los Invaders\",\"album\":\"Wrong Is Right\",\"durationMs\":221375}",
+      "score": 0.5794673979021839,
+      "threshold": null
+    },
+    {
+      "id": "99141293-52c3-4f08-8f44-b3e10e192544",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Fade Away\",\"artist\":\"Eades\",\"album\":\"Fade Away\",\"durationMs\":183700,\"isrc\":\"USLZJ2426042\"}",
+      "candidate": "{\"title\":\"A Week Away\",\"artist\":\"Spearmint\",\"album\":\"A Week Away\",\"durationMs\":180827}",
+      "score": 0.5547121784996107,
+      "threshold": null
+    },
+    {
+      "id": "47a6ffec-88dc-4686-a434-55d3f4f71dad",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Origins (Instrumental)\",\"artist\":\"Yassin Keetan\",\"album\":\"Origins (Instrumental)\",\"durationMs\":188653,\"isrc\":\"FR9W12430216\"}",
+      "candidate": "{\"title\":\"The Doors_The Origins_09_Strange Days\",\"artist\":\"\",\"album\":\"The Origins\",\"durationMs\":189309,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Yassin Keetan - Origins (Instrumental).mp3\",\"verifyStatus\":\"failed\",\"verifyReason\":\"Audio identifies as \\\"The Doors - Strange Days\\\" (similarity 0.00)\",\"fingerprint\":{\"status\":\"contradicted\",\"recording\":{\"artist\":\"The Doors\",\"title\":\"Strange Days\"},\"detail\":\"Audio identifies as \\\"The Doors - Strange Days\\\" (similarity 0.00)\"}}",
+      "score": 0.6346284107343443,
+      "threshold": null
+    },
+    {
+      "id": "fe7c97db-6467-4ca6-8682-32008052475e",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Chapel Gold\",\"artist\":\"Consumables\",\"album\":\"Chapel Gold\",\"durationMs\":134168,\"isrc\":\"CBCDC2501901\"}",
+      "candidate": "{\"title\":\"Chapel Shootout (From _For a Few Dollars More_)\",\"artist\":\"\",\"album\":\"The Ecstasy of Gold - Ennio Morricone Masterpieces (The Complete Edition)\",\"durationMs\":136653,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Consumables - Chapel Gold.flac\",\"verifyStatus\":\"failed\",\"verifyReason\":\"Audio identifies as \\\"Ennio Morricone - Chapel Shootout (From \\\"For a Few Dollars More\\\")\\\" (similarity 0.35)\",\"fingerprint\":{\"status\":\"contradicted\",\"recording\":{\"artist\":\"Ennio Morricone\",\"title\":\"Chapel Shootout (From \\\"For a Few Dollars More\\\")\"},\"detail\":\"Audio identifies as \\\"Ennio Morricone - Chapel Shootout (From \\\"For a Few Dollars More\\\")\\\" (similarity 0.35)\"}}",
+      "score": 0.6962844133526582,
+      "threshold": null
+    },
+    {
+      "id": "38d13d64-6a77-4bf6-ae48-ebc0d859ff4a",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"What Is Jazz?\",\"artist\":\"Jdr, notdanilo\",\"album\":\"What Is Jazz?\",\"durationMs\":164000,\"isrc\":\"QZ5FN2611036\"}",
+      "candidate": "{\"title\":\"What Do You Want\",\"artist\":\"\",\"album\":\"Music IS\",\"durationMs\":163867,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP 26 Venue Quinto/Jdr, notdanilo - What Is Jazz.flac\",\"verifyStatus\":\"failed\",\"verifyReason\":\"Audio identifies as \\\"Bill Frisell - What Do You Want?\\\" (similarity 0.00)\",\"fingerprint\":{\"status\":\"contradicted\",\"recording\":{\"artist\":\"Bill Frisell\",\"title\":\"What Do You Want?\"},\"detail\":\"Audio identifies as \\\"Bill Frisell - What Do You Want?\\\" (similarity 0.00)\"}}",
+      "score": 0.6734963166022536,
+      "threshold": null
+    },
+    {
+      "id": "015c1174-6e00-436f-900f-6a8652a699b3",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"La mandanga\",\"artist\":\"Me Fritos and the Gimme Cheetos\",\"album\":\"Cuando haces Pop ya no haces Punk\",\"durationMs\":172000,\"isrc\":\"GBSMU5670729\"}",
+      "candidate": "{\"title\":\"12 La Mandanga\",\"artist\":\"\",\"album\":\"Éxitos De Carretera, Un Viaje De Canciones Y Olé\",\"durationMs\":164807,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Me Fritos and the Gimme Cheetos - La mandanga.mp3\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Filename matches but embedded tags disagree (tags: \\\"El Fary - La Mandanga\\\", score 0.00) — Lexicon reads the tags\",\"fingerprint\":{\"status\":\"inconclusive\",\"recording\":{\"artist\":\"El Fary\",\"title\":\"La mandanga\"},\"detail\":\"Ambiguous similarity 0.59\"}}",
+      "score": 0.7440253954949898,
+      "threshold": null
+    },
+    {
+      "id": "ebfa1deb-33f3-43d5-8252-23e6e138c5c2",
+      "label": "false_positive",
+      "context": "post-download",
+      "expected": "{\"title\":\"Yo quiero bailar\",\"artist\":\"Me Fritos and the Gimme Cheetos\",\"album\":\"Radio Fritanga\",\"durationMs\":82290,\"isrc\":\"GBSMU5642560\"}",
+      "candidate": "{\"title\":\"Yo quiero bailar\",\"artist\":\"\",\"album\":\"De Après Skihut 7\",\"durationMs\":80000,\"filePath\":\"/Users/xabier/Music/Lexicon/Incoming/DJP Liked 2601-Back/Me Fritos and the Gimme Cheetos - Yo quiero bailar.flac\",\"verifyStatus\":\"suspect\",\"verifyReason\":\"Filename matches but embedded tags disagree (tags: \\\"Sonia & Selena - Yo quiero bailar\\\", score 0.00) — Lexicon reads the tags\",\"fingerprint\":{\"status\":\"inconclusive\",\"recording\":{\"artist\":\"Sonia y Selena\",\"title\":\"Yo Quiero Bailar\"},\"detail\":\"Ambiguous similarity 0.64\"}}",
+      "score": 0.8529095433695015,
+      "threshold": null
+    },
+    {
+      "id": "34aae8a3-7f07-41fa-b877-8fb5abd85462",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"A Little Higher\",\"artist\":\"Tube & Berger\",\"album\":\"A Little Higher\",\"durationMs\":183007,\"isrc\":\"DEW872506057\"}",
+      "candidate": "{\"title\":\"A Little Higher (Extended Mix)\",\"artist\":\"Tube & Berger\",\"album\":\"A Little Higher\",\"durationMs\":236250}",
+      "score": 0.75,
+      "threshold": null
+    },
+    {
+      "id": "bcd60e30-085d-4e62-8843-785c31a638d1",
+      "label": "confirmed_good",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Stardust - Music Sounds Better with You\",\"artist\":\"Stardust\",\"durationMs\":0}",
+      "candidate": "{\"title\":\"Music Sounds Better With You [Radio Edit]\",\"artist\":\"Stardust\",\"album\":\"Music Sounds Better With You [CD Single]\",\"durationMs\":264960}",
+      "score": 0.7941176470588235,
+      "threshold": null
+    },
+    {
+      "id": "a1e0e0b8-4483-45e7-9ede-35371a92059a",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Bon Bon - Confidence Man Remix\",\"artist\":\"Fcukers, Confidence Man\",\"album\":\"Bon Bon (Confidence Man Remix)\",\"durationMs\":232835,\"isrc\":\"GBCFB2401225\"}",
+      "candidate": "{\"title\":\"Bon Bon\",\"artist\":\"Fcukers\",\"album\":\"Baggy$$\",\"durationMs\":210133}",
+      "score": 0.6511429077208807,
+      "threshold": null
+    },
+    {
+      "id": "58de9c54-b09b-4596-8f3a-f90dbd14c498",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Got To Release\",\"artist\":\"Junior Sanchez, Darlene McCoy\",\"album\":\"Got To Release\",\"durationMs\":195692,\"isrc\":\"GBKQU2619917\"}",
+      "candidate": "{\"title\":\"Got To Be Mine\",\"artist\":\"Vulfmon & Evangeline\",\"album\":\"Dot\",\"durationMs\":188114}",
+      "score": 0.518261234688476,
+      "threshold": null
+    },
+    {
+      "id": "88d305fe-f724-4e3f-824d-eb82a0fa3d8f",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Love Me Right\",\"artist\":\"THEOS, Fleur De Mur\",\"album\":\"Love Me Right\",\"durationMs\":217634,\"isrc\":\"DEY472673586\"}",
+      "candidate": "{\"title\":\"Overnight\",\"artist\":\"Parcels\",\"album\":\"Overnight\",\"durationMs\":219603}",
+      "score": 0.5214373741724829,
+      "threshold": null
+    },
+    {
+      "id": "0b8d20ff-3ded-4918-9ea3-90d674314a01",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"I Wanna Be Adored\",\"artist\":\"The Stone Roses\",\"album\":\"Stone Roses\",\"durationMs\":292040,\"isrc\":\"GBAHJ9500039\"}",
+      "candidate": "{\"title\":\"I wanna be your dog\",\"artist\":\"Dakar & Grinser\",\"album\":\"An elektion of elektrifying elektro pop\",\"durationMs\":303000}",
+      "score": 0.5152170954044347,
+      "threshold": null
+    },
+    {
+      "id": "158b689a-cc29-44d8-be38-60cd215f9826",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"The Busker\",\"artist\":\"Adam Ben Ezra\",\"album\":\"Can't Stop Running\",\"durationMs\":249386,\"isrc\":\"IL6191500072\"}",
+      "candidate": "{\"title\":\"The Cure (Extended Mix) (Mixed)\",\"artist\":\"Blond:ish, KeeQ, Chloé Paige\",\"album\":\"Defected In The House Ibiza 2025 (DJ Mix)\",\"durationMs\":246480}",
+      "score": 0.517539870557192,
+      "threshold": null
+    },
+    {
+      "id": "6b9253e1-2b93-4cea-a510-edd2a5b12faf",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"These Days\",\"artist\":\"NEIL FRANCES\",\"album\":\"These Days\",\"durationMs\":233454,\"isrc\":\"US3DF1800318\"}",
+      "candidate": "{\"title\":\"These Days\",\"artist\":\"Nico\",\"album\":\"Chelsea Girl\",\"durationMs\":213346}",
+      "score": 0.5503134793993283,
+      "threshold": null
+    },
+    {
+      "id": "37ed084d-1e1a-46eb-bdc6-a5185108c4d9",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"I'm Yours\",\"artist\":\"Miami Funk Machine\",\"album\":\"I'm Yours\",\"durationMs\":178669,\"isrc\":\"GBLFP2465129\"}",
+      "candidate": "{\"title\":\"I'm Yours\",\"artist\":\"Angus & Julia Stone\",\"album\":\"Hollywood\",\"durationMs\":175467}",
+      "score": 0.6293777749905567,
+      "threshold": null
+    },
+    {
+      "id": "bd7a03cd-3bfa-47cd-99d8-4b7cfa8c1b98",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Love At First Sight\",\"artist\":\"the impliers\",\"album\":\"Love At First Sight\",\"durationMs\":206366,\"isrc\":\"QZTNP2300003\"}",
+      "candidate": "{\"title\":\"Love At First Sight\",\"artist\":\"R Webb & Liz\",\"album\":\"Black Ark Music 1973 - 1980\",\"durationMs\":206449}",
+      "score": 0.5799636189469844,
+      "threshold": null
+    },
+    {
+      "id": "513746bd-981f-4ae3-9296-1a289e751cee",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Closer to the Sun\",\"artist\":\"Marcus Cito, Thaïs Sala\",\"album\":\"Closer to the Sun\",\"durationMs\":203858,\"isrc\":\"DEH742535127\"}",
+      "candidate": "{\"title\":\"Closer to the Sun\",\"artist\":\"Certain General\",\"album\":\"Invisible New York\",\"durationMs\":203600}",
+      "score": 0.6346491020508317,
+      "threshold": null
+    },
+    {
+      "id": "87690a5a-76cc-45d6-a70f-3a63f4ec3a88",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Porcelain\",\"artist\":\"Schur\",\"album\":\"Porcelain\",\"durationMs\":176017,\"isrc\":\"QT46V2500004\"}",
+      "candidate": "{\"title\":\"Porcelain\",\"artist\":\"Red Hot Chili Peppers\",\"album\":\"Californication\",\"durationMs\":169333}",
+      "score": 0.616565798806296,
+      "threshold": null
+    },
+    {
+      "id": "f70beab9-0794-4f0b-89f2-6e2520224883",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"At the Door\",\"artist\":\"ILYICH, Takuya Nakamura\",\"album\":\"At the Door\",\"durationMs\":122762,\"isrc\":\"USL4Q2389509\"}",
+      "candidate": "{\"title\":\"At The Door\",\"artist\":\"Lil Pump\",\"album\":\"The Lil Pump Tape\",\"durationMs\":123455}",
+      "score": 0.6349511529954789,
+      "threshold": null
+    },
+    {
+      "id": "f860d858-bdd3-4b71-ab5c-385f2dc20700",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Love Will Tear Us Apart - 2020 Remaster\",\"artist\":\"Joy Division\",\"album\":\"Love Will Tear Us Apart\",\"durationMs\":208453,\"isrc\":\"GBAHT2000137\"}",
+      "candidate": "{\"title\":\"Love Will Tear Us Apart (Tensnake Remix)\",\"artist\":\"R Plus\",\"album\":\"Love Will Tear Us Apart\",\"durationMs\":220776}",
+      "score": 0.6841838007130385,
+      "threshold": null
+    },
+    {
+      "id": "848ba421-d37d-465a-ab5c-d7f8b8f6192f",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Dead Man's Bones\",\"artist\":\"Howlin Jackson\",\"album\":\"Dead Man's Bones\",\"durationMs\":256000,\"isrc\":\"QZZ7N2525772\"}",
+      "candidate": "{\"title\":\"Deadbeat Gospel\",\"artist\":\"Barry Can’t Swim, somedeadbeat\",\"album\":\"\",\"durationMs\":254792}",
+      "score": 0.5068671877185345,
+      "threshold": null
+    },
+    {
+      "id": "ff3225b9-91d8-4bbf-a94a-ba09978de36a",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Blues\",\"artist\":\"Terry Callier\",\"album\":\"The Chess/Cadet Singles...Plus!\",\"durationMs\":178200,\"isrc\":\"USMC10400781\"}",
+      "candidate": "{\"title\":\"blue moon\",\"artist\":\"flora martinez & jose reinoso\",\"album\":\"\",\"durationMs\":180036}",
+      "score": 0.514838633527116,
+      "threshold": null
+    },
+    {
+      "id": "a49a78b6-5a27-475b-8d86-53485ed43449",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"The Thrill Is Gone\",\"artist\":\"B.B. King, Tracy Chapman\",\"album\":\"Deuces Wild\",\"durationMs\":301133,\"isrc\":\"USMC19756800\"}",
+      "candidate": "{\"title\":\"The End of a Gun\",\"artist\":\"GHOSTWOMAN\",\"album\":\"\",\"durationMs\":299328}",
+      "score": 0.5138666304994991,
+      "threshold": null
+    },
+    {
+      "id": "7de06fa7-e8d4-435f-ac9c-2ff00d3b225d",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Get On Up - Radio Edit\",\"artist\":\"Moon Boots, Pinto (NYC)\",\"album\":\"Get On Up (Radio Edit)\",\"durationMs\":241640,\"isrc\":\"FR59R2682843\"}",
+      "candidate": "{\"title\":\"Get Up\",\"artist\":\"Young Fathers\",\"album\":\"Dead\",\"durationMs\":231120}",
+      "score": 0.5805863294961222,
+      "threshold": null
+    },
+    {
+      "id": "c8653aac-d096-4d06-9162-25a540473514",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Dance On - Radio-Edit\",\"artist\":\"Valmer\",\"album\":\"Dance On\",\"durationMs\":162461,\"isrc\":\"DEH742509193\"}",
+      "candidate": "{\"title\":\"Pushing On (Radio Edit)\",\"artist\":\"Oliver Dollar, Jimi Jules\",\"album\":\"Pushing On (Radio Edit)\",\"durationMs\":163387}",
+      "score": 0.5057871227716821,
+      "threshold": null
+    },
+    {
+      "id": "744f91ff-3d62-4674-94ed-b6421f0adecc",
+      "label": "false_positive",
+      "context": "lexicon",
+      "expected": "{\"title\":\"Juarez\",\"artist\":\"Native Sun\",\"album\":\"Juarez\",\"durationMs\":192544,\"isrc\":\"QM5BK1900321\"}",
+      "candidate": "{\"title\":\"Juarez\",\"artist\":\"The Nude Party\",\"album\":\"Look Who's Back\",\"durationMs\":198446}",
+      "score": 0.5581849137526004,
+      "threshold": null
     }
   ],
   "pinnedFalsePositiveIds": [
-    "129744c7-763c-405f-92cb-0fbee8ec00d7",
-    "8df7f635-9c4d-401d-bb3a-f5fe1cafbe6f",
-    "722bfedb-b3d4-4ca7-b391-80b0d540dfe9",
-    "8f8e6237-0a36-4e8d-88c4-d72842908488",
-    "612f5b18-eac6-4603-8436-54b4cb99845d",
-    "27f93edd-7a82-40ae-8a7e-39a8e8272d30",
-    "d0fab648-9e1c-4497-873c-e59ea51b7564",
-    "d3cd6cab-5e79-42a1-9e98-4bb2c06f6bdb",
-    "ee485dd5-5f34-470d-babb-e929daefaf20",
-    "5c782cb5-e3d2-49fc-a427-51cd19f8619f",
-    "b1bd18ca-69c2-40a5-9992-75eca812869c",
-    "ed9d043f-bbb9-48f3-af47-b1cf6574cc6f",
-    "441070e5-79d0-4d70-a953-794585498488",
-    "273f8c99-d7ec-4977-88da-e5b018801245",
-    "b1b5d2bc-af6c-4c4e-8400-ea3106e936ae",
-    "ced4d59f-a680-47e3-a4ea-2dc154e0cc35",
-    "285d0c32-104a-4549-bbc6-4692ea75e370",
-    "b61541d4-8044-4e35-bab3-fcef48b6680f",
-    "d119f2c7-d552-4645-b867-21ae31558125",
-    "922dfc0b-487c-4b6b-a40d-cc79b3868f1b",
-    "8c7b0605-fbd9-44ba-8d85-81585dd7b814",
-    "dd120cb2-1a4a-401a-b58b-dad976413325",
-    "2da20a7c-8559-4417-a558-61641d13219e",
-    "a2d38083-cc1e-456f-81b6-cf124b90f59d",
-    "cc275b04-086c-4bc8-ae73-2a584e9b023a",
-    "78196cc1-988b-49f8-8315-bf23e29a5c86",
-    "9791a44b-3144-4e36-9e44-92e5475f2828",
-    "853be08b-9a35-4128-88d3-08358bc0432c",
-    "aa266643-1570-465e-a519-eb409a61f9c8",
-    "d85c6528-ff96-457a-9f1c-09bb461877c6",
-    "033fdea9-f212-4230-ad36-f8cf5f81b61c",
-    "5ec173b9-d2d3-4d1f-9339-179c8f916445",
-    "ea00522c-44c2-490c-86c5-2491778b43ea",
-    "4b901361-6129-4bb3-96ea-6a0f3003b558",
-    "9daf04a1-56cc-4844-9ef8-6764f8f3afb9",
-    "c2b2e35f-e906-46bb-aa7c-8a64f8697b3a",
-    "d37680b8-ee9a-4d0a-bf83-5af5210460ec",
-    "74d5e07b-cf01-4597-84f1-75661144cd2f",
-    "07a01b10-be1a-4cf8-a0c6-36763ef60e79",
-    "95d59042-849d-4c62-b3d3-c632f933bc1e",
-    "6447f615-e0e4-4630-a23f-c78dfdd2402c",
-    "f95ee273-5143-43f7-873f-af2f19a7238e",
-    "dd36c76b-feba-4d3c-8924-60e76a532c79",
-    "95d8111d-b099-484c-b83f-7af306e2bcc5",
-    "b6847a35-22a3-4752-815a-71d4e39dd42c",
-    "ee5e798d-c802-4acc-8e0e-b2d00212ee50",
-    "edd72358-1ded-4453-bc4e-0ed2fa03a725",
-    "7c4baae6-fab5-4c7b-8713-3d7e000b90cf",
-    "4ace49d3-473b-4dee-b5b5-561a7dfedca8",
-    "0d597433-808e-47f4-bb25-c85224896951",
-    "98446bf9-7131-4cff-8431-b4a04c281c4d",
-    "41520609-14d3-4645-a8f4-73da44a080fc",
-    "90af5747-3c10-44d0-8455-58cb77a3c52e",
-    "ec199fa7-73bf-4ede-80ca-18a10b78d12d",
-    "b82bc1d3-aeb7-4407-ab92-e5dcfeade0a7",
-    "d98ae5f8-3c6d-421b-8ad0-f453476c184b",
-    "32359216-fb72-4ab8-a3ee-56bf38d14543",
-    "a228d899-8ec9-4d6c-9579-4f11fb345e35",
-    "8fbde428-7043-49f0-8248-163c4a3d5f71",
-    "927b98e3-b0b9-4bb5-8a0e-a554a741bf5b",
-    "92cb49b2-9c05-420f-9abf-853912661291",
-    "86f6defa-36c8-4294-b792-a1637ee89a52",
-    "bea5b94b-1624-4b40-9d02-6ceac00e65eb",
-    "fb141d85-ccbc-4ba1-b564-10c5dc95026d",
-    "be65a368-7743-45db-8635-2e1e213c8565",
-    "592b2c68-e29a-4f76-8c17-8ee6e57f2e37"
+    "62369804-6ffd-422b-afc9-e2b69978211f",
+    "758de664-4a43-40ec-bb8a-d6af9b6a9c12",
+    "924654bd-3297-47fd-97b3-746b43591ed5",
+    "cb4f93e5-45f3-43ff-8a25-5e9587e0fddb",
+    "2141539a-86f4-4d55-a0e7-e0f63abd6e6d",
+    "f5433317-3a3e-4714-b52b-89841a0171a5",
+    "44b7875a-e49b-4a17-857f-a5248f876f13",
+    "9a5a7c72-b020-4aa3-872c-393acb87348d",
+    "66152fcc-647d-4685-838a-0060bc97ba8e",
+    "77c15cc5-1932-4907-8be4-6cfdc689adac",
+    "2bb30d41-7dff-4fdb-8bde-de00885bb798",
+    "04dd408c-5b17-4230-87ce-34b34a9952b3",
+    "d88923d7-fd23-4152-b07f-c686c571b421",
+    "4cc77f1c-f83f-4586-b908-19455c513c70",
+    "6609fb4b-65ce-4b31-bd62-2787f2c8ad14",
+    "2c3393e6-47fe-4756-bc09-662c6b9d6695",
+    "46f7798d-7bda-44f7-a529-c519ee9524f2",
+    "3bc3ecf2-0ff9-40c2-96db-5f5e9ebe1566",
+    "a088feb3-57eb-48c4-891e-8a1f98f50e10",
+    "da833562-ec99-478d-84d1-baf826531e49",
+    "ac00226a-2cc0-4bd1-afee-5deec46a95af",
+    "55ed7cc1-2c1e-4161-a745-45e0536ced22",
+    "5d817552-c681-4d13-8fff-c1e7b3a46fed",
+    "0bcf24ff-5aa9-49af-bf35-cdb498b09594",
+    "6a0ce023-1eb9-47c3-b3c8-1d2aa10283dc",
+    "643b8e0f-2c19-4f53-8a2e-3c4ecd9b90da",
+    "6db937b6-04a7-4411-b44e-88ebe8ec7430",
+    "b7059171-091d-453f-a723-2b58bb965089",
+    "4d633c34-e99d-4708-aa27-5afb91b27ef5",
+    "dd278741-940a-4094-89ae-d354efe0dc1c",
+    "0268e166-2c81-4ea2-b7b7-186629117881",
+    "ecaf90d7-dd56-4d7c-abd6-031ed1a1be1a",
+    "589b2088-61bd-4e9a-a57a-74cc8db46d75",
+    "1058b3dd-48db-4d8b-bc4d-304436d34585",
+    "8cb3abdb-68da-45a8-87b7-e0b408403801",
+    "ab27c403-5dcb-45a8-9977-87e043f401cb",
+    "c0538806-3ddc-41cc-ac2b-f83412ae488c",
+    "bc96fd86-fa39-485e-ac36-2043d28fcada",
+    "bd1f7787-9c4b-4ef7-ab83-ad4f43502624",
+    "8a33f336-d0b0-428f-95c4-4ce57b67030e",
+    "b7ed1117-f163-4e23-8f6b-b3f18a12da92",
+    "58360dff-be30-4cf2-8942-595f79ed5b1f",
+    "279c1851-6693-4210-b873-80df0734835d",
+    "201c7783-9b5b-4b4b-8a92-a48086c4b896",
+    "2d28df52-789a-4b0c-b54f-5fc5e0f4e9b5",
+    "1d6b23ae-ec52-4f7f-8029-df1964a713df",
+    "97029a90-2859-45fe-8182-72e49d29e875",
+    "ac865399-5f4f-48a0-a200-37eafd43466f",
+    "acb35e3e-bdce-4449-b024-860d03d55b08",
+    "5f6c669c-b37b-40ee-88e4-c6eec3c14392",
+    "44d28f40-d1e7-4fb0-9b88-fd3d14b0b182",
+    "20d79491-ae37-491e-9a2f-1d227ba64fff",
+    "2f40adbb-4fc6-45b9-aca9-efeeb6094f2e",
+    "7f1b0d16-5cdc-4966-aac7-ca1373d90520",
+    "b4467d77-3913-4b3b-bcf3-0eec7ef095b0",
+    "d70f42c0-a620-49f2-8e78-fdf544f8ac63",
+    "2901608d-ff6d-4e87-82d8-4e6cba1023ee",
+    "0abae72e-04ee-46f0-bc14-889df6841680",
+    "66465a30-d3e1-4846-badc-0bc5fce311fa",
+    "86330ead-03b5-4a83-a7b2-993747700b07",
+    "af28a8fd-1335-4878-a835-bad0299c3129",
+    "91b2dc43-7f8c-4ccb-8993-d629395884f5",
+    "c877783d-9bab-4df1-a7b9-320115791169",
+    "cee8e702-2b50-418f-b8f1-fcdc34e9eff5",
+    "96ba09b4-d9c6-403a-9548-efa93c5b4a5a",
+    "bdbfa28a-809d-41ba-8eed-b9033363c279",
+    "e5d5aff1-5fb6-42d2-a7d6-faa13b3cd2e6",
+    "06a65afe-1be5-4d00-8b29-da62133985ae",
+    "a64642fc-dc3c-42f4-82d4-34c1cd1bffdf",
+    "d2d9e876-4880-4ffa-b1e0-a607bcfb1856",
+    "c7dd42fe-375c-42fa-823f-6b9c0f048047",
+    "5a2ed9d3-1825-4a44-b23c-fe9e5433d0b8",
+    "3701ee8c-d156-4d5a-a0eb-89892f941d13",
+    "836dd391-e6f3-41bb-9f8f-259f1e74bc13",
+    "6b35a2c0-94f9-4d9f-a1d4-3e0e53bc8ccc",
+    "ce172f30-5299-4437-a36e-ec80efc13518",
+    "2f54ad0a-6642-454a-9687-50be3a5f60e2",
+    "569d330f-27d7-4f03-b819-37aabf07ac61",
+    "16678011-f44e-4b81-b0a3-ff589b0f865d",
+    "88f6b582-3932-461a-a487-8394929b239a",
+    "06c0925d-d85b-476b-a226-b583200f88ec",
+    "58eb0b03-16e3-4c37-9278-5cb2e0c0ea72",
+    "7140d07e-ff3c-44f0-9690-ca454839f5a2",
+    "903a7db1-46f8-4c8f-ac1e-87125770c8ff",
+    "34e1483a-6615-436e-b5b6-d210f196bd3a",
+    "152a3a13-3a89-481d-864e-666be5e9d1a2",
+    "851a3f6b-bd2d-4a0a-8b4a-da2c788bb583",
+    "224a3a8c-4c69-4663-8098-35de21a2786b",
+    "b89a0cfd-cd80-40dd-b865-54bf044ac7b6",
+    "df04d047-78c0-4b59-aab7-de70f42e4111",
+    "1610e24a-6c97-444a-8284-7ce3421c7ab9",
+    "62626f4c-0a28-433f-8b21-2a9e5750e1e2",
+    "b18677bb-19a4-456a-819e-725308840625",
+    "eae163e3-2174-44cc-ab79-e41b52a977ef",
+    "a9b05762-7a09-4dc9-b9ce-cda0d2b00250",
+    "3d183551-0899-41b8-8d98-0635d012b74e",
+    "5129c440-5a48-476a-ac6a-77b78a173e59",
+    "af8c7bc6-f38f-4d1c-be99-50a3bbca2e14",
+    "1703f62e-50a2-48aa-8b26-c24ec33f9c03",
+    "a7bfc331-3195-437a-aab8-7469a9eab397",
+    "896de74a-6085-4237-abd1-ca6e64039f1b",
+    "7fa461e6-6135-47c0-b7dc-1cfa5871f88d",
+    "a54aed5f-07c9-4e7c-b75b-391cf4d6e2a9",
+    "77163537-8dd3-4506-8c72-cb3f03b3ff06",
+    "1945b1f6-e153-4018-aa9d-e0db4e6838b6",
+    "891d089a-3fed-409f-9d2c-a7762290e90b",
+    "71151ded-b37a-4a6b-aeb7-7a424d654f5e",
+    "21dbc45a-05b9-47ea-aeea-b93ebb8522b0",
+    "b98ef69c-f635-4035-b628-fe041616f9f9",
+    "ac2bf96d-0287-4f80-8123-9328f220efa2",
+    "99141293-52c3-4f08-8f44-b3e10e192544",
+    "58de9c54-b09b-4596-8f3a-f90dbd14c498",
+    "88d305fe-f724-4e3f-824d-eb82a0fa3d8f",
+    "0b8d20ff-3ded-4918-9ea3-90d674314a01",
+    "158b689a-cc29-44d8-be38-60cd215f9826",
+    "6b9253e1-2b93-4cea-a510-edd2a5b12faf",
+    "37ed084d-1e1a-46eb-bdc6-a5185108c4d9",
+    "bd7a03cd-3bfa-47cd-99d8-4b7cfa8c1b98",
+    "513746bd-981f-4ae3-9296-1a289e751cee",
+    "87690a5a-76cc-45d6-a70f-3a63f4ec3a88",
+    "f70beab9-0794-4f0b-89f2-6e2520224883",
+    "f860d858-bdd3-4b71-ab5c-385f2dc20700",
+    "848ba421-d37d-465a-ab5c-d7f8b8f6192f",
+    "ff3225b9-91d8-4bbf-a94a-ba09978de36a",
+    "a49a78b6-5a27-475b-8d86-53485ed43449",
+    "7de06fa7-e8d4-435f-ac9c-2ff00d3b225d",
+    "c8653aac-d096-4d06-9162-25a540473514",
+    "744f91ff-3d62-4674-94ed-b6421f0adecc"
   ],
-  "pinnedConfirmedGoodIds": []
+  "pinnedConfirmedGoodIds": [
+    "f98d092c-bb40-4ce0-b9e2-73663dbb0394",
+    "c95f55f6-a21b-4cb0-aa96-e4b64dc584e3",
+    "486bb7ef-5554-4e6e-8faf-12471015762b",
+    "ba413c80-80ff-487b-85ff-71b13ff3b909",
+    "db90ead5-dc28-41a9-86dc-d4a73c123a61",
+    "538a181c-a5f8-40d7-a5d8-bdbfb57d5125",
+    "f22a6d29-c7a1-4381-be69-aca6ce05ea43",
+    "fe9b359d-0d05-4460-a44f-d08c4d243f5e",
+    "1e4439fc-23fd-45dd-bf7e-37b2e397cdc4",
+    "6e6879b9-8c6f-45e6-b5c9-5c739ab58234",
+    "f85aa932-d258-4c86-928c-e8be5f92737c",
+    "a7a13ddc-2a32-4e7d-8f90-d5089057ad59",
+    "7c2a58df-2eda-43a4-8e54-126d77240ae7",
+    "043e541a-f627-4e61-9d22-6e7d84f5fc77",
+    "741698ad-4360-48d5-851c-ac84ce8b2de8",
+    "2d99eeb8-0c47-4cfa-af6b-9b330e3c2444",
+    "d66a4ec3-4ffc-4276-8bb2-85be1ab3b7ff",
+    "65f76e82-c8b8-477a-a501-82105062c73e",
+    "36c934d0-ae92-4066-95f8-a05bd1093d3a",
+    "261da3cb-9ccc-4239-8765-b0ffe5eebc60",
+    "1cc306c1-1401-4bbb-b7be-1a90101180de",
+    "aab7ba73-cd00-4cac-b6e7-ddb15c5ffedd",
+    "89c6efb4-1fd7-463d-8da1-35a8a628260c",
+    "c05dd1e7-040f-458b-b780-f7c40ba97450",
+    "0d0f22c7-8fa2-4b60-810c-7334685664e7",
+    "fc586062-5a2e-4660-9ba6-8522023485de",
+    "c5f2747e-46a4-4ab8-be3f-fc084fdd08b7",
+    "005d285a-1a47-47e9-a1ed-a19d76ba7b9a",
+    "6980939c-5f60-4f1e-9621-27c65089c179",
+    "061b69b7-cb0b-4041-bf48-ad44db33b054",
+    "fbcbf7c0-fd99-4c84-872b-b2415dc5a168",
+    "23a6af8b-ae91-440f-bb51-91523fc41e35",
+    "1109d465-0f8d-44f9-a83f-c0b4c0b033a0",
+    "5287bacb-faa9-4e35-ac61-3b8afdca26d5",
+    "5c6acec5-ee3c-4fba-b279-474f529520b2",
+    "8a4ec992-eaa4-4f54-abad-189d540c194c",
+    "7ef0d31a-1595-4187-a2f5-675b3f2b8d67",
+    "f2543827-c5ee-45d5-8147-40f8b1cd3001",
+    "c747086e-1e13-4f0c-b8df-d87461d0b9e2",
+    "9ddb53c9-dff4-4d82-93bf-19006caa768d",
+    "3595e33f-3a0c-4d3b-9c8d-61e3bd689121",
+    "682cfeeb-5c55-496b-b7c1-716a10bfe016",
+    "ed3b0768-acca-4a88-8795-8cdc92749ffc",
+    "7f2834c3-b5d0-4a85-af0c-7f385031bd05",
+    "388082f5-9092-4c43-b5d1-f53f011c1cb7",
+    "d523d65e-6403-4187-88ed-636f457421b4",
+    "75daa4c1-a7cd-4a0e-8fb4-1147913525db",
+    "176396dc-95c1-4c5e-bcf8-4bc161abcb6b",
+    "67ea87d1-75b4-49a3-bd29-c6717f9d457f",
+    "55d55ba0-70e6-44b5-b55d-8e313478501a",
+    "2fdf3f63-2ed0-4721-b8d0-7d3a5c63d39e",
+    "9a335850-6727-4e0b-8d41-d5e31f191fdd",
+    "e0597852-cae1-423c-9a82-366f7faa238b",
+    "34aae8a3-7f07-41fa-b877-8fb5abd85462",
+    "bcd60e30-085d-4e62-8843-785c31a638d1"
+  ]
 }

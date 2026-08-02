@@ -65,6 +65,14 @@ export interface MatchingConfig {
    * search/download is queued until a human rejects the near-miss.
    */
   nearMissThreshold?: number;
+  /**
+   * Below this artist-similarity score (with both artists known), a
+   * candidate is gated out of Lexicon matching regardless of title
+   * agreement — an exact title match can't rescue an unrelated artist
+   * (bg63). Soulseek/post-download matchers already hardcode 0.3 for this;
+   * Lexicon matching had no gate at all until bg63.
+   */
+  artistRejectThreshold?: number;
   lexiconWeights: MatchingWeights;
   soulseekWeights: MatchingWeights;
 }
@@ -166,6 +174,7 @@ const defaults: Config = {
     reviewThreshold: 0.7,
     notFoundThreshold: 0.65,
     nearMissThreshold: 0.5,
+    artistRejectThreshold: 0.3,
     lexiconWeights: { title: 0.3, artist: 0.3, album: 0.15, duration: 0.25 },
     soulseekWeights: { title: 0.3, artist: 0.25, album: 0.1, duration: 0.35 },
   },
