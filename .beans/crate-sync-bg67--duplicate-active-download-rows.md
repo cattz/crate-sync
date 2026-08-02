@@ -1,0 +1,53 @@
+---
+# crate-sync-bg67
+title: "Duplicate active download rows for the same track+playlist"
+status: proposed
+type: bug
+priority: normal
+created_at: 2026-08-03T00:00:00Z
+updated_at: 2026-08-03T00:00:00Z
+---
+
+## Problem
+
+Found via `mise run health:check`'s dedup-regression check (flags any
+track+playlist pair with more than one non-terminal `downloads` row — should
+never happen given the dedup logic in `src/jobs/handlers/download.ts`).
+
+Two live examples as of 2026-08-03:
+
+```
+track 798795ab-f807-4057-8270-ba46c0ca4212 / playlist ...
+  7e8ed694-ced2-42e1-b66d-bb0c9becedde: wishlisted
+  fa97eeea-3749-4e1e-9179-0b04f84dd0d8: wishlisted
+  → two separate wishlisted rows for the same track+playlist
+
+track 848e2e4f-0a21-48a5-aac1-cd39eded9194 (Danny Playamaqui - 479², "33. Nutrias") / playlist ...
+  3e2f5a44-b103-4d63-adff-888961278087: downloading (stuck ~35k min — also one of the bg64 validation-loop files)
+  8f406907-66bb-4fca-b204-fb36f68f53a4: wishlisted
+  → an active (stuck) downloading row AND a separate wishlisted row for the same track
+```
+
+`handleDownload` (`src/jobs/handlers/download.ts:110-130`) is supposed to
+reuse an existing non-`done` row for the same `trackId`+`playlistId` instead
+of inserting a new one, but `wishlist-run.ts`'s add-to-wishlist path (and/or
+`search.ts`'s original wishlist-insert path, per the note in
+`.claude/plans`/exploration that this logic is duplicated in two places)
+doesn't appear to check for an existing active row before inserting a new
+wishlisted one.
+
+## Fix direction
+
+Wishlist creation (wherever it currently lives — `search.ts` and/or
+`wishlist-run.ts`) should look up any existing non-terminal `downloads` row
+for the same `trackId`+`playlistId` first and reuse/update it instead of
+inserting a new row, the same way `handleDownload` already does.
+
+## Key files
+
+- `src/jobs/handlers/download.ts:110-130` — the reuse pattern to mirror
+- `src/jobs/handlers/search.ts` — original wishlist-insert path
+- `src/jobs/handlers/wishlist-run.ts` — retry engine, also inserts/updates wishlist rows
+- `scripts/health-check.ts` — "Downloads pipeline" section flags recurrences
+  of this as `[CRITICAL] N track/playlist pair(s) have multiple non-terminal
+  download rows`
