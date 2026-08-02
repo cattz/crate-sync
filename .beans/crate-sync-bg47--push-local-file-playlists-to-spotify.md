@@ -63,5 +63,9 @@ Spotify-side name.
   result line shows created/unmatched.
 - Tests: `spotify-push.test.ts` (creation flow, sanitization, partial-match,
   all-unmatched throw, dry run, search-failure resilience, skip-when-already-
-  linked) and `playlist-service.test.ts` (`linkToSpotify`, `attachSpotifyMatch`
-  incl. the dedupe-repoint path). `npx vitest run`: 725/725 passing.
+  linked, review-confidence-not-accepted, blank title/artist skip) and
+  `playlist-service.test.ts` (`linkToSpotify`, `attachSpotifyMatch` incl. the
+  dedupe-repoint path). Also two real-DB integration tests exercising the
+  actual `attachSpotifyMatch` write → `getPlaylistDiff` read interaction that
+  the mocked unit tests can't reach, including the dedupe-repoint path end to
+  end. `npx vitest run`: 732/732 passing.
