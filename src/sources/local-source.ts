@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import type { TrackInfo } from "../types/common.js";
 import type { LocalSourceConfig } from "../config.js";
-import type { TrackSource, SourceCandidate, AcquiredFile } from "./types.js";
+import type { TrackSource, SourceCandidate, AcquireResult } from "./types.js";
 import { normalizeBase, normalizeArtist } from "../matching/normalize.js";
 import { FuzzyMatchStrategy } from "../matching/fuzzy.js";
 import type { FuzzyMatchConfig } from "../matching/types.js";
@@ -94,6 +94,7 @@ function parseArtistTitle(filename: string): { artist: string; title: string } |
 export class LocalFilesystemSource implements TrackSource {
   readonly id: string;
   readonly name: string;
+  readonly synchronous = true;
   private readonly config: LocalSourceConfig;
 
   constructor(config: LocalSourceConfig & { name: string }) {
@@ -121,9 +122,11 @@ export class LocalFilesystemSource implements TrackSource {
     }
   }
 
-  async acquire(candidate: SourceCandidate): Promise<AcquiredFile | null> {
+  async acquire(candidate: SourceCandidate): Promise<AcquireResult> {
     const srcPath = candidate.localPath;
-    if (!srcPath || !existsSync(srcPath)) return null;
+    if (!srcPath || !existsSync(srcPath)) {
+      return { status: "failed", reason: `File not found: ${srcPath ?? "(no path)"}` };
+    }
 
     const ext = extname(srcPath);
     const tmpDir = join(tmpdir(), "crate-sync-acquire");
@@ -142,9 +145,12 @@ export class LocalFilesystemSource implements TrackSource {
       } else {
         copyFileSync(srcPath, destPath);
       }
-      return { localPath: destPath, candidate };
-    } catch {
-      return null;
+      return { status: "acquired", file: { localPath: destPath, candidate } };
+    } catch (err) {
+      return {
+        status: "failed",
+        reason: err instanceof Error ? err.message : String(err),
+      };
     }
   }
 

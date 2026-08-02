@@ -13,7 +13,8 @@ vi.mock("node:fs", async () => {
 
 // Import after mock setup
 import { existsSync } from "node:fs";
-import { buildSources } from "../registry.js";
+import { buildSources, getSourceById } from "../registry.js";
+import { SoulseekSource } from "../soulseek-source.js";
 
 const mockedExistsSync = vi.mocked(existsSync);
 
@@ -154,6 +155,49 @@ describe("buildSources", () => {
 
     const sources = buildSources(config);
     expect(sources).toHaveLength(0);
+  });
+
+  it("includes SoulseekSource in priority position when includeSoulseek is set", () => {
+    mockedExistsSync.mockReturnValue(true);
+
+    const config = makeConfig({
+      priority: ["local:lossless", "soulseek"],
+      local: {
+        lossless: {
+          path: "/music/lossless",
+          structure: "artist-album",
+          formats: ["flac"],
+          fileOp: "copy",
+        },
+      },
+    });
+
+    const sources = buildSources(config, { includeSoulseek: true });
+    expect(sources).toHaveLength(2);
+    expect(sources[0].id).toBe("local:lossless");
+    expect(sources[1]).toBeInstanceOf(SoulseekSource);
+    expect(sources[1].id).toBe("soulseek");
+    expect(sources[1].synchronous).toBe(false);
+  });
+
+  it("getSourceById resolves soulseek and local sources", () => {
+    mockedExistsSync.mockReturnValue(true);
+
+    const config = makeConfig({
+      priority: ["local:lossless", "soulseek"],
+      local: {
+        lossless: {
+          path: "/music/lossless",
+          structure: "artist-album",
+          formats: ["flac"],
+          fileOp: "copy",
+        },
+      },
+    });
+
+    expect(getSourceById(config, "soulseek")?.id).toBe("soulseek");
+    expect(getSourceById(config, "local:lossless")?.id).toBe("local:lossless");
+    expect(getSourceById(config, "local:nope")).toBeUndefined();
   });
 
   it("handles mixed valid and invalid local sources", () => {

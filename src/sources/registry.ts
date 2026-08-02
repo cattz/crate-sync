@@ -2,18 +2,40 @@ import { existsSync } from "node:fs";
 import type { Config } from "../config.js";
 import type { TrackSource } from "./types.js";
 import { LocalFilesystemSource } from "./local-source.js";
+import { SoulseekSource } from "./soulseek-source.js";
+
+export interface BuildSourcesOptions {
+  /**
+   * Include the SoulseekSource for "soulseek" priority entries. Off by
+   * default so callers that still special-case Soulseek (legacy search
+   * path) don't get a duplicate.
+   */
+  includeSoulseek?: boolean;
+}
 
 /**
  * Build an ordered list of TrackSources based on config priority.
  * Sources whose paths don't exist are silently skipped.
  */
-export function buildSources(config: Config): TrackSource[] {
+export function buildSources(
+  config: Config,
+  options: BuildSourcesOptions = {},
+): TrackSource[] {
   const sources: TrackSource[] = [];
   const priority = config.sources?.priority ?? ["soulseek"];
 
   for (const sourceId of priority) {
     if (sourceId === "soulseek") {
-      // SoulseekSource will be created in a separate phase.
+      if (options.includeSoulseek) {
+        sources.push(
+          new SoulseekSource({
+            soulseek: config.soulseek,
+            download: config.download,
+            lexicon: config.lexicon,
+            matching: config.matching,
+          }),
+        );
+      }
       continue;
     }
 
@@ -27,4 +49,14 @@ export function buildSources(config: Config): TrackSource[] {
   }
 
   return sources;
+}
+
+/** Find a configured source by its ID (e.g. "soulseek", "local:lossless"). */
+export function getSourceById(
+  config: Config,
+  sourceId: string,
+): TrackSource | undefined {
+  return buildSources(config, { includeSoulseek: true }).find(
+    (s) => s.id === sourceId,
+  );
 }

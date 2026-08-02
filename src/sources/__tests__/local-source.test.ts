@@ -179,13 +179,13 @@ describe("LocalFilesystemSource", () => {
       };
 
       const result = await source.acquire(candidate);
-      expect(result).not.toBeNull();
-      expect(existsSync(result!.localPath)).toBe(true);
+      if (result.status !== "acquired") throw new Error(`Expected acquired, got ${result.status}`);
+      expect(existsSync(result.file.localPath)).toBe(true);
       // Original should still exist
       expect(existsSync(filePath)).toBe(true);
 
       // Cleanup
-      rmSync(result!.localPath);
+      rmSync(result.file.localPath);
     });
 
     it("moves file when fileOp is move", async () => {
@@ -202,16 +202,16 @@ describe("LocalFilesystemSource", () => {
       };
 
       const result = await source.acquire(candidate);
-      expect(result).not.toBeNull();
-      expect(existsSync(result!.localPath)).toBe(true);
+      if (result.status !== "acquired") throw new Error(`Expected acquired, got ${result.status}`);
+      expect(existsSync(result.file.localPath)).toBe(true);
       // Original should be gone
       expect(existsSync(filePath)).toBe(false);
 
       // Cleanup
-      rmSync(result!.localPath);
+      rmSync(result.file.localPath);
     });
 
-    it("returns null for non-existent file", async () => {
+    it("fails for non-existent file", async () => {
       const source = makeSource({ path: root, structure: "flat" });
       const candidate = {
         sourceKey: "local:test:/nope.flac",
@@ -222,7 +222,7 @@ describe("LocalFilesystemSource", () => {
       };
 
       const result = await source.acquire(candidate);
-      expect(result).toBeNull();
+      expect(result.status).toBe("failed");
     });
   });
 
