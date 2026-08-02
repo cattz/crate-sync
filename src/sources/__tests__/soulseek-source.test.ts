@@ -73,8 +73,9 @@ function insertDownloadingRow(db: ReturnType<typeof makeDb>, username: string) {
     .values({
       trackId: track.id,
       status: "downloading",
-      slskdUsername: username,
-      slskdFilename: `file-${Math.random()}.flac`,
+      sourceId: "soulseek",
+      sourceKey: `${username}:file-${Math.random()}.flac`,
+      sourceMeta: JSON.stringify({ username, filename: "file.flac" }),
     })
     .run();
 }
@@ -327,20 +328,4 @@ describe("SoulseekSource", () => {
     });
   });
 
-  describe("candidateFromRow", () => {
-    it("rebuilds a candidate from slskd row columns", () => {
-      const candidate = SoulseekSource.candidateFromRow({
-        sourceKey: "alice:@@share\\a\\b.flac",
-        slskdUsername: "alice",
-        slskdFilename: "@@share\\a\\b.flac",
-      });
-      expect(candidate).not.toBeNull();
-      expect(candidate!.sourceId).toBe("soulseek");
-      expect(candidate!.meta.username).toBe("alice");
-    });
-
-    it("returns null when slskd columns are missing", () => {
-      expect(SoulseekSource.candidateFromRow({ sourceKey: "x" })).toBeNull();
-    });
-  });
 });

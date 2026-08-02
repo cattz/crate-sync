@@ -89,6 +89,7 @@ vi.mock("../../services/download-service.js", () => {
       verifyDetail: JSON.stringify(verdict.detail),
       verifiedAt: Date.now(),
     }),
+    buildFileKey: (username: string, filepath: string) => `${username}:${filepath}`,
     __mockInstance: instance,
     __passVerdict: passVerdict,
   };
@@ -224,8 +225,9 @@ describe("Webhooks API", () => {
       const dl = insertDownload(track.id, {
         status: "downloading",
         playlistId: playlist.id,
-        slskdUsername: "test-user",
-        slskdFilename: "@@share\\music\\DJ Flow\\Sunset.flac",
+        sourceId: "soulseek",
+        sourceKey: "test-user:@@share\\music\\DJ Flow\\Sunset.flac",
+        sourceMeta: JSON.stringify({ username: "test-user", filename: "@@share\\music\\DJ Flow\\Sunset.flac" }),
         startedAt: Date.now(),
       });
 
@@ -266,8 +268,9 @@ describe("Webhooks API", () => {
       const track = insertTrack();
       insertDownload(track.id, {
         status: "pending",
-        slskdUsername: "test-user",
-        slskdFilename: "test.flac",
+        sourceId: "soulseek",
+        sourceKey: "test-user:test.flac",
+        sourceMeta: JSON.stringify({ username: "test-user", filename: "test.flac" }),
       });
 
       const { status, body } = await post("/api/webhooks/slskd/download-complete", {

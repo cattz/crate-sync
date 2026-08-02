@@ -271,25 +271,6 @@ export class SoulseekSource implements TrackSource {
     await this.soulseek.cancelDownload(username, filename);
   }
 
-  /** Rebuild a SourceCandidate from persisted download-row columns. */
-  static candidateFromRow(row: {
-    sourceKey?: string | null;
-    slskdUsername?: string | null;
-    slskdFilename?: string | null;
-    meta?: Record<string, unknown>;
-  }): SourceCandidate | null {
-    const username = row.slskdUsername ?? undefined;
-    const filename = row.slskdFilename ?? undefined;
-    if (!username || !filename) return null;
-    return {
-      sourceId: "soulseek",
-      sourceKey: row.sourceKey ?? buildFileKey(username, filename),
-      trackInfo:
-        trackInfoCandidatesFromFilename(filename)[0] ?? { title: filename, artist: "" },
-      meta: { username, filename, size: 0, ...(row.meta ?? {}) },
-    };
-  }
-
   // --- Private ---
 
   private candidateMeta(candidate: SourceCandidate): SoulseekCandidateMeta {
@@ -302,7 +283,7 @@ export class SoulseekSource implements TrackSource {
       .from(schema.downloads)
       .where(
         and(
-          eq(schema.downloads.slskdUsername, username),
+          sql`json_extract(${schema.downloads.sourceMeta}, '$.username') = ${username}`,
           eq(schema.downloads.status, "downloading"),
         ),
       )

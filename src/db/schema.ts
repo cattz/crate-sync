@@ -176,10 +176,7 @@ export const downloads = sqliteTable("downloads", {
     enum: ["pending", "searching", "downloading", "validating", "moving", "done", "failed", "wishlisted"],
   }).notNull(),
   origin: text("origin", { enum: ["not_found", "review_rejected"] }).notNull().default("not_found"),
-  soulseekPath: text("soulseek_path"),
   filePath: text("file_path"),
-  slskdUsername: text("slskd_username"),
-  slskdFilename: text("slskd_filename"),
   /** Which source found the track (e.g. "local:lossless", "soulseek"). */
   sourceId: text("source_id"),
   /** Source-specific key for the candidate (for rejection tracking). */

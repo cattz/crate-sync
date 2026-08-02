@@ -13,7 +13,12 @@ vi.mock("node:fs", async () => {
 
 // Import after mock setup
 import { existsSync } from "node:fs";
-import { buildSources, getSourceById } from "../registry.js";
+import {
+  buildSources,
+  getSourceById,
+  parseSourceMeta,
+  candidateFromDownloadRow,
+} from "../registry.js";
 import { SoulseekSource } from "../soulseek-source.js";
 
 const mockedExistsSync = vi.mocked(existsSync);
@@ -198,6 +203,42 @@ describe("buildSources", () => {
     expect(getSourceById(config, "soulseek")?.id).toBe("soulseek");
     expect(getSourceById(config, "local:lossless")?.id).toBe("local:lossless");
     expect(getSourceById(config, "local:nope")).toBeUndefined();
+  });
+
+  it("getSourceById resolves soulseek even when absent from priority (in-flight rows)", () => {
+    const config = makeConfig({ priority: ["local:lossless"], local: {} });
+    expect(getSourceById(config, "soulseek")).toBeInstanceOf(SoulseekSource);
+  });
+
+  describe("parseSourceMeta / candidateFromDownloadRow", () => {
+    it("parses valid source_meta JSON", () => {
+      expect(parseSourceMeta({ sourceMeta: '{"username":"alice","filename":"a.flac"}' }))
+        .toEqual({ username: "alice", filename: "a.flac" });
+    });
+
+    it("returns {} for null or invalid source_meta", () => {
+      expect(parseSourceMeta({ sourceMeta: null })).toEqual({});
+      expect(parseSourceMeta({ sourceMeta: "not json" })).toEqual({});
+      expect(parseSourceMeta({ sourceMeta: '"a string"' })).toEqual({});
+    });
+
+    it("rebuilds a candidate from a downloads row", () => {
+      const candidate = candidateFromDownloadRow({
+        sourceId: "soulseek",
+        sourceKey: "alice:@@share\\a\\b.flac",
+        sourceMeta: JSON.stringify({ username: "alice", filename: "@@share\\a\\b.flac", size: 9 }),
+      });
+      expect(candidate).not.toBeNull();
+      expect(candidate!.sourceId).toBe("soulseek");
+      expect(candidate!.sourceKey).toBe("alice:@@share\\a\\b.flac");
+      expect(candidate!.meta.username).toBe("alice");
+      expect(candidate!.meta.size).toBe(9);
+    });
+
+    it("defaults sourceId to soulseek and returns null without a sourceKey", () => {
+      expect(candidateFromDownloadRow({ sourceKey: "k", sourceMeta: null })!.sourceId).toBe("soulseek");
+      expect(candidateFromDownloadRow({ sourceKey: null })).toBeNull();
+    });
   });
 
   it("handles mixed valid and invalid local sources", () => {

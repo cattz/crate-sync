@@ -34,15 +34,14 @@ export async function handleTransferCompleted(
 
   const db = getDb();
 
-  // Find the matching download row: status='downloading' AND slskd_username/filename match
+  // Find the matching download row: status='downloading' AND source key match
   const dl = db
     .select()
     .from(schema.downloads)
     .where(
       and(
         eq(schema.downloads.status, "downloading"),
-        eq(schema.downloads.slskdUsername, username),
-        eq(schema.downloads.slskdFilename, filename),
+        eq(schema.downloads.sourceKey, buildFileKey(username, filename)),
       ),
     )
     .get();
@@ -178,8 +177,7 @@ export async function handleTransferFailed(
     .where(
       and(
         eq(schema.downloads.status, "downloading"),
-        eq(schema.downloads.slskdUsername, username),
-        eq(schema.downloads.slskdFilename, filename),
+        eq(schema.downloads.sourceKey, buildFileKey(username, filename)),
       ),
     )
     .get();

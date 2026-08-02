@@ -3,6 +3,7 @@ import { getDb } from "../../db/client.js";
 import { tracks, matches, downloads, jobs, playlistTracks, playlists, rejections } from "../../db/schema.js";
 import { eq, like, or, and, desc, sql, asc } from "drizzle-orm";
 import { loadConfig } from "../../config.js";
+import { parseSourceMeta } from "../../sources/registry.js";
 import { LexiconService } from "../../services/lexicon-service.js";
 import { streamAudioFile } from "../audio-stream.js";
 
@@ -120,13 +121,18 @@ trackRoutes.get("/:id/lifecycle", (c) => {
     .where(and(eq(matches.sourceType, "spotify"), eq(matches.sourceId, trackId)))
     .all();
 
-  // All downloads for this track
+  // All downloads for this track (+ legacy soulseekPath derived from
+  // source_meta for the UI's file-path fallback display)
   const trackDownloads = db
     .select()
     .from(downloads)
     .where(eq(downloads.trackId, trackId))
     .orderBy(desc(downloads.createdAt))
-    .all();
+    .all()
+    .map((d) => {
+      const meta = parseSourceMeta(d);
+      return { ...d, soulseekPath: (meta.filename as string | undefined) ?? null };
+    });
 
   // Related jobs (search/download jobs for this track)
   const trackJobs = db

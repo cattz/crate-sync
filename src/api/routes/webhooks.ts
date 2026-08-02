@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { loadConfig } from "../../config.js";
-import { DownloadService, verdictColumns } from "../../services/download-service.js";
+import { DownloadService, verdictColumns, buildFileKey } from "../../services/download-service.js";
 import { createLogger } from "../../utils/logger.js";
 
 const log = createLogger("webhook");
@@ -57,15 +57,14 @@ webhookRoutes.post("/slskd/download-complete", async (c) => {
 
   const db = getDb();
 
-  // Find the matching download row: status='downloading' AND slskd_username/filename match
+  // Find the matching download row: status='downloading' AND source key match
   const dl = db
     .select()
     .from(schema.downloads)
     .where(
       and(
         eq(schema.downloads.status, "downloading"),
-        eq(schema.downloads.slskdUsername, username),
-        eq(schema.downloads.slskdFilename, filename),
+        eq(schema.downloads.sourceKey, buildFileKey(username, filename)),
       ),
     )
     .get();

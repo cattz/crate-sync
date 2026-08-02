@@ -7,6 +7,7 @@ import { getDb } from "../db/client.js";
 import * as schema from "../db/schema.js";
 import { loadConfig } from "../config.js";
 import { DownloadService } from "../services/download-service.js";
+import { parseSourceMeta } from "../sources/registry.js";
 import { createJob } from "../jobs/runner.js";
 
 export function registerDownloadCommands(program: Command): void {
@@ -47,7 +48,8 @@ export function registerDownloadCommands(program: Command): void {
         let notFound = 0;
 
         for (const dl of failedDownloads) {
-          const filePath = dl.soulseekPath ?? dl.filePath;
+          const metaFilename = parseSourceMeta(dl).filename;
+          const filePath = (typeof metaFilename === "string" ? metaFilename : null) ?? dl.filePath;
           if (!filePath) {
             notFound++;
             continue;

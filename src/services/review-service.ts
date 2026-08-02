@@ -342,11 +342,11 @@ export class ReviewService {
           verifiedAt: Date.now(),
         });
         const dl = this.downloadRepo.findById(match.targetId);
-        if (dl?.slskdUsername && dl.slskdFilename && this.rejectionRepo) {
+        if (dl?.sourceKey && this.rejectionRepo) {
           this.rejectionRepo.insert({
             trackId: match.sourceId,
             context: "source_acquisition",
-            fileKey: buildFileKey(dl.slskdUsername, dl.slskdFilename),
+            fileKey: dl.sourceKey,
             reason: "User rejected placed file in review",
           });
         }

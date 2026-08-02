@@ -451,8 +451,9 @@ describe("Job Handlers", () => {
           playlistId,
           status: "downloading",
           origin: "not_found",
-          slskdUsername: "user1",
-          slskdFilename: "file.flac",
+          sourceId: "soulseek",
+          sourceKey: "user1:file.flac",
+          sourceMeta: JSON.stringify({ username: "user1", filename: "file.flac" }),
           startedAt: startedAt ?? now,
           createdAt: now,
         })

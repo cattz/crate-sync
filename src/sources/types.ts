@@ -107,4 +107,6 @@ export interface TrackSource {
   acquire(candidate: SourceCandidate, ctx?: AcquireContext): Promise<AcquireResult>;
   /** Poll an async acquisition started by acquire(). */
   checkAcquisition?(candidate: SourceCandidate, ctx?: AcquireContext): Promise<AcquisitionCheck>;
+  /** Best-effort cancel of an in-flight async acquisition (free remote queue slots). */
+  cancelAcquisition?(candidate: SourceCandidate): Promise<void>;
 }

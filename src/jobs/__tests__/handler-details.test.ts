@@ -179,30 +179,34 @@ vi.mock("../../search/query-builder.js", () => ({
 }));
 
 // Mock the source registry: no local sources, but a REAL SoulseekSource when
-// includeSoulseek is set (its DownloadService/SoulseekService deps resolve to
-// the mocked modules above, so tests still drive mockSearchAndRank etc.).
-vi.mock("../../sources/registry.js", async () => {
+// requested (its DownloadService/SoulseekService deps resolve to the mocked
+// modules above, so tests still drive mockSearchAndRank etc.). The pure
+// helpers (parseSourceMeta, candidateFromDownloadRow) stay real.
+vi.mock("../../sources/registry.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../sources/registry.js")>();
   const { SoulseekSource } = await vi.importActual<
     typeof import("../../sources/soulseek-source.js")
   >("../../sources/soulseek-source.js");
+  const makeSoulseek = (config: any) =>
+    new SoulseekSource({
+      soulseek: config.soulseek,
+      download: config.download,
+      lexicon: config.lexicon,
+      matching: config.matching,
+    });
   return {
+    ...actual,
     buildSources: vi.fn().mockImplementation((config: any, opts?: { includeSoulseek?: boolean }) =>
-      opts?.includeSoulseek
-        ? [
-            new SoulseekSource({
-              soulseek: config.soulseek,
-              download: config.download,
-              lexicon: config.lexicon,
-              matching: config.matching,
-            }),
-          ]
-        : [],
+      opts?.includeSoulseek ? [makeSoulseek(config)] : [],
     ),
-    getSourceById: vi.fn(),
+    getSourceById: vi.fn().mockImplementation((config: any, sourceId: string) =>
+      sourceId === "soulseek" ? makeSoulseek(config) : undefined,
+    ),
   };
 });
 
-const mockFuzzyMatch = vi.fn().mockReturnValue([]);
+const mockFuzzyMatch = vi.hoisted(() => vi.fn().mockReturnValue([]));
 vi.mock("../../matching/fuzzy.js", () => ({
   FuzzyMatchStrategy: vi.fn().mockImplementation(function () {
     return { match: mockFuzzyMatch };
@@ -343,9 +347,24 @@ function makeJob(
   return testDb.insert(schema.jobs).values(job).returning().get();
 }
 
-function seedDownload(overrides: Partial<schema.NewDownload & { id: string }>) {
-  const id = overrides.id ?? crypto.randomUUID();
+function seedDownload(
+  overrides: Partial<schema.NewDownload & { id: string }> & {
+    /** Legacy-style seed args — converted to sourceKey/sourceMeta. */
+    slskdUsername?: string;
+    slskdFilename?: string;
+  },
+) {
+  const { slskdUsername, slskdFilename, ...rest } = overrides;
+  const id = rest.id ?? crypto.randomUUID();
   const now = Date.now();
+  const sourceFields =
+    slskdUsername && slskdFilename
+      ? {
+          sourceId: "soulseek",
+          sourceKey: `${slskdUsername}:${slskdFilename}`,
+          sourceMeta: JSON.stringify({ username: slskdUsername, filename: slskdFilename }),
+        }
+      : {};
   testDb
     .insert(schema.downloads)
     .values({
@@ -355,7 +374,8 @@ function seedDownload(overrides: Partial<schema.NewDownload & { id: string }>) {
       origin: "not_found",
       createdAt: now,
       startedAt: now,
-      ...overrides,
+      ...sourceFields,
+      ...rest,
     })
     .run();
   return id;
@@ -724,7 +744,8 @@ describe("Handler Details", () => {
       const rows = testDb.select().from(schema.downloads).all();
       expect(rows.length).toBe(1);
       expect(rows[0].status).toBe("downloading");
-      expect(rows[0].slskdUsername).toBe("uploader1");
+      expect(JSON.parse(rows[0].sourceMeta!).username).toBe("uploader1");
+      expect(rows[0].sourceId).toBe("soulseek");
     });
 
     it("reuses an existing wishlisted row instead of inserting a duplicate", async () => {
@@ -811,7 +832,7 @@ describe("Handler Details", () => {
 
       // u2 was picked; the stored candidate list excludes the rejected u1
       const row = testDb.select().from(schema.downloads).all()[0];
-      expect(row.slskdUsername).toBe("u2");
+      expect(JSON.parse(row.sourceMeta!).username).toBe("u2");
       expect(JSON.parse(row.candidates!).map((c: any) => c.username)).toEqual(["u2"]);
       expect(mockSlskdDownload).toHaveBeenCalledWith(
         "u2", "@@u2\\music\\Song A.flac", 1200, expect.any(String),
@@ -888,7 +909,7 @@ describe("Handler Details", () => {
       const dl = testDb
         .select().from(schema.downloads)
         .where(eq(schema.downloads.trackId, trackIds[2])).get();
-      expect(dl!.slskdUsername).toBe("calmuser");
+      expect(JSON.parse(dl!.sourceMeta!).username).toBe("calmuser");
     });
 
     it("defers via runAfter when the per-user limit is reached, without decaying priority", async () => {

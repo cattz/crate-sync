@@ -1,10 +1,15 @@
-import { eq, and, ne, sql, desc } from "drizzle-orm";
+import { eq, and, ne, desc } from "drizzle-orm";
 import type { Config } from "../../config.js";
 import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
-import { DownloadService, verdictColumns } from "../../services/download-service.js";
-import { SoulseekService } from "../../services/soulseek-service.js";
+import {
+  DownloadService,
+  buildFileKey,
+  verdictColumns,
+} from "../../services/download-service.js";
+import type { SourceCandidate } from "../../sources/types.js";
+import { getSourceById } from "../../sources/registry.js";
 import {
   filterRejectedCandidates,
   createNextAttemptJob,
@@ -13,7 +18,6 @@ import {
 import { completeJob } from "../runner.js";
 import { createLogger } from "../../utils/logger.js";
 
-const MAX_PER_USER = 2;
 /** Delay before a deferred download job is re-claimed. */
 const DEFER_DELAY_MS = 30_000;
 
@@ -26,6 +30,8 @@ interface DownloadPayload {
   artist: string;
   album?: string;
   durationMs?: number;
+  /** Source the candidates came from. Older payloads omit it (Soulseek). */
+  sourceId?: string;
   /** Ranked candidates for rotation. Older payloads carry only `file`. */
   candidates?: StoredCandidate[];
   file?: StoredCandidate;
@@ -33,17 +39,36 @@ interface DownloadPayload {
   strategy?: string;
 }
 
+/** Rebuild the SourceCandidate for a stored (slim) Soulseek candidate. */
+function toSourceCandidate(sourceId: string, c: StoredCandidate): SourceCandidate {
+  return {
+    sourceId,
+    sourceKey: buildFileKey(c.username, c.filename),
+    trackInfo: { title: c.filename, artist: "" },
+    meta: { username: c.username, filename: c.filename, size: c.size, bitRate: c.bitRate },
+  };
+}
+
 /**
- * Fire-and-forget download handler.
+ * Fire-and-forget download handler, source-agnostic.
  *
- * Picks the best viable candidate (skipping rejected files and users at the
- * per-user limit), initiates the slskd transfer, checks if the file already
- * exists on disk, and either completes immediately (file found + valid) or
- * records the download as "downloading" for the background scanner.
+ * Picks the best viable candidate (skipping rejected files) and asks the
+ * source to acquire it. A "deferred" result (e.g. per-user transfer limit)
+ * rotates to the next candidate, or requeues the job when every candidate
+ * is deferred. An "acquired" result (file already on disk) validates and
+ * completes immediately; "pending" records the download as "downloading"
+ * for the SignalR hub / webhook / background scanner to complete.
  */
 export async function handleDownload(job: Job, config: Config): Promise<void> {
   const payload: DownloadPayload = JSON.parse(job.payload ?? "{}");
   const db = getDb();
+
+  const sourceId = payload.sourceId ?? "soulseek";
+  const source = getSourceById(config, sourceId);
+  if (!source) {
+    completeJob(job.id, { trackId: payload.trackId, status: "source_not_configured", sourceId });
+    return;
+  }
 
   // Candidate list — new payloads carry several; old ones just `file`
   const allCandidates: StoredCandidate[] =
@@ -68,27 +93,55 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
     return;
   }
 
-  // Per-user concurrency limit — avoid "Too many files" rejection from remote
-  // peers. With multiple candidates, prefer one from a user with a free slot
-  // instead of deferring.
-  const userAtLimit = (user: string): boolean => {
-    const active = db
-      .select({ count: sql<number>`count(*)` })
-      .from(schema.downloads)
-      .where(
-        and(
-          eq(schema.downloads.slskdUsername, user),
-          eq(schema.downloads.status, "downloading"),
-        ),
-      )
-      .get();
-    return (active?.count ?? 0) >= MAX_PER_USER;
-  };
+  // Look up playlist name (destination folder + file-claim scoping)
+  const playlist = await db.query.playlists.findFirst({
+    where: eq(schema.playlists.id, payload.playlistId),
+  });
+  const playlistName = playlist?.name ?? "Unknown";
 
-  const selected = viable.find((c) => !userAtLimit(c.username));
+  // Try candidates in rank order; the source defers ones it can't start
+  // right now (per-user concurrency limit) so a candidate from a user with
+  // a free slot is preferred over waiting.
+  let selected: StoredCandidate | undefined;
+  let sourceCandidate: SourceCandidate | undefined;
+  let acquired: { localPath: string } | undefined;
 
-  if (!selected) {
-    log.info(`All candidate users at per-user limit (${MAX_PER_USER}), deferring`, {
+  for (const c of viable) {
+    const candidate = toSourceCandidate(sourceId, c);
+    const result = await source.acquire(candidate, {
+      playlistName,
+      expectedSize: c.size,
+    });
+
+    if (result.status === "deferred") {
+      log.debug(`Candidate deferred`, { sourceKey: candidate.sourceKey, reason: result.reason });
+      continue;
+    }
+
+    selected = c;
+    sourceCandidate = candidate;
+    if (result.status === "acquired") acquired = result.file;
+
+    if (result.status === "failed") {
+      // The source could not start this acquisition at all — reject and
+      // rotate to the next candidate / a fresh search.
+      log.info(`Acquisition failed to start`, {
+        sourceKey: candidate.sourceKey,
+        reason: result.reason,
+      });
+      createNextAttemptJob(db, payload, viable.filter((v) => v !== c));
+      completeJob(job.id, {
+        trackId: payload.trackId,
+        status: "acquire_failed",
+        reason: result.reason,
+      });
+      return;
+    }
+    break;
+  }
+
+  if (!selected || !sourceCandidate) {
+    log.info(`All candidates deferred by source, requeueing`, {
       trackId: payload.trackId,
       candidates: viable.length,
     });
@@ -104,8 +157,6 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
       .run();
     return; // Exit without calling completeJob — job is back in the queue
   }
-
-  const { username, filename, size } = selected;
 
   // Record download state. Reuse an existing non-done row for this
   // track+playlist instead of inserting a new one per attempt — retry
@@ -131,12 +182,9 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
 
   const downloadFields = {
     status: "downloading" as const,
-    soulseekPath: filename,
-    slskdUsername: username,
-    slskdFilename: filename,
-    sourceId: "soulseek",
-    sourceKey: `${username}:${filename}`,
-    sourceMeta: JSON.stringify({ username, filename, size, bitRate: selected.bitRate }),
+    sourceId,
+    sourceKey: sourceCandidate.sourceKey,
+    sourceMeta: JSON.stringify(sourceCandidate.meta),
     // Persist the full viable list so the scanner / transfer-failed handler
     // can rotate to the next candidate without a re-search
     candidates: JSON.stringify(viable),
@@ -162,64 +210,46 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
         .returning()
         .get();
 
-  // Look up playlist name
-  const playlist = await db.query.playlists.findFirst({
-    where: eq(schema.playlists.id, payload.playlistId),
-  });
-  const playlistName = playlist?.name ?? "Unknown";
+  if (acquired) {
+    // File already on disk — validate immediately
+    log.debug(`File already on disk, validating immediately`, {
+      sourceKey: sourceCandidate.sourceKey,
+      tempPath: acquired.localPath,
+    });
 
-  const downloadService = DownloadService.fromDb(
-    db,
-    config.soulseek,
-    config.download,
-    config.lexicon,
-  );
+    const downloadService = DownloadService.fromDb(
+      db,
+      config.soulseek,
+      config.download,
+      config.lexicon,
+    );
 
-  const soulseek = new SoulseekService(config.soulseek);
+    const track = {
+      title: payload.title,
+      artist: payload.artist,
+      album: payload.album,
+      durationMs: payload.durationMs,
+    };
 
-  const track = {
-    title: payload.title,
-    artist: payload.artist,
-    album: payload.album,
-    durationMs: payload.durationMs,
-  };
+    const slskdFile = {
+      filename: selected.filename,
+      size: selected.size,
+      username: selected.username,
+      bitRate: selected.bitRate,
+      sampleRate: undefined as number | undefined,
+      bitDepth: undefined as number | undefined,
+      length: undefined as number | undefined,
+      code: "1",
+    };
 
-  const slskdFile = {
-    filename,
-    size,
-    username,
-    bitRate: selected.bitRate,
-    sampleRate: undefined as number | undefined,
-    bitDepth: undefined as number | undefined,
-    length: undefined as number | undefined,
-    code: "1",
-  };
-
-  // 1. Initiate the download via slskd API (fire-and-forget)
-  // Use destination = playlist name folder so files are organized (slskd bg02)
-  const sanitizedPlaylist = playlistName.replace(/[/:*?"<>|\\]/g, " ").replace(/\s+/g, " ").trim();
-  const containerDest = `/app/downloads/${sanitizedPlaylist}`;
-
-  try {
-    await soulseek.download(username, filename, size, containerDest);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    log.warn(`Failed to initiate download, may already be queued`, { filename, error: message });
-  }
-
-  // 2. Check if file already exists on disk (constrained to this playlist's
-  // folder and the expected transfer size)
-  const tempPath = downloadService.findDownloadedFile(username, filename, {
-    playlistName,
-    expectedSize: size,
-  });
-
-  if (tempPath) {
-    log.debug(`File already on disk, validating immediately`, { filename, tempPath });
-
-    const verdict = await downloadService.verifyDownload(tempPath, track, payload.trackId, slskdFile);
+    const verdict = await downloadService.verifyDownload(
+      acquired.localPath,
+      track,
+      payload.trackId,
+      slskdFile,
+    );
     if (verdict.valid) {
-      const finalPath = downloadService.moveToPlaylistFolder(tempPath, playlistName, track);
+      const finalPath = downloadService.moveToPlaylistFolder(acquired.localPath, playlistName, track);
 
       db.update(schema.downloads)
         .set({
@@ -243,14 +273,15 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
     // Validation failed — but we already recorded the rejection in verifyDownload.
     // Leave the download as "downloading" so the scanner can check for the next file,
     // or it will time out and auto-retry.
-    log.debug(`File on disk failed validation, leaving for scanner`, { filename });
+    log.debug(`File on disk failed validation, leaving for scanner`, {
+      sourceKey: sourceCandidate.sourceKey,
+    });
   }
 
-  // 3. File not found or validation failed — leave status as "downloading"
-  //    The background download scanner will pick it up.
-  log.debug(`Download initiated, scanner will handle completion`, {
-    filename,
-    username,
+  // Acquisition pending (or on-disk file failed validation) — leave status
+  // as "downloading"; the SignalR hub / webhook / scanner will complete it.
+  log.debug(`Acquisition initiated, scanner will handle completion`, {
+    sourceKey: sourceCandidate.sourceKey,
     downloadId: downloadRow.id,
   });
 

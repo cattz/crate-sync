@@ -495,8 +495,9 @@ describe("ReviewService", () => {
           status: "done",
           origin: "not_found",
           filePath: "/tmp/lexicon/TestPL/file.flac",
-          slskdUsername: "user1",
-          slskdFilename: "@@user1\\music\\file.flac",
+          sourceId: "soulseek",
+          sourceKey: "user1:@@user1\\music\\file.flac",
+          sourceMeta: JSON.stringify({ username: "user1", filename: "@@user1\\music\\file.flac" }),
           verifyStatus: "suspect",
           createdAt: now,
         })

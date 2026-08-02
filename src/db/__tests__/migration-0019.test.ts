@@ -110,6 +110,26 @@ describe("migration 0019: source_meta backfill + rejection context unification",
     ]);
   });
 
+  it("0020 drops the legacy slskd columns while preserving the migrated data", () => {
+    db.prepare(
+      `INSERT INTO downloads (id, track_id, status, origin, slskd_username, slskd_filename, created_at)
+       VALUES ('d1', 't1', 'downloading', 'not_found', 'alice', '@@share\\a\\b.flac', 0)`,
+    ).run();
+
+    applyOne(db, "0019");
+    applyOne(db, "0020");
+
+    const columns = db.prepare("PRAGMA table_info(downloads)").all() as Array<{ name: string }>;
+    const names = columns.map((c) => c.name);
+    expect(names).not.toContain("slskd_username");
+    expect(names).not.toContain("slskd_filename");
+    expect(names).not.toContain("soulseek_path");
+
+    const row = db.prepare("SELECT * FROM downloads WHERE id = 'd1'").get() as Record<string, unknown>;
+    expect(JSON.parse(row.source_meta as string).username).toBe("alice");
+    expect(row.source_key).toBe("alice:@@share\\a\\b.flac");
+  });
+
   it("drops a soulseek_download row that collides with an existing source_acquisition row", () => {
     // Same (track_id, file_key) in both contexts — the unique index on
     // (track_id, context, file_key) would reject a plain UPDATE.

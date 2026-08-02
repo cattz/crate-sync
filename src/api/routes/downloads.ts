@@ -6,6 +6,7 @@ import { downloads, tracks, playlists } from "../../db/schema.js";
 import { eq, desc, inArray, and, like } from "drizzle-orm";
 import { loadConfig } from "../../config.js";
 import { DownloadService } from "../../services/download-service.js";
+import { parseSourceMeta } from "../../sources/registry.js";
 import { createJob } from "../../jobs/runner.js";
 
 export const downloadRoutes = new Hono();
@@ -54,10 +55,18 @@ downloadRoutes.get("/", (c) => {
 
   const results = query.orderBy(desc(downloads.createdAt)).all();
 
-  // Enrich with track info
+  // Enrich with track info + legacy slskd fields derived from source_meta
+  // (the web matches SignalR transfer progress by username/filename)
   const enriched = results.map((d) => {
     const track = db.select().from(tracks).where(eq(tracks.id, d.trackId)).get();
-    return { ...d, track };
+    const meta = parseSourceMeta(d);
+    return {
+      ...d,
+      slskdUsername: (meta.username as string | undefined) ?? null,
+      slskdFilename: (meta.filename as string | undefined) ?? null,
+      soulseekPath: (meta.filename as string | undefined) ?? null,
+      track,
+    };
   });
 
   return c.json(enriched);
@@ -339,8 +348,9 @@ downloadRoutes.delete("/:id/file", (c) => {
     return c.json({ error: "Download not found" }, 404);
   }
 
-  // Try to find the file: check soulseekPath first, then filePath
-  const filePath = download.soulseekPath ?? download.filePath;
+  // Try to find the file: check the source's remote filename first, then filePath
+  const metaFilename = parseSourceMeta(download).filename;
+  const filePath = (typeof metaFilename === "string" ? metaFilename : null) ?? download.filePath;
   if (!filePath) {
     return c.json({ deleted: false, reason: "No file path recorded" });
   }
@@ -366,7 +376,7 @@ downloadRoutes.delete("/:id/file", (c) => {
   if (deleted) {
     // Clear the file path from the download record
     db.update(downloads)
-      .set({ soulseekPath: null, filePath: null })
+      .set({ filePath: null })
       .where(eq(downloads.id, download.id))
       .run();
   }

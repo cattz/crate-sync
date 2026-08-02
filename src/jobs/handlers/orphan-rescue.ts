@@ -6,6 +6,7 @@ import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { DownloadService } from "../../services/download-service.js";
+import { parseSourceMeta } from "../../sources/registry.js";
 import { FuzzyMatchStrategy } from "../../matching/fuzzy.js";
 import { completeJob } from "../runner.js";
 import { createLogger } from "../../utils/logger.js";
@@ -163,7 +164,8 @@ export async function handleOrphanRescue(job: Job, config: Config): Promise<void
 
       let matchedDownload = false;
       for (const dl of downloadingRecords) {
-        if (dl.slskdFilename && basename(dl.slskdFilename) === fileBasename) {
+        const dlFilename = parseSourceMeta(dl).filename;
+        if (typeof dlFilename === "string" && basename(dlFilename) === fileBasename) {
           // Found a match — validate and move
           const track = db
             .select()

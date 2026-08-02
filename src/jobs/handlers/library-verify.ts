@@ -5,6 +5,7 @@ import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { DownloadService, verdictColumns } from "../../services/download-service.js";
+import { parseSourceMeta } from "../../sources/registry.js";
 import { FingerprintService, type FingerprintVerdict } from "../../services/fingerprint-service.js";
 import { completeJob } from "../runner.js";
 import { createLogger } from "../../utils/logger.js";
@@ -113,9 +114,10 @@ export async function handleLibraryVerify(job: Job, config: Config): Promise<voi
       continue;
     }
 
+    const meta = parseSourceMeta(dl);
     const slskdFile = {
-      filename: dl.slskdFilename ?? filePath,
-      username: dl.slskdUsername ?? "unknown",
+      filename: String(meta.filename ?? filePath),
+      username: String(meta.username ?? "unknown"),
       size: 0,
       code: "1",
     };
