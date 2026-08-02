@@ -45,6 +45,22 @@ whether this looks like a wrong-file vs. a transient issue) and either mark
 the row failed to trigger auto-retry rotation, or otherwise stop re-validating
 the same file every scan cycle.
 
+## Addendum (2026-08-03)
+
+Confirmed via direct DB query that this is also the root cause behind the
+"stuck downloading >30min" flag in `health:check`'s Downloads section (19
+rows as of this writing, several 25+ days old — e.g. `Logic - Bobby
+Tarantino III - Vaccine.flac`, `Laaz Rockit - Know Your Enemy`, `Pedroz -
+House Music Machine`), not a separate issue. The code comment at
+`download-scan.ts:26` ("Leave as downloading — might get a different file,
+or will time out") is wrong for this path: the `elapsed > timeoutMs` timeout
+check only runs in the `filePath` **not found** branch further down. Once a
+file IS found on disk (found-but-failing-validation, same as
+found-but-never-stabilizing), that row can never reach the timeout check and
+is stuck as `"downloading"` indefinitely. The fix should make sure a found
+file that never resolves (fails validation repeatedly, or never stabilizes)
+is also subject to a giveup/timeout path, not just the not-found case.
+
 ## Key files
 
 - `src/jobs/handlers/download-scan.ts:122-127` — the loop
