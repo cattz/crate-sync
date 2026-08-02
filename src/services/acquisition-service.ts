@@ -122,7 +122,7 @@ export class AcquisitionService {
       log.debug(`Searching source`, { sourceId: source.id, title: track.title, artist: track.artist });
       const candidates = await source.search(track, trackId);
       if (candidates.length === 0) {
-        log.debug(`Source returned 0 candidates`, { sourceId: source.id });
+        log.debug(`Source returned 0 candidates`, { sourceId: source.id, title: track.title, artist: track.artist });
         continue;
       }
 
