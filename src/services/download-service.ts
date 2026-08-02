@@ -349,10 +349,10 @@ export class DownloadService {
   // -------------------------------------------------------------------------
 
   /**
-   * Get all rejected file keys for a track in the soulseek_download context.
+   * Get all rejected file keys for a track in the source_acquisition context.
    */
   private getRejectionsForTrack(trackId: string): Set<string> {
-    return this.rejections.findFileKeysByTrackAndContext(trackId, "soulseek_download");
+    return this.rejections.findFileKeysByTrackAndContext(trackId, "source_acquisition");
   }
 
   /**
@@ -367,7 +367,7 @@ export class DownloadService {
   ): Promise<void> {
     this.rejections.insert({
       trackId,
-      context: "soulseek_download",
+      context: "source_acquisition",
       fileKey,
       reason,
       expiresAt: expiresAt ?? null,
@@ -810,7 +810,7 @@ export class DownloadService {
       if (!verdict.valid) {
         // Look up the rejection reason we just recorded
         const fileKey = buildFileKey(file.username, file.filename);
-        const reason = this.rejections.findReason(dbTrackId, "soulseek_download", fileKey)
+        const reason = this.rejections.findReason(dbTrackId, "source_acquisition", fileKey)
           ?? "Unknown validation failure";
         return {
           trackId: dbTrackId,

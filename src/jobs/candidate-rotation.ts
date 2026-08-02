@@ -45,7 +45,7 @@ export function filterRejectedCandidates(
 ): StoredCandidate[] {
   const rejected = new DrizzleRejectionRepository(db).findFileKeysByTrackAndContext(
     trackId,
-    "soulseek_download",
+    "source_acquisition",
   );
   return candidates.filter((c) => !rejected.has(buildFileKey(c.username, c.filename)));
 }

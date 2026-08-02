@@ -206,7 +206,7 @@ export async function handleTransferFailed(
   // source instead of deterministically picking the same one again.
   new DrizzleRejectionRepository(db).insert({
     trackId: dl.trackId,
-    context: "soulseek_download",
+    context: "source_acquisition",
     fileKey: buildFileKey(username, filename),
     reason: errorMsg,
     expiresAt: Date.now() + TRANSIENT_REJECTION_COOLDOWN_MS,

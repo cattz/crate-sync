@@ -185,6 +185,12 @@ export const downloads = sqliteTable("downloads", {
   /** Source-specific key for the candidate (for rejection tracking). */
   sourceKey: text("source_key"),
   /**
+   * JSON: source-specific metadata needed to track/resume the acquisition
+   * (Soulseek: {username, filename, size, bitRate}). Replaces the legacy
+   * slskd_username/slskd_filename columns.
+   */
+  sourceMeta: text("source_meta"),
+  /**
    * JSON array of ranked Soulseek candidates ({filename,size,username,bitRate})
    * from the search that produced this download. On failure/timeout the next
    * untried candidate is attempted directly — no re-search needed.
@@ -256,7 +262,13 @@ export const rejections = sqliteTable(
     trackId: text("track_id")
       .notNull()
       .references(() => tracks.id),
-    context: text("context", { enum: ["soulseek_download", "source_acquisition"] }).notNull(),
+    /**
+     * Where the rejection originated. "source_acquisition" is the unified
+     * context for all download-source rejections (the legacy
+     * "soulseek_download" context was merged into it — file keys are
+     * namespaced per source, so they can't collide).
+     */
+    context: text("context", { enum: ["source_acquisition"] }).notNull(),
     fileKey: text("file_key").notNull(), // source key or username:filepath
     reason: text("reason"),             // "validation_failed", "user_rejected", "wrong_track"
     // Cooldown expiry (ms epoch). NULL = permanent rejection (validation failure,

@@ -285,6 +285,7 @@ async function placeSyncMatch(
     filePath: placed.finalPath,
     sourceId: placed.sourceId,
     sourceKey: placed.sourceKey,
+    sourceMeta: JSON.stringify(best.candidate.meta),
     startedAt: Date.now(),
     completedAt: Date.now(),
     ...verdictColumns(placed.verdict),

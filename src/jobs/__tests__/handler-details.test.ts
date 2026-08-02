@@ -87,7 +87,7 @@ const mockRecordRejection = vi.fn(
       .insert(schema.rejections)
       .values({
         trackId,
-        context: "soulseek_download",
+        context: "source_acquisition",
         fileKey,
         reason,
         expiresAt: expiresAt ?? null,
@@ -789,7 +789,7 @@ describe("Handler Details", () => {
       // u1's file was cooldown-rejected (e.g. earlier timeout)
       testDb.insert(schema.rejections).values({
         trackId: trackIds[0],
-        context: "soulseek_download",
+        context: "source_acquisition",
         fileKey: "u1:@@u1\\music\\Song A.flac",
         reason: "Download timed out",
         expiresAt: Date.now() + 3600_000,
@@ -824,7 +824,7 @@ describe("Handler Details", () => {
       ]);
       testDb.insert(schema.rejections).values({
         trackId: trackIds[0],
-        context: "soulseek_download",
+        context: "source_acquisition",
         fileKey: "u1:@@u1\\music\\Song A.flac",
         reason: "validation_failed",
       }).run();
@@ -2045,7 +2045,7 @@ describe("Handler Details", () => {
       const rejectionRows = testDb.select().from(schema.rejections).all();
       expect(rejectionRows.length).toBe(1);
       expect(rejectionRows[0].trackId).toBe(trackIds[0]);
-      expect(rejectionRows[0].context).toBe("soulseek_download");
+      expect(rejectionRows[0].context).toBe("source_acquisition");
       expect(rejectionRows[0].fileKey).toBe("user1:@@user1\\music\\Song A.flac");
       expect(rejectionRows[0].reason).toContain("Connection reset");
       // Cooldown, not permanent — expiry set in the future

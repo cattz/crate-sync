@@ -345,7 +345,7 @@ export class ReviewService {
         if (dl?.slskdUsername && dl.slskdFilename && this.rejectionRepo) {
           this.rejectionRepo.insert({
             trackId: match.sourceId,
-            context: "soulseek_download",
+            context: "source_acquisition",
             fileKey: buildFileKey(dl.slskdUsername, dl.slskdFilename),
             reason: "User rejected placed file in review",
           });

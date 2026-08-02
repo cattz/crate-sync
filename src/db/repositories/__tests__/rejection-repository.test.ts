@@ -39,14 +39,14 @@ describe("DrizzleRejectionRepository", () => {
   it("permanent rejection (no expiry) is always returned", () => {
     repo.insert({
       trackId: TRACK_ID,
-      context: "soulseek_download",
+      context: "source_acquisition",
       fileKey: "user1:file.flac",
       reason: "validation_failed",
     });
 
-    const keys = repo.findFileKeysByTrackAndContext(TRACK_ID, "soulseek_download");
+    const keys = repo.findFileKeysByTrackAndContext(TRACK_ID, "source_acquisition");
     expect(keys.has("user1:file.flac")).toBe(true);
-    expect(repo.findReason(TRACK_ID, "soulseek_download", "user1:file.flac")).toBe(
+    expect(repo.findReason(TRACK_ID, "source_acquisition", "user1:file.flac")).toBe(
       "validation_failed",
     );
   });
@@ -54,53 +54,53 @@ describe("DrizzleRejectionRepository", () => {
   it("transient rejection with future expiry is returned", () => {
     repo.insert({
       trackId: TRACK_ID,
-      context: "soulseek_download",
+      context: "source_acquisition",
       fileKey: "user1:file.flac",
       reason: "timeout",
       expiresAt: Date.now() + 3600_000,
     });
 
-    const keys = repo.findFileKeysByTrackAndContext(TRACK_ID, "soulseek_download");
+    const keys = repo.findFileKeysByTrackAndContext(TRACK_ID, "source_acquisition");
     expect(keys.has("user1:file.flac")).toBe(true);
   });
 
   it("expired transient rejection is excluded — candidate eligible again", () => {
     repo.insert({
       trackId: TRACK_ID,
-      context: "soulseek_download",
+      context: "source_acquisition",
       fileKey: "user1:file.flac",
       reason: "timeout",
       expiresAt: Date.now() - 1000,
     });
 
-    const keys = repo.findFileKeysByTrackAndContext(TRACK_ID, "soulseek_download");
+    const keys = repo.findFileKeysByTrackAndContext(TRACK_ID, "source_acquisition");
     expect(keys.has("user1:file.flac")).toBe(false);
-    expect(repo.findReason(TRACK_ID, "soulseek_download", "user1:file.flac")).toBeNull();
+    expect(repo.findReason(TRACK_ID, "source_acquisition", "user1:file.flac")).toBeNull();
   });
 
   it("mixes correctly: permanent stays, expired cooldown drops", () => {
     repo.insert({
       trackId: TRACK_ID,
-      context: "soulseek_download",
+      context: "source_acquisition",
       fileKey: "permanent:file.flac",
       reason: "wrong_track",
     });
     repo.insert({
       trackId: TRACK_ID,
-      context: "soulseek_download",
+      context: "source_acquisition",
       fileKey: "cooled:file.flac",
       reason: "timeout",
       expiresAt: Date.now() - 1,
     });
     repo.insert({
       trackId: TRACK_ID,
-      context: "soulseek_download",
+      context: "source_acquisition",
       fileKey: "cooling:file.flac",
       reason: "timeout",
       expiresAt: Date.now() + 60_000,
     });
 
-    const keys = repo.findFileKeysByTrackAndContext(TRACK_ID, "soulseek_download");
+    const keys = repo.findFileKeysByTrackAndContext(TRACK_ID, "source_acquisition");
     expect(keys).toEqual(new Set(["permanent:file.flac", "cooling:file.flac"]));
   });
 
@@ -108,27 +108,27 @@ describe("DrizzleRejectionRepository", () => {
     // Expired cooldown — currently invisible
     repo.insert({
       trackId: TRACK_ID,
-      context: "soulseek_download",
+      context: "source_acquisition",
       fileKey: "user1:file.flac",
       reason: "old timeout",
       expiresAt: Date.now() - 1000,
     });
     expect(
-      repo.findFileKeysByTrackAndContext(TRACK_ID, "soulseek_download").size,
+      repo.findFileKeysByTrackAndContext(TRACK_ID, "source_acquisition").size,
     ).toBe(0);
 
     // A new timeout re-records the same key with a fresh cooldown
     repo.insert({
       trackId: TRACK_ID,
-      context: "soulseek_download",
+      context: "source_acquisition",
       fileKey: "user1:file.flac",
       reason: "new timeout",
       expiresAt: Date.now() + 3600_000,
     });
 
-    const keys = repo.findFileKeysByTrackAndContext(TRACK_ID, "soulseek_download");
+    const keys = repo.findFileKeysByTrackAndContext(TRACK_ID, "source_acquisition");
     expect(keys.has("user1:file.flac")).toBe(true);
-    expect(repo.findReason(TRACK_ID, "soulseek_download", "user1:file.flac")).toBe(
+    expect(repo.findReason(TRACK_ID, "source_acquisition", "user1:file.flac")).toBe(
       "new timeout",
     );
     // Still a single row (upsert, not duplicate)
@@ -138,7 +138,7 @@ describe("DrizzleRejectionRepository", () => {
   it("upsert can promote a transient rejection to permanent", () => {
     repo.insert({
       trackId: TRACK_ID,
-      context: "soulseek_download",
+      context: "source_acquisition",
       fileKey: "user1:file.flac",
       reason: "timeout",
       expiresAt: Date.now() + 3600_000,
@@ -146,7 +146,7 @@ describe("DrizzleRejectionRepository", () => {
     // Later the file downloads but fails validation → permanent
     repo.insert({
       trackId: TRACK_ID,
-      context: "soulseek_download",
+      context: "source_acquisition",
       fileKey: "user1:file.flac",
       reason: "validation_failed",
     });
@@ -156,15 +156,25 @@ describe("DrizzleRejectionRepository", () => {
     expect(row.expiresAt).toBeNull();
   });
 
-  it("contexts are isolated", () => {
+  it("holds every source's rejections in the unified context, namespaced by file key", () => {
+    // The legacy soulseek_download context was merged into source_acquisition;
+    // isolation now comes from per-source file-key namespacing.
     repo.insert({
       trackId: TRACK_ID,
       context: "source_acquisition",
-      fileKey: "local:file.flac",
+      fileKey: "local:lossless:/music/file.flac",
       reason: "user_rejected",
     });
+    repo.insert({
+      trackId: TRACK_ID,
+      context: "source_acquisition",
+      fileKey: "alice:@@share\\music\\file.flac",
+      reason: "timeout",
+    });
 
-    const keys = repo.findFileKeysByTrackAndContext(TRACK_ID, "soulseek_download");
-    expect(keys.size).toBe(0);
+    const keys = repo.findFileKeysByTrackAndContext(TRACK_ID, "source_acquisition");
+    expect(keys.size).toBe(2);
+    expect(keys.has("local:lossless:/music/file.flac")).toBe(true);
+    expect(keys.has("alice:@@share\\music\\file.flac")).toBe(true);
   });
 });

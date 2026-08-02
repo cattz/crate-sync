@@ -136,6 +136,7 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
     slskdFilename: filename,
     sourceId: "soulseek",
     sourceKey: `${username}:${filename}`,
+    sourceMeta: JSON.stringify({ username, filename, size, bitRate: selected.bitRate }),
     // Persist the full viable list so the scanner / transfer-failed handler
     // can rotate to the next candidate without a re-search
     candidates: JSON.stringify(viable),
