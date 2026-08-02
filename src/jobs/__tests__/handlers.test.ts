@@ -40,12 +40,39 @@ vi.mock("../../services/lexicon-service.js", () => ({
 }));
 
 vi.mock("../../services/soulseek-service.js", () => ({
-  SoulseekService: vi.fn().mockImplementation(() => ({
-    rateLimitedSearch: vi.fn().mockResolvedValue([]),
-    startSearchBatch: vi.fn().mockResolvedValue(new Map()),
-    waitForSearchBatch: vi.fn().mockResolvedValue(new Map()),
-  })),
+  SoulseekService: vi.fn().mockImplementation(function () {
+    return {
+      rateLimitedSearch: vi.fn().mockResolvedValue([]),
+      startSearchBatch: vi.fn().mockResolvedValue(new Map()),
+      waitForSearchBatch: vi.fn().mockResolvedValue(new Map()),
+      cancelDownload: vi.fn().mockResolvedValue(undefined),
+      getTransfer: vi.fn().mockResolvedValue(null),
+    };
+  }),
 }));
+
+const mockFindDownloadedFile = vi.fn();
+const mockCheckFileStable = vi.fn();
+const mockVerifyDownload = vi.fn();
+const mockMoveToPlaylistFolder = vi.fn();
+const mockRecordRejection = vi.fn().mockResolvedValue(undefined);
+
+vi.mock("../../services/download-service.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../services/download-service.js")>();
+  return {
+    ...actual,
+    DownloadService: {
+      fromDb: vi.fn(() => ({
+        findDownloadedFile: mockFindDownloadedFile,
+        checkFileStable: mockCheckFileStable,
+        verifyDownload: mockVerifyDownload,
+        moveToPlaylistFolder: mockMoveToPlaylistFolder,
+        recordRejection: mockRecordRejection,
+      })),
+    },
+  };
+});
 
 vi.mock("music-metadata", () => ({
   parseFile: vi.fn().mockResolvedValue({
@@ -67,6 +94,7 @@ vi.mock("node:fs", () => ({
 import { handleLexiconMatch } from "../handlers/lexicon-match.js";
 import { handleWishlistRun } from "../handlers/wishlist-run.js";
 import { handleLexiconTag } from "../handlers/lexicon-tag.js";
+import { handleDownloadScan } from "../handlers/download-scan.js";
 
 const TEST_CONFIG: Config = {
   spotify: { clientId: "", clientSecret: "", redirectUri: "" },
@@ -365,6 +393,174 @@ describe("Job Handlers", () => {
       await expect(handleLexiconTag(job, TEST_CONFIG)).rejects.toThrow(
         "Playlist not found: nonexistent",
       );
+    });
+  });
+
+  describe("handleDownloadScan (bg64)", () => {
+    beforeEach(() => {
+      mockFindDownloadedFile.mockReset();
+      mockCheckFileStable.mockReset();
+      mockVerifyDownload.mockReset();
+      mockMoveToPlaylistFolder.mockReset();
+      mockRecordRejection.mockReset().mockResolvedValue(undefined);
+    });
+
+    function seedDownloadingRow(playlistId: string, trackId: string, startedAt?: number) {
+      const id = crypto.randomUUID();
+      const now = Date.now();
+      testDb
+        .insert(schema.downloads)
+        .values({
+          id,
+          trackId,
+          playlistId,
+          status: "downloading",
+          origin: "not_found",
+          slskdUsername: "user1",
+          slskdFilename: "file.flac",
+          startedAt: startedAt ?? now,
+          createdAt: now,
+        })
+        .run();
+      return id;
+    }
+
+    it("fails the row and rotates to a new search instead of looping forever on a found-but-invalid file", async () => {
+      const { playlistId, trackIds } = seedPlaylist("Test PL", [
+        { title: "Real Song", artist: "Real Artist" },
+      ]);
+      const downloadId = seedDownloadingRow(playlistId, trackIds[0]);
+
+      mockFindDownloadedFile.mockReturnValue("/tmp/slskd/file.flac");
+      mockCheckFileStable.mockResolvedValue(true);
+      mockVerifyDownload.mockResolvedValue({
+        valid: false,
+        status: "failed",
+        score: 0.2,
+        method: "tags",
+        detail: {
+          strictness: "moderate",
+          threshold: 0.5,
+          margin: null,
+          winner: null,
+          tags: null,
+          reason: "Wrong artist",
+        },
+      });
+
+      const job = makeJob({ type: "download_scan" });
+      await handleDownloadScan(job, TEST_CONFIG);
+
+      const updated = testDb
+        .select()
+        .from(schema.downloads)
+        .where(eq(schema.downloads.id, downloadId))
+        .get();
+      expect(updated!.status).toBe("failed");
+      expect(updated!.error).toBe("Wrong artist");
+      expect(updated!.verifyStatus).toBe("failed");
+
+      // Rotated to a fresh search job (no stored candidates to try next)
+      const searchJobs = testDb
+        .select()
+        .from(schema.jobs)
+        .where(eq(schema.jobs.type, "search"))
+        .all();
+      expect(searchJobs).toHaveLength(1);
+      expect(JSON.parse(searchJobs[0].payload!).trackId).toBe(trackIds[0]);
+
+      // Row no longer picked up by the next scan — the loop actually ends
+      const stillDownloading = testDb
+        .select()
+        .from(schema.downloads)
+        .where(eq(schema.downloads.status, "downloading"))
+        .all();
+      expect(stillDownloading).toHaveLength(0);
+    });
+
+    it("moves the file and marks the row done when validation passes", async () => {
+      const { playlistId, trackIds } = seedPlaylist("Test PL", [
+        { title: "Real Song", artist: "Real Artist" },
+      ]);
+      const downloadId = seedDownloadingRow(playlistId, trackIds[0]);
+
+      mockFindDownloadedFile.mockReturnValue("/tmp/slskd/file.flac");
+      mockCheckFileStable.mockResolvedValue(true);
+      mockVerifyDownload.mockResolvedValue({
+        valid: true,
+        status: "passed",
+        score: 0.95,
+        method: "tags",
+        detail: { strictness: "moderate", threshold: 0.5, margin: 0.3, winner: "tags", tags: null },
+      });
+      mockMoveToPlaylistFolder.mockReturnValue("/final/path/file.flac");
+
+      const job = makeJob({ type: "download_scan" });
+      await handleDownloadScan(job, TEST_CONFIG);
+
+      const updated = testDb
+        .select()
+        .from(schema.downloads)
+        .where(eq(schema.downloads.id, downloadId))
+        .get();
+      expect(updated!.status).toBe("done");
+      expect(updated!.filePath).toBe("/final/path/file.flac");
+    });
+
+    it("keeps waiting on a recently-started file that is still being written", async () => {
+      const { playlistId, trackIds } = seedPlaylist("Test PL", [
+        { title: "Real Song", artist: "Real Artist" },
+      ]);
+      const downloadId = seedDownloadingRow(playlistId, trackIds[0]);
+
+      mockFindDownloadedFile.mockReturnValue("/tmp/slskd/file.flac");
+      mockCheckFileStable.mockResolvedValue(false);
+
+      const job = makeJob({ type: "download_scan" });
+      await handleDownloadScan(job, TEST_CONFIG);
+
+      const updated = testDb
+        .select()
+        .from(schema.downloads)
+        .where(eq(schema.downloads.id, downloadId))
+        .get();
+      expect(updated!.status).toBe("downloading");
+      expect(mockVerifyDownload).not.toHaveBeenCalled();
+    });
+
+    it("gives up and rotates when a found file never stabilizes past the timeout (bg64 addendum)", async () => {
+      const { playlistId, trackIds } = seedPlaylist("Test PL", [
+        { title: "Real Song", artist: "Real Artist" },
+      ]);
+      // Started well before a short test timeout — never-stabilizing case
+      const downloadId = seedDownloadingRow(playlistId, trackIds[0], Date.now() - 10_000);
+
+      mockFindDownloadedFile.mockReturnValue("/tmp/slskd/file.flac");
+      mockCheckFileStable.mockResolvedValue(false);
+
+      const shortTimeoutConfig: Config = {
+        ...TEST_CONFIG,
+        soulseek: { ...TEST_CONFIG.soulseek, downloadTimeoutMs: 1000, remoteQueueTimeoutMs: 500 },
+      };
+
+      const job = makeJob({ type: "download_scan" });
+      await handleDownloadScan(job, shortTimeoutConfig);
+
+      const updated = testDb
+        .select()
+        .from(schema.downloads)
+        .where(eq(schema.downloads.id, downloadId))
+        .get();
+      expect(updated!.status).toBe("failed");
+      expect(updated!.error).toMatch(/never stabilized/);
+
+      // Rotated to a fresh search job — doesn't just sit there re-logging forever
+      const searchJobs = testDb
+        .select()
+        .from(schema.jobs)
+        .where(eq(schema.jobs.type, "search"))
+        .all();
+      expect(searchJobs).toHaveLength(1);
     });
   });
 });

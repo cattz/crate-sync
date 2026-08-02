@@ -1,6 +1,6 @@
 import { eq, and, isNotNull } from "drizzle-orm";
 import type { Config } from "../../config.js";
-import type { Job } from "../../db/schema.js";
+import type { Job, Download } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import {
@@ -15,6 +15,52 @@ import { createNextAttemptJob, parseCandidates } from "../candidate-rotation.js"
 import { createLogger } from "../../utils/logger.js";
 
 const log = createLogger("download-scan");
+
+/**
+ * Give up on a download row that is never going to resolve on its own: mark
+ * it failed, best-effort cancel the stale transfer in slskd, and rotate to
+ * the next stored candidate (or a fresh search when none remain). Shared by
+ * every give-up path — found-but-invalid, found-but-never-stabilized, and
+ * not-found timeout/stuck-transfer (bg64) — so none of them can silently
+ * loop on the same row forever again. Caller is responsible for recording a
+ * rejection first when one isn't already implied (`verifyDownload` records
+ * its own on failure).
+ */
+async function giveUpAndRotate(
+  db: ReturnType<typeof getDb>,
+  soulseek: SoulseekService,
+  dl: Download,
+  reason: string,
+  extraColumns?: Record<string, unknown>,
+): Promise<void> {
+  db.update(schema.downloads)
+    .set({ status: "failed", error: reason, completedAt: Date.now(), ...extraColumns })
+    .where(eq(schema.downloads.id, dl.id))
+    .run();
+
+  // Best-effort: cancel the stale transfer in slskd so it stops consuming
+  // the remote user's queue slots (no-op if it already finished).
+  await soulseek.cancelDownload(dl.slskdUsername!, dl.slskdFilename!);
+
+  if (!dl.playlistId) return;
+  const track = db.select().from(schema.tracks).where(eq(schema.tracks.id, dl.trackId)).get();
+  if (!track) return;
+
+  const created = createNextAttemptJob(
+    db,
+    {
+      trackId: dl.trackId,
+      playlistId: dl.playlistId,
+      title: track.title,
+      artist: track.artist,
+      album: track.album,
+      durationMs: track.durationMs,
+    },
+    parseCandidates(dl.candidates),
+  );
+
+  log.info(`Auto-retry after giving up`, { trackId: dl.trackId, title: track.title, reason, via: created });
+}
 
 /**
  * Periodic filesystem scanner for pending downloads.
@@ -41,7 +87,7 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
     .all();
 
   if (pending.length === 0) {
-    completeJob(job.id, { scanned: 0, completed: 0, timedOut: 0 });
+    completeJob(job.id, { scanned: 0, completed: 0, timedOut: 0, failedValidation: 0 });
     return;
   }
 
@@ -60,10 +106,13 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
   const now = Date.now();
   let completed = 0;
   let timedOut = 0;
+  let failedValidation = 0;
 
   for (const dl of pending) {
     const username = dl.slskdUsername!;
     const filename = dl.slskdFilename!;
+    const startedAt = dl.startedAt ?? dl.createdAt;
+    const elapsed = now - startedAt;
 
     // Look up playlist name first — it constrains the file search to this
     // playlist's folder so a same-named file from another download can't be
@@ -84,7 +133,25 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
       // File found — check if it's stable (not still being written)
       const stable = await downloadService.checkFileStable(filePath);
       if (!stable) {
-        log.info(`File found but still being written`, { filename, filePath });
+        // A file mid-transfer legitimately needs another cycle to settle —
+        // but if it NEVER stabilizes (interrupted transfer, stale partial
+        // file) this branch had no escape hatch: the timeout check below
+        // only runs when the file is NOT found, so a permanently-unstable
+        // file looped here forever, re-logging every scan (bg64 addendum).
+        if (elapsed > timeoutMs) {
+          const reason = `File never stabilized after ${Math.round(elapsed / 60_000)}min`;
+          log.info(`File found but never stabilized, giving up`, { filename, filePath, elapsedMs: elapsed });
+          await downloadService.recordRejection(
+            dl.trackId,
+            buildFileKey(username, filename),
+            reason,
+            Date.now() + TRANSIENT_REJECTION_COOLDOWN_MS,
+          );
+          await giveUpAndRotate(db, soulseek, dl, reason);
+          timedOut++;
+        } else {
+          log.info(`File found but still being written`, { filename, filePath });
+        }
         continue;
       }
 
@@ -121,8 +188,23 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
       // Validate
       const verdict = await downloadService.verifyDownload(filePath, trackInfo, dl.trackId, slskdFile);
       if (!verdict.valid) {
-        log.info(`Downloaded file failed validation`, { filename, filePath });
-        // Leave as downloading — might get a different file, or will time out
+        // This exact (username, filename) transfer is done and on disk — it
+        // will never become a different file, so there is nothing to wait
+        // for. Previously this left the row as "downloading" and re-ran
+        // validation (and re-logged this line) on every scan cycle forever:
+        // since the file IS on disk, the row never reached the timeout/
+        // stuck-transfer path below (bg64 — one file logged 2713 times
+        // before this fix). verifyDownload already recorded the rejection
+        // internally, so no explicit recordRejection call is needed here.
+        const failReason = verdict.detail?.reason ?? "Downloaded file failed validation";
+        log.info(`Downloaded file failed validation, giving up and rotating`, {
+          filename,
+          filePath,
+          reason: failReason,
+        });
+
+        await giveUpAndRotate(db, soulseek, dl, failReason, verdictColumns(verdict));
+        failedValidation++;
         continue;
       }
 
@@ -150,9 +232,6 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
     }
 
     // File not found — check for timeout or a stuck (non-progressing) transfer
-    const startedAt = dl.startedAt ?? dl.createdAt;
-    const elapsed = now - startedAt;
-
     let failReason: string | null = null;
 
     if (elapsed > timeoutMs) {
@@ -188,15 +267,6 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
         reason: failReason,
       });
 
-      db.update(schema.downloads)
-        .set({
-          status: "failed",
-          error: failReason,
-          completedAt: Date.now(),
-        })
-        .where(eq(schema.downloads.id, dl.id))
-        .run();
-
       // Cooldown-reject the file so the retry ranks a different source
       // instead of picking the same one forever.
       await downloadService.recordRejection(
@@ -206,42 +276,10 @@ export async function handleDownloadScan(job: Job, config: Config): Promise<void
         Date.now() + TRANSIENT_REJECTION_COOLDOWN_MS,
       );
 
-      // Best-effort: cancel the stale transfer in slskd so it stops
-      // consuming the remote user's queue slots.
-      await soulseek.cancelDownload(username, filename);
-
-      // Auto-retry: rotate to the next stored candidate, or re-search when
-      // none remain (the just-rejected file is excluded by its cooldown)
-      const track = db
-        .select()
-        .from(schema.tracks)
-        .where(eq(schema.tracks.id, dl.trackId))
-        .get();
-
-      if (track && dl.playlistId) {
-        const created = createNextAttemptJob(
-          db,
-          {
-            trackId: dl.trackId,
-            playlistId: dl.playlistId,
-            title: track.title,
-            artist: track.artist,
-            album: track.album,
-            durationMs: track.durationMs,
-          },
-          parseCandidates(dl.candidates),
-        );
-
-        log.info(`Auto-retry after failed transfer`, {
-          trackId: dl.trackId,
-          title: track.title,
-          via: created,
-        });
-      }
-
+      await giveUpAndRotate(db, soulseek, dl, failReason);
       timedOut++;
     }
   }
 
-  completeJob(job.id, { scanned: pending.length, completed, timedOut });
+  completeJob(job.id, { scanned: pending.length, completed, timedOut, failedValidation });
 }

@@ -8,11 +8,15 @@ vi.mock("node:fs", async (importOriginal) => {
     ...actual,
     mkdirSync: vi.fn(),
     createWriteStream: vi.fn(),
+    statSync: vi.fn(() => {
+      throw new Error("ENOENT");
+    }),
+    renameSync: vi.fn(),
   };
 });
 
-import { createLogger, setLogLevel, setLogFile, closeLog } from "../logger.js";
-import { mkdirSync, createWriteStream } from "node:fs";
+import { createLogger, setLogLevel, setLogFile, closeLog, MAX_LOG_BYTES } from "../logger.js";
+import { mkdirSync, createWriteStream, statSync, renameSync } from "node:fs";
 
 describe("createLogger", () => {
   let stderrSpy: ReturnType<typeof vi.spyOn>;
@@ -127,6 +131,9 @@ describe("setLogFile", () => {
     stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     mockStream = { write: vi.fn(), end: vi.fn() };
     vi.mocked(createWriteStream).mockReturnValue(mockStream as any);
+    vi.mocked(statSync).mockImplementation(() => {
+      throw new Error("ENOENT");
+    });
     setLogLevel("info");
   });
 
@@ -173,6 +180,9 @@ describe("closeLog", () => {
     stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     mockStream = { write: vi.fn(), end: vi.fn() };
     vi.mocked(createWriteStream).mockReturnValue(mockStream as any);
+    vi.mocked(statSync).mockImplementation(() => {
+      throw new Error("ENOENT");
+    });
     setLogLevel("info");
   });
 
@@ -198,5 +208,84 @@ describe("closeLog", () => {
 
   it("is safe to call when no log file is set", () => {
     expect(() => closeLog()).not.toThrow();
+  });
+});
+
+describe("log rotation (bg65)", () => {
+  let stderrSpy: ReturnType<typeof vi.spyOn>;
+  let mockStream: { write: ReturnType<typeof vi.fn>; end: ReturnType<typeof vi.fn> };
+
+  beforeEach(() => {
+    stderrSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    mockStream = { write: vi.fn(), end: vi.fn() };
+    vi.mocked(createWriteStream).mockReturnValue(mockStream as any);
+    vi.mocked(statSync).mockImplementation(() => {
+      throw new Error("ENOENT");
+    });
+    vi.mocked(renameSync).mockImplementation(() => undefined);
+    setLogLevel("info");
+  });
+
+  afterEach(() => {
+    closeLog();
+    stderrSpy.mockRestore();
+    vi.clearAllMocks();
+  });
+
+  it("does not rotate a fresh, small log file", () => {
+    setLogFile("/tmp/logs/app.log");
+    const log = createLogger("test");
+
+    log.info("small message");
+
+    expect(renameSync).not.toHaveBeenCalled();
+    expect(createWriteStream).toHaveBeenCalledOnce();
+  });
+
+  it("rotates current file to .1 and opens a fresh stream once past the size threshold", () => {
+    vi.mocked(statSync).mockReturnValue({ size: MAX_LOG_BYTES - 10 } as any);
+    setLogFile("/tmp/logs/app.log");
+    const log = createLogger("test");
+
+    log.info("this line pushes it over the threshold");
+
+    expect(renameSync).toHaveBeenCalledWith("/tmp/logs/app.log", "/tmp/logs/app.log.1");
+    expect(mockStream.end).toHaveBeenCalledOnce();
+    // Initial open + reopen after rotation
+    expect(createWriteStream).toHaveBeenCalledTimes(2);
+    expect(createWriteStream).toHaveBeenLastCalledWith("/tmp/logs/app.log", { flags: "a" });
+  });
+
+  it("does not re-rotate on the very next write after a successful rotation", () => {
+    vi.mocked(statSync).mockReturnValue({ size: MAX_LOG_BYTES - 10 } as any);
+    setLogFile("/tmp/logs/app.log");
+    const log = createLogger("test");
+
+    log.info("triggers rotation");
+    log.info("small follow-up");
+
+    expect(renameSync).toHaveBeenCalledOnce();
+  });
+
+  it("keeps logging (best-effort) if the rename fails, without retrying on every subsequent write", () => {
+    vi.mocked(statSync).mockReturnValue({ size: MAX_LOG_BYTES - 10 } as any);
+    vi.mocked(renameSync).mockImplementation(() => {
+      throw new Error("EBUSY");
+    });
+    setLogFile("/tmp/logs/app.log");
+    const log = createLogger("test");
+
+    expect(() => log.info("triggers a failed rotation")).not.toThrow();
+    expect(
+      stderrSpy.mock.calls.some((c: unknown[]) => String(c[0]).includes("Log rotation failed")),
+    ).toBe(true);
+
+    // A second small write must not retry the rotation (bg64-style repeat-log guard)
+    stderrSpy.mockClear();
+    log.info("small follow-up");
+    expect(renameSync).toHaveBeenCalledOnce();
+    expect(
+      stderrSpy.mock.calls.some((c: unknown[]) => String(c[0]).includes("Log rotation failed")),
+    ).toBe(false);
   });
 });

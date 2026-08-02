@@ -1,11 +1,11 @@
 ---
 # crate-sync-bg64
 title: "download-scan re-validates the same failed file forever"
-status: proposed
+status: done
 type: bug
 priority: high
 created_at: 2026-08-02T00:00:00Z
-updated_at: 2026-08-02T00:00:00Z
+updated_at: 2026-08-03T00:00:00Z
 ---
 
 ## Problem
@@ -67,3 +67,40 @@ is also subject to a giveup/timeout path, not just the not-found case.
 - `src/services/download-service.ts` — `verifyDownload`, `recordRejection`
 - `scripts/health-check.ts` — "Logs & disk/DB resources" section already
   surfaces recurrences of this class of bug (top repeated log lines)
+
+## Fix — DONE 2026-08-03
+
+Extracted a shared `giveUpAndRotate()` helper in `download-scan.ts`: marks
+the row `failed`, best-effort cancels the stale slskd transfer, and rotates
+to the next stored candidate (or a fresh search when none remain). Wired
+into all three "this will never resolve on its own" paths:
+
+1. **Found-but-invalid** (the original report): `verifyDownload` already
+   records the rejection internally, so the branch just calls
+   `giveUpAndRotate` directly with the verdict's reason and sub-score
+   columns persisted for audit.
+2. **Found-but-never-stabilizing** (the addendum): `checkFileStable`
+   returning `false` now also has an `elapsed > timeoutMs` escape — a
+   permanently stuck/corrupt partial file used to have no way out of this
+   branch at all, since the not-found timeout check below is literally
+   unreachable once a file IS found. Records a transient cooldown rejection
+   then gives up, same as the not-found timeout path.
+3. **Not-found timeout/stuck-transfer** (pre-existing, unchanged behavior):
+   now shares the same `giveUpAndRotate` helper instead of duplicating the
+   mark-failed/cancel/rotate logic inline.
+
+New `failedValidation` counter on the job's `completeJob` summary
+(alongside `completed`/`timedOut`) for observability.
+
+## Tests
+
+`src/jobs/__tests__/handlers.test.ts` — new `handleDownloadScan (bg64)`
+suite (5 cases): fails+rotates on invalid validation, moves+completes on
+valid validation, waits (no timeout yet) on a recently-started unstable
+file, gives up+rotates on a never-stabilizing file past timeout, and the
+existing not-found/stuck-transfer path is exercised indirectly via the
+shared helper. Required adding `DownloadService`/`SoulseekService` mocks to
+the shared test file (fixed a latent bug in the process: the
+`SoulseekService` mock used an arrow-function `mockImplementation`, which
+throws when constructed with `new` — the file's other handlers never
+happened to hit that path before this addition).

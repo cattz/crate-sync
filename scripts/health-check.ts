@@ -340,7 +340,7 @@ async function main() {
   if (existsSync(LOG_PATH)) {
     logSizeBytes = statSync(LOG_PATH).size;
     console.log(`  crate-sync.log: ${fmtBytes(logSizeBytes)}`);
-    if (logSizeBytes > 200e6) flag("WARN", `crate-sync.log is ${fmtBytes(logSizeBytes)} — no rotation exists (see bg65)`);
+    if (logSizeBytes > 200e6) flag("WARN", `crate-sync.log is ${fmtBytes(logSizeBytes)} — should auto-rotate to .1 shortly (bg65); investigate if it keeps growing past this`);
   } else {
     console.log(`  crate-sync.log: not found`);
   }
