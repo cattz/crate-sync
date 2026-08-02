@@ -25,6 +25,12 @@ function formatDate(ms: number | null) {
   });
 }
 
+function syncJobLabel(job: Playlist["activeSyncJob"]): string {
+  if (!job) return "—";
+  if (job.type === "spotify_sync") return job.status === "running" ? "Syncing…" : "Sync queued";
+  return job.status === "running" ? "Matching…" : "Match queued";
+}
+
 /** Date-only as YYYY/MM/DD — for Added/Updated columns. */
 function formatDay(ms: number | null) {
   if (!ms) return "—";
@@ -831,6 +837,7 @@ export function Playlists() {
             <col style={{ width: 95 }} />
             <col style={{ width: 95 }} />
             <col style={{ width: 115 }} />
+            <col style={{ width: 95 }} />
           </colgroup>
           <thead>
             <tr>
@@ -858,6 +865,7 @@ export function Playlists() {
               <SortHeader label="Added" sortKey="createdAt" active={sortKey === "createdAt"} direction={sortDir} onSort={handleSort} />
               <SortHeader label="Updated" sortKey="updatedAt" active={sortKey === "updatedAt"} direction={sortDir} onSort={handleSort} />
               <SortHeader label="Last Synced" sortKey="lastSynced" active={sortKey === "lastSynced"} direction={sortDir} onSort={handleSort} />
+              <th className="text-muted text-sm">Sync</th>
             </tr>
           </thead>
           <tbody>
@@ -931,11 +939,20 @@ export function Playlists() {
                 <td className="text-muted text-sm" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                   {formatDate(p.lastSynced)}
                 </td>
+                <td className="text-sm" style={{ whiteSpace: "nowrap" }}>
+                  {p.activeSyncJob ? (
+                    <span className="badge badge-blue" title={`${p.activeSyncJob.type} (${p.activeSyncJob.status})`}>
+                      {syncJobLabel(p.activeSyncJob)}
+                    </span>
+                  ) : (
+                    <span className="text-muted">—</span>
+                  )}
+                </td>
               </tr>
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={ownership === "own" ? 8 : 9} className="text-muted">
+                <td colSpan={ownership === "own" ? 9 : 10} className="text-muted">
                   {search || ownership !== "own"
                     ? "No playlists match your filters."
                     : <>No playlists. Run <code>crate-sync db sync</code> to import from Spotify.</>}

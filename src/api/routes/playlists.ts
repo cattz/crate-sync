@@ -8,7 +8,7 @@ import { pushPlaylist } from "../../services/spotify-push.js";
 import { repairPlaylist, acceptRepair } from "../../services/repair-service.js";
 import { parseM3U, parseCSV, parseTXT, type ImportFormat } from "../../services/playlist-import.js";
 import { revalidateLexiconMatches, cleanupSupersededPendingMatches, reconcilePlaylistDownloads } from "../../services/match-health.js";
-import { playlists, playlistTracks, tracks, matches } from "../../db/schema.js";
+import { playlists, playlistTracks, tracks, matches, jobs } from "../../db/schema.js";
 import { eq, and, sql, inArray } from "drizzle-orm";
 import { emitJobEvent, createJob } from "../../jobs/runner.js";
 
@@ -63,6 +63,28 @@ playlistRoutes.get("/", (c) => {
     .all();
   const lexiconById = new Map(lexiconStats.map((s) => [s.playlistId, s.inLexicon]));
 
+  // Playlists with an in-flight sync/match job (queued or running) — lets the
+  // UI show "Syncing…"/"Matching…" instead of leaving a bulk action invisible
+  // (e.g. a "Match & Tag" run across many playlists showed nothing here until
+  // it queued thousands of downstream search jobs).
+  const activeSyncRows = db
+    .select({
+      playlistId: sql<string | null>`json_extract(${jobs.payload}, '$.playlistId')`,
+      type: jobs.type,
+      status: jobs.status,
+    })
+    .from(jobs)
+    .where(and(inArray(jobs.status, ["queued", "running"]), inArray(jobs.type, ["lexicon_match", "spotify_sync"])))
+    .all();
+  const activeSyncById = new Map<string, { type: string; status: string }>();
+  for (const row of activeSyncRows) {
+    if (!row.playlistId) continue;
+    const existing = activeSyncById.get(row.playlistId);
+    if (!existing || (row.status === "running" && existing.status !== "running")) {
+      activeSyncById.set(row.playlistId, { type: row.type, status: row.status });
+    }
+  }
+
   const enriched = all.map((p) => {
     const s = statsById.get(p.id);
     return {
@@ -70,6 +92,7 @@ playlistRoutes.get("/", (c) => {
       trackCount: s?.count ?? 0,
       inLexicon: lexiconById.get(p.id) ?? 0,
       firstTrackAddedAt: s?.firstAddedAt ?? null,
+      activeSyncJob: activeSyncById.get(p.id) ?? null,
     };
   });
 

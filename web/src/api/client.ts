@@ -251,6 +251,8 @@ export interface Playlist {
   inLexicon: number;
   /** Earliest track added_at — lower bound on playlist age (null if no tracks). */
   firstTrackAddedAt: number | null;
+  /** Set when a spotify_sync or lexicon_match job is currently queued/running for this playlist. */
+  activeSyncJob: { type: "lexicon_match" | "spotify_sync"; status: "queued" | "running" } | null;
   createdAt: number;
   updatedAt: number;
 }
