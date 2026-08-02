@@ -11,14 +11,31 @@ export const matchRoutes = new Hono();
 
 // POST /api/matches/revalidate — flip confirmed lexicon matches whose target
 // no longer exists back to pending (stale matches empty playlists, break
-// tagging, and wrongly block downloads)
+// tagging, and wrongly block downloads), then re-score every pending Lexicon
+// match against the CURRENT matcher (bg63) so a matcher/threshold change
+// (like the artist-reject gate) retroactively cleans up near-misses that
+// no longer qualify instead of leaving them stranded in Review forever.
 matchRoutes.post("/revalidate", async (c) => {
   const db = getDb();
-  const lexicon = new LexiconService(loadConfig().lexicon);
-  const liveIds = new Set((await lexicon.getTracks()).map((t) => String(t.id)));
+  const config = loadConfig();
+  const lexicon = new LexiconService(config.lexicon);
+  const liveTracks = await lexicon.getTracks();
+  const liveIds = new Set(liveTracks.map((t) => String(t.id)));
   const result = revalidateLexiconMatches(db, liveIds);
   const cleanup = cleanupSupersededPendingMatches(db, liveIds);
-  return c.json({ ok: true, ...result, ...cleanup, liveLexiconTracks: liveIds.size });
+
+  const liveById = new Map(liveTracks.map((t) => [String(t.id), t]));
+  const reviewService = ReviewService.fromDb(config, db);
+  const rescore = await reviewService.rescorePendingLexiconMatches(liveById);
+
+  return c.json({
+    ok: true,
+    ...result,
+    ...cleanup,
+    rescored: rescore.checked,
+    rescoreRejected: rescore.rejected,
+    liveLexiconTracks: liveIds.size,
+  });
 });
 
 // GET /api/matches?status=pending&playlistId=xxx

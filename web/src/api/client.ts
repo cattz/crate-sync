@@ -107,10 +107,15 @@ export const api = {
   getMatches: (status?: string) =>
     request<MatchWithTrack[]>(`/matches${status ? `?status=${status}` : ""}`),
   revalidateMatches: () =>
-    request<{ ok: boolean; checked: number; invalidated: number; cleaned: number; liveLexiconTracks: number }>(
-      "/matches/revalidate",
-      { method: "POST" },
-    ),
+    request<{
+      ok: boolean;
+      checked: number;
+      invalidated: number;
+      cleaned: number;
+      rescored: number;
+      rescoreRejected: number;
+      liveLexiconTracks: number;
+    }>("/matches/revalidate", { method: "POST" }),
 
   // Downloads
   getDownloads: (status?: string) =>

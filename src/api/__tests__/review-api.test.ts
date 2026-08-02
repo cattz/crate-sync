@@ -382,8 +382,10 @@ describe("Review API", () => {
   });
 
   describe("POST /api/review/:id/reject", () => {
-    it("rejects a pending match and queues download", async () => {
+    it("rejects a pending match and queues a search job", async () => {
       const track = insertTrack();
+      const playlist = insertPlaylist();
+      insertPlaylistTrack(playlist.id, track.id);
       const match = insertMatch({ sourceId: track.id, status: "pending" });
 
       const { status, body } = await post(`/api/review/${match.id}/reject`);
@@ -393,10 +395,10 @@ describe("Review API", () => {
       const updated = testDb.select().from(schema.matches).where(eq(schema.matches.id, match.id)).get();
       expect(updated!.status).toBe("rejected");
 
-      // Download should be auto-queued
-      const dls = testDb.select().from(schema.downloads).where(eq(schema.downloads.trackId, track.id)).all();
-      expect(dls).toHaveLength(1);
-      expect(dls[0].origin).toBe("review_rejected");
+      // A search job should be auto-queued (bg66) — release to normal download search
+      const jobs = testDb.select().from(schema.jobs).where(eq(schema.jobs.type, "search")).all();
+      expect(jobs).toHaveLength(1);
+      expect(JSON.parse(jobs[0].payload!).trackId).toBe(track.id);
     });
 
     it("returns 500 for non-existent match", async () => {
@@ -481,6 +483,9 @@ describe("Review API", () => {
     it("bulk rejects multiple matches", async () => {
       const t1 = insertTrack();
       const t2 = insertTrack();
+      const playlist = insertPlaylist();
+      insertPlaylistTrack(playlist.id, t1.id);
+      insertPlaylistTrack(playlist.id, t2.id);
       const m1 = insertMatch({ sourceId: t1.id, status: "pending" });
       const m2 = insertMatch({ sourceId: t2.id, status: "pending" });
 

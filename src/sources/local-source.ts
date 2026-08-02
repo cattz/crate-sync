@@ -21,6 +21,7 @@ const MATCH_CONFIG: FuzzyMatchConfig = {
   autoAcceptThreshold: 0.85,
   reviewThreshold: 0.6,
   context: "lexicon",
+  artistRejectThreshold: 0.3,
 };
 
 const matcher = new FuzzyMatchStrategy(MATCH_CONFIG);

@@ -451,23 +451,23 @@ export function Review() {
 
   return (
     <>
-      {(reviewStats?.awaitingRematch ?? 0) > 0 && (
-        <div className="flex items-center gap-1 text-sm text-muted" style={{ marginBottom: "0.5rem", flexWrap: "wrap" }}>
+      <div className="flex items-center gap-1 text-sm text-muted" style={{ marginBottom: "0.5rem", flexWrap: "wrap" }}>
+        {(reviewStats?.awaitingRematch ?? 0) > 0 && (
           <span>
             {reviewStats!.awaitingRematch} match(es) hidden — their Lexicon targets no longer exist and they await re-matching.
           </span>
-          <button
-            onClick={() => revalidate.mutate()}
-            disabled={revalidate.isPending}
-            title="Re-check every match against the live Lexicon library: stale confirmed matches re-open as pending, dead pending rows whose track already has a confirmed match are cleaned. Tracks left unmatched still need Re-scan on their playlist."
-          >
-            {revalidate.isPending ? "Revalidating…" : "Revalidate"}
-          </button>
-        </div>
-      )}
+        )}
+        <button
+          onClick={() => revalidate.mutate()}
+          disabled={revalidate.isPending}
+          title="Re-check every match against the live Lexicon library: stale confirmed matches re-open as pending, dead pending rows whose track already has a confirmed match are cleaned, and every pending match is re-scored against the current matcher — any that no longer qualify (e.g. after a threshold/config change) are auto-rejected and released to normal download search. Tracks left unmatched still need Re-scan on their playlist."
+        >
+          {revalidate.isPending ? "Revalidating…" : "Revalidate"}
+        </button>
+      </div>
       {revalidate.isSuccess && (
         <div className="text-sm" style={{ color: "var(--accent)", marginBottom: "0.5rem" }}>
-          Revalidated against {revalidate.data.liveLexiconTracks} Lexicon tracks: {revalidate.data.invalidated} stale confirmed match(es) re-opened, {revalidate.data.cleaned} dead pending row(s) cleaned.
+          Revalidated against {revalidate.data.liveLexiconTracks} Lexicon tracks: {revalidate.data.invalidated} stale confirmed match(es) re-opened, {revalidate.data.cleaned} dead pending row(s) cleaned, {revalidate.data.rescoreRejected} of {revalidate.data.rescored} pending match(es) no longer qualified and were auto-rejected.
         </div>
       )}
       {revalidate.isError && (

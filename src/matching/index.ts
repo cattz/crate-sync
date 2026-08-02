@@ -18,9 +18,13 @@ export function createMatcher(
   options: MatchOptions,
   context?: MatchContext,
   weights?: WeightProfile,
+  artistRejectThreshold?: number,
 ): MatchStrategy {
   return new CompositeMatchStrategy(
-    [new IsrcMatchStrategy(), new FuzzyMatchStrategy({ ...options, context, weights })],
+    [
+      new IsrcMatchStrategy(),
+      new FuzzyMatchStrategy({ ...options, context, weights, artistRejectThreshold }),
+    ],
     options,
   );
 }

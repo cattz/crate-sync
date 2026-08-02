@@ -79,6 +79,13 @@ export interface EvalOptions {
   reviewThreshold?: number;
   /** Fallback acceptance threshold for false positives without one stored. */
   defaultFpThreshold?: number;
+  /**
+   * Artist-similarity gate applied to every context, matching production
+   * (soulseek/post-download hardcode 0.3; lexicon gained the same gate in
+   * bg63). Without this the eval harness understated how well the matcher
+   * actually rejects wrong-artist candidates.
+   */
+  artistRejectThreshold?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -127,6 +134,7 @@ export function evalCorpus(labels: EvalLabel[], options: EvalOptions = {}): Eval
   const autoAccept = options.autoAcceptThreshold ?? 0.9;
   const review = options.reviewThreshold ?? 0.7;
   const defaultFpThreshold = options.defaultFpThreshold ?? 0.5;
+  const artistRejectThreshold = options.artistRejectThreshold ?? 0.3;
 
   const outcomes: LabelOutcome[] = [];
 
@@ -144,6 +152,7 @@ export function evalCorpus(labels: EvalLabel[], options: EvalOptions = {}): Eval
       autoAcceptThreshold: autoAccept,
       reviewThreshold: review,
       context,
+      artistRejectThreshold,
     });
 
     const results = strategy.match(expected, [candidate]);

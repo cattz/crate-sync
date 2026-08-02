@@ -179,7 +179,12 @@ export class SyncPipeline {
       durationMs: lt.durationMs ?? undefined,
     }));
 
-    const matcher = createMatcher(this.config.matching, "lexicon", this.config.matching.lexiconWeights);
+    const matcher = createMatcher(
+      this.config.matching,
+      "lexicon",
+      this.config.matching.lexiconWeights,
+      this.config.matching.artistRejectThreshold,
+    );
     const results = matcher.match(trackInfo, lexiconCandidates);
 
     // Find best non-rejected match
@@ -347,7 +352,12 @@ export class SyncPipeline {
     }
 
     // 5. Build the matcher + artist-token fast-path index (bg56)
-    const matcher = createMatcher(this.config.matching, "lexicon", this.config.matching.lexiconWeights);
+    const matcher = createMatcher(
+      this.config.matching,
+      "lexicon",
+      this.config.matching.lexiconWeights,
+      this.config.matching.artistRejectThreshold,
+    );
     const artistIndex = buildArtistTokenIndex(lexiconCandidates);
 
     // 6. Load existing matches from DB
@@ -749,7 +759,12 @@ export class SyncPipeline {
       lexiconById.set(lexiconTracks[i].id, lexiconCandidates[i]);
     }
 
-    const matcher = createMatcher(this.config.matching, "lexicon", this.config.matching.lexiconWeights);
+    const matcher = createMatcher(
+      this.config.matching,
+      "lexicon",
+      this.config.matching.lexiconWeights,
+      this.config.matching.artistRejectThreshold,
+    );
 
     const existingMatches = this.deps.matches.findBySourceAndTargetType("spotify", "lexicon");
 
