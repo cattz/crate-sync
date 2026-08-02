@@ -19,6 +19,28 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-08-03 — Multi-source epic: candidate generation moved behind TrackSource (ms01–ms04)
+
+- **Change**: structural, intended zero-delta. Soulseek candidate generation
+  and ranking now flow through `SoulseekSource` → `AcquisitionService.searchSource`,
+  but both delegate to the same `DownloadService.searchAndRank` /
+  `FuzzyMatchStrategy` code as before; `AcquisitionService.rankCandidates`
+  preserves the order of pre-scored (source-ranked) candidate lists so the
+  bucketed uploader-quality tie-breaks (bg50) survive the indirection.
+  Validation policy stays in `DownloadService.verifyDownload` untouched.
+  Rejection contexts were unified (`soulseek_download` merged into
+  `source_acquisition`, migration 0019) — same keys, one namespace, so
+  rejection filtering behavior is identical.
+- **Motivation**: complete the multi-source epic (configurable source
+  priority; local libraries before Soulseek) without rewriting battle-tested
+  matching/validation code.
+- **Expected**: no matching behavior change at all.
+- **Eval**: before (baseline 2026-08-03): 60 confirmed good / 55 kept /
+  5 regressed, FOOLED set stable. After ms04: diff vs baseline —
+  newly bad 0, newly good 0. Zero delta confirmed.
+- **Observed**: _pending real-world runs._
+- **Status**: active.
+
 ## 2026-08-02 — Artist-reject gate wired into Lexicon matching (bg63)
 
 - **Change**: `MatchingConfig` gains `artistRejectThreshold` (default `0.3`,

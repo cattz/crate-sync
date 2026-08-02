@@ -1,16 +1,19 @@
 ---
 # crate-sync-epic-multi-source
 title: "Multi-source download pipeline: local libraries + slskd webhook"
-status: todo
+status: done
 type: epic
 priority: high
 created_at: 2026-04-02T00:00:00Z
-updated_at: 2026-04-02T00:00:00Z
+updated_at: 2026-08-03T00:00:00Z
 ---
 
 ## Purpose
 
-Decouple the download pipeline from slskd and support multiple track sources with configurable priority. Enables searching local music libraries before falling back to Soulseek, and integrates slskd webhook for immediate download notification.
+Decouple the download pipeline from slskd and support multiple track sources
+with configurable priority. Enables searching local music libraries before
+falling back to Soulseek, and integrates slskd webhook for immediate
+download notification.
 
 ## Source priority chain (configurable)
 
@@ -23,40 +26,48 @@ Search stops at the first source that returns a good match.
 
 ## Key abstractions
 
-- **TrackSource interface**: `search()` + `acquire()` + optional `checkAcquisition()`
-- **SourceCandidate**: source-agnostic file candidate with quality info and opaque metadata
-- **AcquisitionService**: orchestrates source queries, ranking, validation, and file placement
-- **Source registry**: builds available sources from config
+- **TrackSource interface**: `isAvailable()` + `search()` + `acquire()` +
+  `checkAcquisition()` + `cancelAcquisition()`, with `synchronous` and
+  `acquireTimeoutMs` properties distinguishing on-disk from network sources
+- **SourceCandidate**: source-agnostic file candidate with quality info,
+  optional pre-ranked score, and opaque `meta`
+- **AcquisitionService**: source-agnostic search/filter/rank + local
+  validate-and-place
+- **Source registry**: builds available sources from config; reconstructs
+  candidates from persisted download rows
 
-## Phases
+## Outcome (all phases done)
 
-### Phase 1: Source abstraction + local filesystem source
-- Define TrackSource interface and SourceCandidate type
-- Implement LocalFilesystemSource (scan dirs, match by audio metadata)
-- Implement SoulseekSource (wraps existing SoulseekService)
-- Create AcquisitionService (source-agnostic rank, validate, move)
-- Refactor DownloadService to delegate to new abstractions
-- Add source config to Settings UI
+- **Phase 1** (2026-04, commit 1deff43 + ms01): TrackSource/SourceCandidate,
+  LocalFilesystemSource, AcquisitionService, Settings UI —
+  and `SoulseekSource` (ms01), a thin adapter over the battle-tested
+  `DownloadService.searchAndRank`/transfer machinery.
+- **Phase 2** (2026-04, e7d1151): slskd webhook + SignalR hub events.
+- **Phase 3** (d36e4e9 + ms02/ms04): search handler is one config-driven
+  priority loop over all sources (ms02); download handler + scanner drive
+  acquisitions purely through TrackSource (ms04).
+- **Phase 4** (ms03/ms04): `source_id`/`source_key`/`source_meta` on
+  downloads; legacy `slskd_username`/`slskd_filename`/`soulseek_path`
+  dropped (migrations 0019/0020); rejection contexts unified into
+  `source_acquisition`.
 
-### Phase 2: slskd webhook integration
-- Add POST /api/webhooks/slskd/download-complete endpoint
-- Create notify-download.sh script for slskd container
-- Webhook creates validate+place job directly (no filesystem polling needed)
-- Reduce download_scan frequency to 60s as fallback safety net
+Matching behavior verified unchanged (`matcher:eval` delta zero; see
+docs/matching-changelog.md 2026-08-03 entry).
 
-### Phase 3: Job handler updates
-- Refactor search handler to query all sources via AcquisitionService
-- Refactor download handler to use source-agnostic acquire()
-- Update download_scan to work with all async sources
+## Children
 
-### Phase 4: Schema migration + cleanup
-- Add source_id, source_key, source_meta to downloads table
-- Migrate existing slskd-specific columns
-- Expand rejections context for all sources
+- crate-sync-ms01 — SoulseekSource TrackSource adapter (done)
+- crate-sync-ms02 — unified search priority loop (done)
+- crate-sync-ms03 — source_meta schema migration + rejection context (done)
+- crate-sync-ms04 — source-agnostic download handler/scanner + column drop (done)
 
-## Children (to be created)
+## Follow-ups (out of scope, not blocking)
 
-_Tasks will be broken out after design review._
+- A future async source needs a validation hook: `verifyDownload` is shared
+  policy but takes an slskd-shaped file descriptor.
+- Web UI still consumes API-derived legacy field names
+  (`slskdUsername`/`slskdFilename`/`soulseekPath` from `source_meta`);
+  migrate the frontend types when convenient.
 
 ## slskd upstream requests
 
