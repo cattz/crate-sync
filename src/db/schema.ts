@@ -40,6 +40,13 @@ export const playlists = sqliteTable("playlists", {
   tagFromName: integer("tag_from_name").default(1),  // 1 = derive tags from playlist name segments
   brokenTracks: integer("broken_tracks").default(0),
   lastSynced: integer("last_synced"),
+  /**
+   * Set when a sync attempt for this playlist throws, cleared on the next
+   * success (bg69) — distinguishes "sync is silently broken here" from
+   * "just hasn't been touched in a while" for stale `lastSynced` values.
+   */
+  lastSyncError: text("last_sync_error"),
+  lastSyncErrorAt: integer("last_sync_error_at"),
   createdAt,
   updatedAt,
 });

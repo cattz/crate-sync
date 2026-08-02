@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg68
 title: "\"done\" downloads whose file has moved/vanished aren't swept globally"
-status: proposed
+status: done
 type: task
 priority: normal
 created_at: 2026-08-03T00:00:00Z
@@ -45,3 +45,34 @@ Two options worth considering (not mutually exclusive):
 - `src/jobs/handlers/lexicon-match.ts` — where the per-playlist reconcile is wired in
 - `scripts/health-check.ts` — "Downloads pipeline" section counts missing
   files on every run (raw filesystem check, no Lexicon cross-reference)
+
+## Fix — DONE 2026-08-03
+
+Went with option 1 (generalize) + reused option 2's existing logic
+(already implemented the right cross-reference, just scoped too narrowly):
+
+- `reconcilePlaylistDownloads(db, playlistId, ...)` → `playlistId` is now
+  `string | undefined` — omitting it sweeps every `done` download
+  library-wide instead of filtering to one playlist. Per-playlist Re-scan
+  callers are unaffected (still pass an explicit id).
+- Wired the library-wide sweep into `handleWishlistRun` (`wishlist-run.ts`),
+  which already runs hourly — fetches live Lexicon track ids and calls the
+  generalized reconcile as a new step 3, best-effort (Lexicon unreachable
+  just skips the sweep for that run, logged, tried again next hour).
+
+Ran once against the live DB: 233 "done" rows had a missing file; **24
+genuinely lost** (no live confirmed match) were re-queued as wishlisted,
+**39 have the file still on disk** awaiting Lexicon re-import (left alone,
+correct per the bean's core insight), and the remaining ~170 have a live
+confirmed match — Lexicon just relocated the file, `filePath` is stale but
+nothing is actually wrong, also correctly left alone.
+
+## Tests
+
+- `src/services/__tests__/match-health.test.ts` — new case: sweeps every
+  playlist when `playlistId` is omitted, leaves rows with a live confirmed
+  match untouched regardless of playlist.
+- `src/jobs/__tests__/handlers.test.ts` — new `handleWishlistRun` case
+  proving the library-wide sweep actually runs end-to-end from the job
+  handler (done row with a dead match → wishlisted, `reconcileRequeued: 1`
+  in the job result).

@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg69
 title: "No way to tell a stale playlist sync from a failed one"
-status: proposed
+status: done
 type: task
 priority: low
 created_at: 2026-08-03T00:00:00Z
@@ -38,3 +38,34 @@ Playlists page UI.
   `syncPlaylistTracksFromApi`
 - `scripts/health-check.ts` — "Playlist sync staleness" section already
   notes this limitation inline
+
+## Fix — DONE 2026-08-03
+
+- New `playlists.lastSyncError` / `lastSyncErrorAt` columns
+  (`src/db/schema.ts`, migration `0018_amused_rawhide_kid.sql`).
+- New `PlaylistService.recordSyncResult(playlistId, error | null)` — sets
+  both fields on failure, clears both on success.
+- Wired into all three real sync-attempt call sites (the actual Spotify API
+  fetch + `syncPlaylistTracksFromApi` pairing, since that's where sync
+  actually happens — not inside the DB-only service methods themselves):
+  - `POST /api/playlists/sync` (`src/api/routes/playlists.ts`) — this one
+    had a **bare `catch {}` that silently swallowed every per-playlist sync
+    error** with no log, no persisted state, nothing. This was the primary
+    real-world gap.
+  - `crate-sync db sync` CLI (`src/commands/db.ts`) — already logged to
+    console, now also persists.
+  - `handleSpotifySync` job handler (`src/jobs/handlers/spotify-sync.ts`) —
+    records then re-throws, so existing job failure/retry semantics are
+    unchanged.
+- `scripts/health-check.ts`'s "Playlist sync staleness" section now splits
+  stale playlists into `CRITICAL` (stale AND has a recorded error — sync is
+  actively broken) vs `WARN` (stale, no error — likely just inactive).
+  Snapshot/delta tracking gained a `playlistsFailing` counter alongside the
+  existing `playlistsStale`.
+- Playlists page UI surfacing is still open (bean explicitly scoped that as
+  "(eventually)") — not attempted here.
+
+## Tests
+
+`src/services/__tests__/playlist-service.test.ts` — `recordSyncResult` sets
+both fields on failure, clears both on success.

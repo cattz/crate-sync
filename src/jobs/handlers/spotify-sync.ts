@@ -30,8 +30,17 @@ export async function handleSpotifySync(job: Job, config: Config): Promise<void>
   if (playlist.spotifyId) {
     const spotify = new SpotifyService(config.spotify);
     const playlistService = PlaylistService.fromDb(db);
-    const apiTracks = await spotify.getPlaylistTracks(playlist.spotifyId);
-    playlistService.syncPlaylistTracksFromApi(playlist.spotifyId, apiTracks);
+    try {
+      const apiTracks = await spotify.getPlaylistTracks(playlist.spotifyId);
+      playlistService.syncPlaylistTracksFromApi(playlist.spotifyId, apiTracks);
+      playlistService.recordSyncResult(playlist.id, null);
+    } catch (err) {
+      // Record the failure (bg69) before re-throwing — the job itself still
+      // fails/retries as before, this just makes the failure visible on the
+      // playlist row too, not just in job history that eventually purges.
+      playlistService.recordSyncResult(playlist.id, err instanceof Error ? err.message : String(err));
+      throw err;
+    }
   }
 
   const playlistName = playlist.name;

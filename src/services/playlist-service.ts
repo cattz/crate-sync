@@ -632,6 +632,20 @@ export class PlaylistService {
   }
 
   /**
+   * Record or clear a playlist's sync-failure state (bg69) — callers wrap
+   * their own sync attempt (Spotify API fetch + `syncPlaylistTracksFromApi`)
+   * and call this on catch (failure) or after success (clear), so a stale
+   * `lastSynced` can be told apart from "sync is silently broken here."
+   * Pass `null` to clear.
+   */
+  recordSyncResult(playlistId: string, error: string | null): void {
+    this.playlists.updateFields(playlistId, {
+      lastSyncError: error,
+      lastSyncErrorAt: error ? Date.now() : null,
+    });
+  }
+
+  /**
    * Sync a single playlist's tracks from Spotify API data into the local DB.
    * Upserts each track by spotify_id, then syncs the playlist_tracks junction.
    */

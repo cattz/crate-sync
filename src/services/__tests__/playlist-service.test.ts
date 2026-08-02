@@ -1098,4 +1098,26 @@ describe("PlaylistService", () => {
     });
   });
 
+  describe("recordSyncResult (bg69)", () => {
+    it("sets lastSyncError and lastSyncErrorAt on failure", () => {
+      const pl = svc.createLocalPlaylist("Test");
+
+      svc.recordSyncResult(pl.id, "Spotify API returned 429");
+
+      const updated = svc.getPlaylist(pl.id);
+      expect(updated?.lastSyncError).toBe("Spotify API returned 429");
+      expect(updated?.lastSyncErrorAt).toBeGreaterThan(0);
+    });
+
+    it("clears lastSyncError and lastSyncErrorAt on success", () => {
+      const pl = svc.createLocalPlaylist("Test");
+      svc.recordSyncResult(pl.id, "some earlier failure");
+
+      svc.recordSyncResult(pl.id, null);
+
+      const updated = svc.getPlaylist(pl.id);
+      expect(updated?.lastSyncError).toBeNull();
+      expect(updated?.lastSyncErrorAt).toBeNull();
+    });
+  });
 });

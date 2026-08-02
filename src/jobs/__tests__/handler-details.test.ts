@@ -48,10 +48,12 @@ vi.mock("../../services/spotify-service.js", () => ({
 }));
 
 const mockSyncPlaylistTracksFromApi = vi.fn().mockReturnValue({ added: 0, updated: 0 });
+const mockRecordSyncResult = vi.fn();
 vi.mock("../../services/playlist-service.js", () => ({
   PlaylistService: {
     fromDb: vi.fn().mockImplementation(() => ({
       syncPlaylistTracksFromApi: mockSyncPlaylistTracksFromApi,
+      recordSyncResult: mockRecordSyncResult,
     })),
   },
 }));
@@ -138,10 +140,11 @@ vi.mock("../../services/soulseek-service.js", () => ({
   }),
 }));
 
+const mockLexiconGetTracks = vi.fn().mockResolvedValue([]);
 vi.mock("../../services/lexicon-service.js", () => ({
   LexiconService: vi.fn().mockImplementation(function () {
     return {
-      getTracks: vi.fn().mockResolvedValue([]),
+      getTracks: mockLexiconGetTracks,
     };
   }),
 }));
@@ -952,7 +955,10 @@ describe("Handler Details", () => {
         { title: "Song B", artist: "Artist B" },
       ]);
 
-      // Track A: stale wishlisted row + a done row (already downloaded)
+      // Track A: stale wishlisted row + a done row (already downloaded).
+      // Confirmed match with a "live" target so bg68's library-wide
+      // reconcile sweep (also run by handleWishlistRun) leaves the done
+      // row alone — this test is about the OTHER (duplicate-row) guard.
       seedDownload({
         trackId: trackIds[0], playlistId, status: "wishlisted",
         wishlistRetries: 1, nextRetryAt: Date.now() - 1000,
@@ -961,6 +967,20 @@ describe("Handler Details", () => {
         trackId: trackIds[0], playlistId, status: "done",
         filePath: "/final/Song A.flac", completedAt: Date.now() - 5000,
       });
+      testDb.insert(schema.matches).values({
+        id: crypto.randomUUID(),
+        sourceType: "spotify",
+        sourceId: trackIds[0],
+        targetType: "lexicon",
+        targetId: "lex-a",
+        score: 1,
+        confidence: "high",
+        method: "fuzzy",
+        status: "confirmed",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      }).run();
+      mockLexiconGetTracks.mockResolvedValueOnce([{ id: "lex-a", title: "Song A", artist: "Artist A" }]);
 
       // Track B: legitimately wishlisted, due for retry
       seedDownload({

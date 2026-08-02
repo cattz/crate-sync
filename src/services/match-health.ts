@@ -127,12 +127,17 @@ export function cleanupSupersededPendingMatches(
 }
 
 /**
- * Reconcile a playlist's completed downloads against the live Lexicon
- * library. For done downloads whose track no longer has a live confirmed
- * lexicon match:
+ * Reconcile completed downloads against the live Lexicon library — a
+ * single playlist (per-playlist Re-scan) or, when `playlistId` is omitted,
+ * every `done` download in the library (bg68's periodic sweep). For done
+ * downloads whose track no longer has a live confirmed lexicon match:
  *
  * - file still on disk → leave it (Lexicon re-imports from Incoming; the
- *   next match run re-links it) — counted as awaitingImport.
+ *   next match run re-links it) — counted as awaitingImport. This is the
+ *   common case for Lexicon relocating an imported file out of
+ *   Incoming/Unknown into its real library structure — nothing is actually
+ *   wrong, so it must never be treated as "lost" on filesystem evidence
+ *   alone (bg68).
  * - file gone → the acquisition is lost; flip the row back to `wishlisted`
  *   (fresh retry budget, due immediately) so the pipeline re-downloads.
  *
@@ -140,7 +145,7 @@ export function cleanupSupersededPendingMatches(
  */
 export function reconcilePlaylistDownloads(
   db: ReturnType<typeof getDb>,
-  playlistId: string,
+  playlistId: string | undefined,
   liveLexiconIds: Set<string>,
   fileExists: (p: string) => boolean = existsSync,
 ): { requeued: number; awaitingImport: number } {
@@ -152,10 +157,9 @@ export function reconcilePlaylistDownloads(
     })
     .from(schema.downloads)
     .where(
-      and(
-        eq(schema.downloads.playlistId, playlistId),
-        eq(schema.downloads.status, "done"),
-      ),
+      playlistId != null
+        ? and(eq(schema.downloads.playlistId, playlistId), eq(schema.downloads.status, "done"))
+        : eq(schema.downloads.status, "done"),
     )
     .all();
 
@@ -206,7 +210,7 @@ export function reconcilePlaylistDownloads(
   }
 
   if (requeued > 0 || awaitingImport > 0) {
-    log.info(`Reconciled playlist downloads`, { playlistId, requeued, awaitingImport });
+    log.info(`Reconciled playlist downloads`, { playlistId: playlistId ?? "all", requeued, awaitingImport });
   }
 
   return { requeued, awaitingImport };

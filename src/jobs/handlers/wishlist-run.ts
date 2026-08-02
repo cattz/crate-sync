@@ -5,6 +5,8 @@ import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
 import { completeJob, createJob } from "../runner.js";
 import { createLogger } from "../../utils/logger.js";
+import { LexiconService } from "../../services/lexicon-service.js";
+import { reconcilePlaylistDownloads } from "../../services/match-health.js";
 
 const log = createLogger("wishlist");
 
@@ -12,6 +14,11 @@ const log = createLogger("wishlist");
  * Process the wishlist:
  * 1. Re-queue wishlisted downloads whose nextRetryAt has passed
  * 2. Optionally re-queue failed search/download jobs (manual trigger)
+ * 3. Library-wide reconcile sweep (bg68): every "done" download whose track
+ *    no longer has a live confirmed Lexicon match gets re-checked — same
+ *    logic playlist Re-scan already runs on demand, just running here on
+ *    the existing hourly cadence so drift doesn't silently accumulate
+ *    between manual Re-scans.
  */
 export async function handleWishlistRun(job: Job, config: Config): Promise<void> {
   const db = getDb();
@@ -175,6 +182,37 @@ export async function handleWishlistRun(job: Job, config: Config): Promise<void>
     requeued++;
   }
 
-  log.info(`Wishlist run complete`, { readyForRetry: readyForRetry.length, searchesCreated, givenUp, alreadyDone, alreadyMatched, failedRequeued: requeued });
-  completeJob(job.id, { wishlistProcessed: readyForRetry.length, searchesCreated, givenUp, alreadyDone, alreadyMatched, failedRequeued: requeued });
+  // 3. Library-wide reconcile sweep (bg68) — best-effort, Lexicon being
+  // unreachable just means the sweep runs again next hour.
+  let reconciled = { requeued: 0, awaitingImport: 0 };
+  try {
+    const lexicon = new LexiconService(config.lexicon);
+    const liveLexiconIds = new Set((await lexicon.getTracks()).map((t) => String(t.id)));
+    reconciled = reconcilePlaylistDownloads(db, undefined, liveLexiconIds);
+  } catch (err) {
+    log.warn(`Library-wide reconcile sweep skipped`, {
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+
+  log.info(`Wishlist run complete`, {
+    readyForRetry: readyForRetry.length,
+    searchesCreated,
+    givenUp,
+    alreadyDone,
+    alreadyMatched,
+    failedRequeued: requeued,
+    reconcileRequeued: reconciled.requeued,
+    reconcileAwaitingImport: reconciled.awaitingImport,
+  });
+  completeJob(job.id, {
+    wishlistProcessed: readyForRetry.length,
+    searchesCreated,
+    givenUp,
+    alreadyDone,
+    alreadyMatched,
+    failedRequeued: requeued,
+    reconcileRequeued: reconciled.requeued,
+    reconcileAwaitingImport: reconciled.awaitingImport,
+  });
 }

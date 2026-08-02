@@ -322,6 +322,41 @@ describe("Job Handlers", () => {
       expect(result.wishlistProcessed).toBe(0);
       expect(result.failedRequeued).toBe(0);
     });
+
+    it("also runs the library-wide reconcile sweep for done downloads with a dead match (bg68)", async () => {
+      const { playlistId, trackIds } = seedPlaylist("Test PL", [
+        { title: "Real Song", artist: "Real Artist" },
+      ]);
+      const downloadId = crypto.randomUUID();
+      testDb
+        .insert(schema.downloads)
+        .values({
+          id: downloadId,
+          trackId: trackIds[0],
+          playlistId,
+          status: "done",
+          origin: "not_found",
+          filePath: "/gone/file.flac",
+          completedAt: Date.now(),
+          createdAt: Date.now(),
+        })
+        .run();
+
+      const wishlistJob = makeJob({ type: "wishlist_run" });
+      await handleWishlistRun(wishlistJob, TEST_CONFIG);
+
+      const updated = testDb
+        .select()
+        .from(schema.downloads)
+        .where(eq(schema.downloads.id, downloadId))
+        .get();
+      expect(updated!.status).toBe("wishlisted");
+
+      const result = JSON.parse(
+        testDb.select().from(schema.jobs).where(eq(schema.jobs.id, wishlistJob.id)).get()!.result!,
+      );
+      expect(result.reconcileRequeued).toBe(1);
+    });
   });
 
   describe("handleLexiconTag", () => {

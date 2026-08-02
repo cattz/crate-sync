@@ -112,8 +112,12 @@ playlistRoutes.post("/sync", async (c) => {
       const apiTracks = await spotify.getPlaylistTracks(pl.spotifyId!);
       const trackResult = playlistService.syncPlaylistTracksFromApi(pl.spotifyId!, apiTracks);
       tracksSynced += trackResult.added + trackResult.updated;
-    } catch {
-      // continue with other playlists
+      playlistService.recordSyncResult(pl.id, null);
+    } catch (err) {
+      // Continue with other playlists — but record the failure (bg69) so a
+      // playlist that errors every sync doesn't look identical to one the
+      // user just hasn't touched in months.
+      playlistService.recordSyncResult(pl.id, err instanceof Error ? err.message : String(err));
     }
   }
 

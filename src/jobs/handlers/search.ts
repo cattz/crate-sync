@@ -1,4 +1,4 @@
-import { eq, and, sql } from "drizzle-orm";
+import { eq, and, ne, desc, sql } from "drizzle-orm";
 import type { Config } from "../../config.js";
 import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
@@ -16,6 +16,40 @@ const log = createLogger("search-handler");
 
 /** How many ranked candidates to hand to the download job for rotation. */
 const MAX_CANDIDATES = 5;
+
+/**
+ * Find the (at most one) reusable non-done downloads row for this
+ * track+playlist, deleting any surplus duplicates beyond the newest along
+ * the way (bg67) — mirrors `download.ts`'s converge pattern. Every insert
+ * site in this file used to check for an existing row under its own
+ * narrower criteria (e.g. only `status: "wishlisted"`), so a stale
+ * downloading/searching row from an earlier attempt could survive
+ * alongside a brand new wishlisted/done row for the same pair.
+ */
+export function findReusableDownloadRow(
+  db: ReturnType<typeof getDb>,
+  trackId: string,
+  playlistId: string,
+): schema.Download | undefined {
+  const existingRows = db
+    .select()
+    .from(schema.downloads)
+    .where(
+      and(
+        eq(schema.downloads.trackId, trackId),
+        eq(schema.downloads.playlistId, playlistId),
+        ne(schema.downloads.status, "done"),
+      ),
+    )
+    .orderBy(desc(schema.downloads.createdAt))
+    .all();
+
+  for (const stale of existingRows.slice(1)) {
+    db.delete(schema.downloads).where(eq(schema.downloads.id, stale.id)).run();
+  }
+
+  return existingRows[0];
+}
 
 interface SearchPayload {
   trackId: string;
@@ -142,21 +176,29 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
         );
 
         if (placed) {
-          // Record download as done (skip download job entirely)
-          db.insert(schema.downloads)
-            .values({
-              trackId: payload.trackId,
-              playlistId: payload.playlistId,
-              status: "done",
-              origin: "not_found",
-              filePath: placed.finalPath,
-              sourceId: placed.sourceId,
-              sourceKey: placed.sourceKey,
-              startedAt: Date.now(),
-              completedAt: Date.now(),
-              ...verdictColumns(placed.verdict),
-            })
-            .run();
+          // Record download as done (skip download job entirely) — reuse
+          // any existing non-done row for this track+playlist (bg67)
+          const doneFields = {
+            status: "done" as const,
+            origin: "not_found" as const,
+            filePath: placed.finalPath,
+            sourceId: placed.sourceId,
+            sourceKey: placed.sourceKey,
+            startedAt: Date.now(),
+            completedAt: Date.now(),
+            ...verdictColumns(placed.verdict),
+          };
+          const reusable = findReusableDownloadRow(db, payload.trackId, payload.playlistId);
+          if (reusable) {
+            db.update(schema.downloads)
+              .set(doneFields)
+              .where(eq(schema.downloads.id, reusable.id))
+              .run();
+          } else {
+            db.insert(schema.downloads)
+              .values({ trackId: payload.trackId, playlistId: payload.playlistId, ...doneFields })
+              .run();
+          }
 
           completeJob(job.id, {
             source: placed.sourceId,
@@ -249,17 +291,11 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
     const retryIntervalMs = (config.wishlist?.retryIntervalHours ?? 24) * 3600_000;
     const maxRetries = config.wishlist?.maxRetries ?? 5;
 
-    // Find or create a wishlist download entry for this track
-    const existing = db
-      .select()
-      .from(schema.downloads)
-      .where(
-        and(
-          eq(schema.downloads.trackId, payload.trackId),
-          eq(schema.downloads.status, "wishlisted"),
-        ),
-      )
-      .get();
+    // Find or create a wishlist download entry for this track+playlist —
+    // reuse ANY existing non-done row (bg67), not just an already-wishlisted
+    // one, so a stale downloading/searching row from an earlier attempt
+    // doesn't survive alongside a brand new wishlisted duplicate.
+    const existing = findReusableDownloadRow(db, payload.trackId, payload.playlistId);
 
     if (existing) {
       // Increment retry count
@@ -273,7 +309,12 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
         log.info(`Wishlist gave up on track after ${retries} retries`, { trackId: payload.trackId, title: payload.title });
       } else {
         db.update(schema.downloads)
-          .set({ wishlistRetries: retries, nextRetryAt: Date.now() + retryIntervalMs })
+          .set({
+            status: "wishlisted",
+            error: `No viable results: ${diagnostics}`,
+            wishlistRetries: retries,
+            nextRetryAt: Date.now() + retryIntervalMs,
+          })
           .where(eq(schema.downloads.id, existing.id))
           .run();
         log.info(`Wishlist retry ${retries}/${maxRetries} scheduled`, { trackId: payload.trackId, title: payload.title });

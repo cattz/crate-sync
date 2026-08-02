@@ -263,4 +263,20 @@ describe("reconcilePlaylistDownloads", () => {
     expect(result.requeued).toBe(1);
     expect(getDownload(otherDl).status).toBe("done");
   });
+
+  it("sweeps every playlist library-wide when playlistId is omitted (bg68)", () => {
+    const p1 = seedPlaylist();
+    const p2 = seedPlaylist();
+    const s1 = seedTrack();
+    const s2 = seedTrack();
+    seedMatch({ sourceId: s1, targetId: "6727", status: "confirmed" }); // live — untouched
+    const dl1 = seedDone(p1, s1, "/gone/a.flac");
+    const dl2 = seedDone(p2, s2, "/gone/b.flac"); // no match at all — dead
+
+    const result = reconcilePlaylistDownloads(db, undefined, new Set(["6727"]), () => false);
+
+    expect(result).toEqual({ requeued: 1, awaitingImport: 0 });
+    expect(getDownload(dl1).status).toBe("done");
+    expect(getDownload(dl2).status).toBe("wishlisted");
+  });
 });

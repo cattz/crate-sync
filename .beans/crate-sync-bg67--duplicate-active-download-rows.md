@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg67
 title: "Duplicate active download rows for the same track+playlist"
-status: proposed
+status: done
 type: bug
 priority: normal
 created_at: 2026-08-03T00:00:00Z
@@ -51,3 +51,41 @@ inserting a new row, the same way `handleDownload` already does.
 - `scripts/health-check.ts` — "Downloads pipeline" section flags recurrences
   of this as `[CRITICAL] N track/playlist pair(s) have multiple non-terminal
   download rows`
+
+## Fix — DONE 2026-08-03
+
+`wishlist-run.ts` never inserted rows itself (only `search.ts` does), so the
+whole fix lives in `src/jobs/handlers/search.ts`:
+
+- New exported `findReusableDownloadRow(db, trackId, playlistId)` — finds
+  the (at most one) reusable non-done row for a track+playlist, deleting
+  any surplus duplicates beyond the newest along the way. Mirrors
+  `download.ts`'s existing converge pattern exactly.
+- Both insert sites in `search.ts` — the local-match "done" placement and
+  the "no viable results" wishlist fallback — now call it first and
+  update-or-insert accordingly, instead of each running its own narrower
+  existence check (the wishlist path previously only matched
+  `status: "wishlisted"`, missing a stuck `"downloading"` row for the same
+  pair entirely — the exact bg67 report).
+
+One-time cleanup: `scripts/backfill-duplicate-download-rows.ts`
+(`mise run downloads:backfill-duplicates`) converges pre-existing
+duplicates the same way. Run against the live DB: 4 track/playlist pairs
+had lingering active duplicates (health-check's "duplicate active rows"
+metric went 0 → 4 → 0 across this session — the "4" was pre-existing drift
+from before this fix, only surfaced once inspected closely, not caused by
+it). `findReusableDownloadRow`'s scope (`status != "done"`) also converged
+old `failed` rows for the same pairs as a side effect — a track that failed
+many times before the dedup fix existed had accumulated one row per
+attempt; this cleaned those up too (1859 → 1815 total download rows).
+Verified no dangling references: 1 pre-existing `rejected` (already-dead)
+placed-file review match pointed at a deleted row — no live/pending
+matches affected.
+
+## Tests
+
+`src/jobs/__tests__/search-dedup.test.ts` (new) — `findReusableDownloadRow`
+against a real in-memory DB: no existing row, single existing row, ignores
+`done` rows, converges duplicates (reproducing the exact bg67 report:
+stuck downloading + separate wishlisted row for the same pair), scopes
+correctly to the given playlist.

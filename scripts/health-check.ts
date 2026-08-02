@@ -90,6 +90,7 @@ interface Snapshot {
   logSizeBytes: number;
   searchDbSizeBytes: number | null;
   playlistsStale: number;
+  playlistsFailing: number;
   jobsFailed: number;
 }
 
@@ -258,15 +259,27 @@ async function main() {
   const stalePlaylists = spotifyPlaylists.filter(
     (p) => p.lastSynced == null || now - p.lastSynced > STALE_PLAYLIST_MS,
   );
+  // bg69: lastSyncError/lastSyncErrorAt split "known failing" from "just old"
+  const failingPlaylists = stalePlaylists.filter((p) => p.lastSyncError != null);
+  const inactivePlaylists = stalePlaylists.filter((p) => p.lastSyncError == null);
   console.log(
     `  spotify-linked playlists: ${spotifyPlaylists.length}, stale/never-synced (>${fmtAge(STALE_PLAYLIST_MS)}): ${stalePlaylists.length}`,
   );
-  if (stalePlaylists.length > 0) {
+  if (failingPlaylists.length > 0) {
+    flag(
+      "CRITICAL",
+      `${failingPlaylists.length} playlist(s) are stale AND actively erroring on every sync attempt (not just inactive)`,
+    );
+    for (const p of failingPlaylists.slice(0, 10)) {
+      console.log(`    ${p.name} — failing since ${fmtAge(now - p.lastSyncErrorAt!)} ago: ${p.lastSyncError}`);
+    }
+  }
+  if (inactivePlaylists.length > 0) {
     flag(
       "WARN",
-      `${stalePlaylists.length} playlist(s) haven't synced in over 7 days (or never) — staleness signal only, can't distinguish failure from never-attempted`,
+      `${inactivePlaylists.length} playlist(s) haven't synced in over 7 days (or never), no recorded error — likely just inactive`,
     );
-    for (const p of stalePlaylists.slice(0, 10)) {
+    for (const p of inactivePlaylists.slice(0, 10)) {
       console.log(`    ${p.name} — ${p.lastSynced ? fmtAge(now - p.lastSynced) + " ago" : "never"}`);
     }
   }
@@ -407,6 +420,7 @@ async function main() {
     logSizeBytes,
     searchDbSizeBytes,
     playlistsStale: stalePlaylists.length,
+    playlistsFailing: failingPlaylists.length,
     jobsFailed: countBy(allJobs, (j) => j.status).failed ?? 0,
   };
 
@@ -427,6 +441,7 @@ async function main() {
       console.log(`    pending review:  ${delta("matchesPending")}`);
       console.log(`    log size:        ${delta("logSizeBytes")} bytes`);
       console.log(`    stale playlists: ${delta("playlistsStale")}`);
+      console.log(`    failing playlists: ${delta("playlistsFailing")}`);
       console.log(`    failed jobs:     ${delta("jobsFailed")}`);
     } catch {
       console.log("  (could not read last snapshot for diff)");

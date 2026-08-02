@@ -61,11 +61,13 @@ export function registerDbCommands(program: Command): void {
           try {
             const apiTracks = await spotify.getPlaylistTracks(pl.spotifyId!);
             const trackResult = playlistService.syncPlaylistTracksFromApi(pl.spotifyId!, apiTracks);
+            playlistService.recordSyncResult(pl.id, null);
             progress.tick(
               `${pl.name.slice(0, 30)}  ${chalk.green(`+${trackResult.added}`)}${chalk.dim("/")}${chalk.yellow(`~${trackResult.updated}`)}`,
             );
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
+            playlistService.recordSyncResult(pl.id, message); // bg69
             progress.tick(`${pl.name.slice(0, 30)}  ${chalk.red(`error: ${message}`)}`);
           }
         }
