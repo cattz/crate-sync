@@ -58,3 +58,7 @@ run = "pnpm exec tsx scripts/matcher-eval.ts"
 [tasks.tag-scan]
 description = "Scan Lexicon library for filename vs embedded-tag mismatches (read-only, CSV report)"
 run = "pnpm exec tsx scripts/lexicon-tag-scan.ts"
+
+[tasks."health:check"]
+description = "Aggregate health report: wishlist, downloads/matches/folders, verification, playlists, slskd ops, jobs, logs/disk"
+run = "pnpm exec tsx scripts/health-check.ts"
