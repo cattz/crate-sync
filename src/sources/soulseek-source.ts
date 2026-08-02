@@ -11,6 +11,7 @@ import type {
   TrackSource,
   SourceCandidate,
   SearchOptions,
+  SourceSearchInfo,
   AcquireContext,
   AcquireResult,
   AcquisitionCheck,
@@ -79,6 +80,7 @@ export class SoulseekSource implements TrackSource {
   readonly name = "Soulseek (slskd)";
   readonly synchronous = false;
   readonly acquireTimeoutMs: number;
+  lastSearchInfo?: SourceSearchInfo;
 
   private readonly soulseek: SoulseekService;
   private readonly deps: SoulseekSourceDeps;
@@ -127,6 +129,10 @@ export class SoulseekSource implements TrackSource {
     return this.soulseek.isConnected();
   }
 
+  async waitForAvailability(maxWaitMs: number): Promise<boolean> {
+    return this.soulseek.waitForConnection(maxWaitMs);
+  }
+
   async search(
     track: TrackInfo,
     trackId: string,
@@ -134,6 +140,8 @@ export class SoulseekSource implements TrackSource {
   ): Promise<SourceCandidate[]> {
     const { ranked, diagnostics, strategy, strategyLog } =
       await this.downloadService.searchAndRank(track, trackId, opts?.strategyIndex ?? 0);
+
+    this.lastSearchInfo = { strategy, strategyLog, diagnostics };
 
     return ranked.map((r, i) => {
       const meta: SoulseekCandidateMeta = {

@@ -56,6 +56,16 @@ export type AcquireResult =
   | { status: "deferred"; reason: string }
   | { status: "failed"; reason: string };
 
+/** Bookkeeping from a source's most recent search (diagnostics, query strategies). */
+export interface SourceSearchInfo {
+  /** Query strategy that produced the results, if any. */
+  strategy?: string;
+  /** All strategies tried and their result counts. */
+  strategyLog?: Array<{ label: string; query: string; resultCount: number }>;
+  /** Human-readable filter/ranking diagnostics. */
+  diagnostics?: string;
+}
+
 export type AcquisitionCheck =
   /** File is on disk and stable — caller validates and places. */
   | { state: "ready"; localPath: string }
@@ -79,8 +89,18 @@ export interface TrackSource {
    * for async sources; the scanner falls back to a global default when unset.
    */
   readonly acquireTimeoutMs?: number;
+  /**
+   * Bookkeeping from the most recent search() call — lets callers report
+   * diagnostics even when the search returned no candidates.
+   */
+  lastSearchInfo?: SourceSearchInfo;
   /** Check whether this source is reachable (e.g. volume mounted, slskd logged in). */
   isAvailable(): Promise<boolean>;
+  /**
+   * Wait up to maxWaitMs for the source to become available (e.g. slskd
+   * reconnecting to the network). Sources without a meaningful wait omit it.
+   */
+  waitForAvailability?(maxWaitMs: number): Promise<boolean>;
   /** Search for candidates matching the given track. */
   search(track: TrackInfo, trackId: string, opts?: SearchOptions): Promise<SourceCandidate[]>;
   /** Acquire a candidate: copy/move a local file, or start a network transfer. */

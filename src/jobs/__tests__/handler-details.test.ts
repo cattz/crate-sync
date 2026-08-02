@@ -96,7 +96,9 @@ const mockRecordRejection = vi.fn(
       .run();
   },
 );
-vi.mock("../../services/download-service.js", () => {
+vi.mock("../../services/download-service.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../services/download-service.js")>();
   function createMockInstance() {
     return {
       findDownloadedFile: mockFindDownloadedFile,
@@ -111,16 +113,11 @@ vi.mock("../../services/download-service.js", () => {
   const MockDownloadService = vi.fn().mockImplementation(() => createMockInstance());
   MockDownloadService.fromDb = vi.fn().mockImplementation(() => createMockInstance());
   return {
+    // Keep real helpers (buildFileKey, verdictColumns,
+    // trackInfoCandidatesFromFilename, constants) — only the service class
+    // itself is mocked. SoulseekSource depends on the helpers at runtime.
+    ...actual,
     DownloadService: MockDownloadService,
-    buildFileKey: (username: string, filepath: string) => `${username}:${filepath}`,
-    verdictColumns: (verdict: any) => ({
-      verifyStatus: verdict.status,
-      verifyScore: verdict.score,
-      verifyMethod: verdict.method,
-      verifyDetail: JSON.stringify(verdict.detail),
-      verifiedAt: Date.now(),
-    }),
-    TRANSIENT_REJECTION_COOLDOWN_MS: 24 * 3600_000,
   };
 });
 
@@ -181,10 +178,29 @@ vi.mock("../../search/query-builder.js", () => ({
   ]),
 }));
 
-// Mock the source registry to return no local sources (tests exercise Soulseek path)
-vi.mock("../../sources/registry.js", () => ({
-  buildSources: vi.fn().mockReturnValue([]),
-}));
+// Mock the source registry: no local sources, but a REAL SoulseekSource when
+// includeSoulseek is set (its DownloadService/SoulseekService deps resolve to
+// the mocked modules above, so tests still drive mockSearchAndRank etc.).
+vi.mock("../../sources/registry.js", async () => {
+  const { SoulseekSource } = await vi.importActual<
+    typeof import("../../sources/soulseek-source.js")
+  >("../../sources/soulseek-source.js");
+  return {
+    buildSources: vi.fn().mockImplementation((config: any, opts?: { includeSoulseek?: boolean }) =>
+      opts?.includeSoulseek
+        ? [
+            new SoulseekSource({
+              soulseek: config.soulseek,
+              download: config.download,
+              lexicon: config.lexicon,
+              matching: config.matching,
+            }),
+          ]
+        : [],
+    ),
+    getSourceById: vi.fn(),
+  };
+});
 
 const mockFuzzyMatch = vi.fn().mockReturnValue([]);
 vi.mock("../../matching/fuzzy.js", () => ({

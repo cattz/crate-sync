@@ -2,7 +2,7 @@ import { extname, join } from "node:path";
 import { existsSync, mkdirSync, copyFileSync, renameSync, unlinkSync } from "node:fs";
 import { parseFile } from "music-metadata";
 import type { TrackInfo } from "../types/common.js";
-import type { TrackSource, SourceCandidate } from "../sources/types.js";
+import type { TrackSource, SourceCandidate, SearchOptions } from "../sources/types.js";
 import type { MatchingConfig, DownloadConfig, LexiconConfig } from "../config.js";
 import type { IRejectionRepository } from "../ports/repositories.js";
 import { FuzzyMatchStrategy } from "../matching/fuzzy.js";
@@ -119,83 +119,97 @@ export class AcquisitionService {
         continue;
       }
 
-      log.debug(`Searching source`, { sourceId: source.id, title: track.title, artist: track.artist });
-      const candidates = await source.search(track, trackId);
-      if (candidates.length === 0) {
-        log.debug(`Source returned 0 candidates`, { sourceId: source.id, title: track.title, artist: track.artist });
-        continue;
-      }
-
-      // Filter out rejected candidates
-      const rejectedKeys = this.rejections.findFileKeysByTrackAndContext(trackId, "source_acquisition");
-      const filtered = candidates.filter((c) => !rejectedKeys.has(c.sourceKey));
-      const rejectionCount = candidates.length - filtered.length;
-
-      if (filtered.length === 0) {
-        log.debug(`All candidates from source rejected`, {
-          sourceId: source.id,
-          total: candidates.length,
-          rejected: rejectionCount,
-        });
-        continue;
-      }
-
-      // Filter by allowed format
-      const formatFiltered = filtered.filter((c) => {
-        if (!c.quality?.format) return true; // no format info, keep it
-        return this.allowedFormats.has(c.quality.format.toLowerCase());
-      });
-
-      // Filter by minimum bitrate
-      const bitrateFiltered = formatFiltered.filter((c) => {
-        if (c.quality?.bitRate == null) return true; // no bitrate info, keep it
-        return c.quality.bitRate >= this.minBitrate;
-      });
-
-      if (bitrateFiltered.length === 0) {
-        log.debug(`All candidates from source filtered out`, {
-          sourceId: source.id,
-          afterRejection: filtered.length,
-          afterFormat: formatFiltered.length,
-          afterBitrate: bitrateFiltered.length,
-        });
-        continue;
-      }
-
-      // Rank using fuzzy matching
-      const ranked = this.rankCandidates(track, bitrateFiltered);
-
-      if (ranked.length === 0) {
-        log.debug(`No candidates above match threshold`, { sourceId: source.id });
-        continue;
-      }
-
-      const diagnostics = [
-        `source: ${source.id}`,
-        `${candidates.length} raw candidates`,
-        rejectionCount > 0 ? `${rejectionCount} rejected` : null,
-        candidates.length - formatFiltered.length > 0
-          ? `${candidates.length - formatFiltered.length} format-filtered`
-          : null,
-        formatFiltered.length - bitrateFiltered.length > 0
-          ? `${formatFiltered.length - bitrateFiltered.length} bitrate-filtered`
-          : null,
-        `${ranked.length} ranked`,
-        `best: ${(ranked[0].score * 100).toFixed(0)}%`,
-      ]
-        .filter(Boolean)
-        .join(", ");
-
-      log.info(`Source matched`, {
-        sourceId: source.id,
-        candidates: ranked.length,
-        bestScore: ranked[0].score,
-      });
-
-      return { candidates: ranked, sourceId: source.id, diagnostics };
+      const result = await this.searchSource(source, track, trackId);
+      if (result) return result;
     }
 
     return null;
+  }
+
+  /**
+   * Search one (available) source: query, filter (rejections, format,
+   * bitrate), and rank its candidates. Returns null when nothing survives.
+   */
+  async searchSource(
+    source: TrackSource,
+    track: TrackInfo,
+    trackId: string,
+    opts?: SearchOptions,
+  ): Promise<SearchResult | null> {
+    log.debug(`Searching source`, { sourceId: source.id, title: track.title, artist: track.artist });
+    const candidates = await source.search(track, trackId, opts);
+    if (candidates.length === 0) {
+      log.debug(`Source returned 0 candidates`, { sourceId: source.id, title: track.title, artist: track.artist });
+      return null;
+    }
+
+    // Filter out rejected candidates
+    const rejectedKeys = this.rejections.findFileKeysByTrackAndContext(trackId, "source_acquisition");
+    const filtered = candidates.filter((c) => !rejectedKeys.has(c.sourceKey));
+    const rejectionCount = candidates.length - filtered.length;
+
+    if (filtered.length === 0) {
+      log.debug(`All candidates from source rejected`, {
+        sourceId: source.id,
+        total: candidates.length,
+        rejected: rejectionCount,
+      });
+      return null;
+    }
+
+    // Filter by allowed format
+    const formatFiltered = filtered.filter((c) => {
+      if (!c.quality?.format) return true; // no format info, keep it
+      return this.allowedFormats.has(c.quality.format.toLowerCase());
+    });
+
+    // Filter by minimum bitrate
+    const bitrateFiltered = formatFiltered.filter((c) => {
+      if (c.quality?.bitRate == null) return true; // no bitrate info, keep it
+      return c.quality.bitRate >= this.minBitrate;
+    });
+
+    if (bitrateFiltered.length === 0) {
+      log.debug(`All candidates from source filtered out`, {
+        sourceId: source.id,
+        afterRejection: filtered.length,
+        afterFormat: formatFiltered.length,
+        afterBitrate: bitrateFiltered.length,
+      });
+      return null;
+    }
+
+    // Rank using fuzzy matching (sources that pre-rank keep their order)
+    const ranked = this.rankCandidates(track, bitrateFiltered);
+
+    if (ranked.length === 0) {
+      log.debug(`No candidates above match threshold`, { sourceId: source.id });
+      return null;
+    }
+
+    const diagnostics = [
+      `source: ${source.id}`,
+      `${candidates.length} raw candidates`,
+      rejectionCount > 0 ? `${rejectionCount} rejected` : null,
+      candidates.length - formatFiltered.length > 0
+        ? `${candidates.length - formatFiltered.length} format-filtered`
+        : null,
+      formatFiltered.length - bitrateFiltered.length > 0
+        ? `${formatFiltered.length - bitrateFiltered.length} bitrate-filtered`
+        : null,
+      `${ranked.length} ranked`,
+      `best: ${(ranked[0].score * 100).toFixed(0)}%`,
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    log.info(`Source matched`, {
+      sourceId: source.id,
+      candidates: ranked.length,
+      bestScore: ranked[0].score,
+    });
+
+    return { candidates: ranked, sourceId: source.id, diagnostics };
   }
 
   // -------------------------------------------------------------------------
@@ -244,12 +258,21 @@ export class AcquisitionService {
 
   /**
    * Rank candidates using FuzzyMatchStrategy.
+   *
+   * When every candidate already carries a score, the source pre-ranked its
+   * results (e.g. Soulseek's bucketed score + uploader-quality tie-breaks)
+   * and the order is preserved — re-sorting by raw score would undo
+   * tie-breaks that aren't recoverable from the scores alone.
    */
   private rankCandidates(
     track: TrackInfo,
     candidates: SourceCandidate[],
   ): RankedCandidate[] {
     if (candidates.length === 0) return [];
+
+    if (candidates.every((c) => c.score != null)) {
+      return candidates.map((c) => ({ candidate: c, score: c.score! }));
+    }
 
     const candidateTrackInfos = candidates.map((c) => c.trackInfo);
     const results = this.matcher.match(track, candidateTrackInfos);

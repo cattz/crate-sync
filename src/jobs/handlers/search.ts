@@ -3,9 +3,11 @@ import type { Config } from "../../config.js";
 import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
 import * as schema from "../../db/schema.js";
-import { DownloadService, verdictColumns } from "../../services/download-service.js";
+import { verdictColumns } from "../../services/download-service.js";
 import { AcquisitionService } from "../../services/acquisition-service.js";
-import { SoulseekService } from "../../services/soulseek-service.js";
+import type { RankedCandidate } from "../../services/acquisition-service.js";
+import type { TrackSource } from "../../sources/types.js";
+import type { SoulseekCandidateMeta } from "../../sources/soulseek-source.js";
 import { DrizzleRejectionRepository } from "../../db/repositories/index.js";
 import { buildSources } from "../../sources/registry.js";
 import { completeJob, failJob, createJob } from "../runner.js";
@@ -16,6 +18,12 @@ const log = createLogger("search-handler");
 
 /** How many ranked candidates to hand to the download job for rotation. */
 const MAX_CANDIDATES = 5;
+
+/** Minimum match score for a candidate to be considered viable. */
+const MIN_VIABLE_SCORE = 0.3;
+
+/** How long to wait for an unavailable source that supports waiting (slskd reconnect). */
+const AVAILABILITY_WAIT_MS = 60_000;
 
 /**
  * Find the (at most one) reusable non-done downloads row for this
@@ -62,9 +70,11 @@ interface SearchPayload {
 }
 
 /**
- * Run search across all configured sources. Local sources are tried first via
- * AcquisitionService; if a local match is found the file is validated and placed
- * directly (skipping the download job). Soulseek is used as a fallback.
+ * Run search across all configured sources in config.sources.priority order
+ * — one loop, no per-source special cases. Synchronous sources (local
+ * libraries) validate and place the file directly, skipping the download
+ * job. Async sources (Soulseek) enqueue a download job carrying the top
+ * candidates for rotation (bg51). The first source with a viable match wins.
  */
 export async function handleSearch(job: Job, config: Config): Promise<void> {
   const payload: SearchPayload = JSON.parse(job.payload ?? "{}");
@@ -135,208 +145,259 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
   }
 
   // -------------------------------------------------------------------------
-  // Phase 1: Try local sources via AcquisitionService
+  // Source priority loop
   // -------------------------------------------------------------------------
-  const localSources = buildSources(config);
-
-  if (localSources.length > 0) {
-    const rejections = new DrizzleRejectionRepository(db);
-    const acquisitionService = new AcquisitionService(
-      localSources,
-      rejections,
-      config.matching,
-      config.download,
-      config.lexicon,
-    );
-
-    const localResult = await acquisitionService.searchAllSources(track, payload.trackId);
-
-    if (localResult && localResult.candidates.length > 0) {
-      const best = localResult.candidates[0];
-
-      if (best.score >= 0.3 && best.candidate.localPath) {
-        // Local match found — validate and place directly
-        log.info(`Local source match`, {
-          sourceId: localResult.sourceId,
-          score: best.score,
-          localPath: best.candidate.localPath,
-        });
-
-        // Look up playlist name
-        const playlist = await db.query.playlists.findFirst({
-          where: eq(schema.playlists.id, payload.playlistId),
-        });
-        const playlistName = playlist?.name ?? "Unknown";
-
-        const placed = await acquisitionService.validateAndPlace(
-          best.candidate,
-          track,
-          payload.trackId,
-          playlistName,
-        );
-
-        if (placed) {
-          // Record download as done (skip download job entirely) — reuse
-          // any existing non-done row for this track+playlist (bg67)
-          const doneFields = {
-            status: "done" as const,
-            origin: "not_found" as const,
-            filePath: placed.finalPath,
-            sourceId: placed.sourceId,
-            sourceKey: placed.sourceKey,
-            startedAt: Date.now(),
-            completedAt: Date.now(),
-            ...verdictColumns(placed.verdict),
-          };
-          const reusable = findReusableDownloadRow(db, payload.trackId, payload.playlistId);
-          if (reusable) {
-            db.update(schema.downloads)
-              .set(doneFields)
-              .where(eq(schema.downloads.id, reusable.id))
-              .run();
-          } else {
-            db.insert(schema.downloads)
-              .values({ trackId: payload.trackId, playlistId: payload.playlistId, ...doneFields })
-              .run();
-          }
-
-          completeJob(job.id, {
-            source: placed.sourceId,
-            localMatch: true,
-            filePath: placed.finalPath,
-            score: best.score,
-            diagnostics: localResult.diagnostics,
-          });
-          return;
-        }
-
-        // Validation failed — fall through to Soulseek
-        log.info(`Local match failed validation, falling through to Soulseek`, {
-          sourceId: localResult.sourceId,
-        });
-      }
-    }
-  }
-
-  // -------------------------------------------------------------------------
-  // Phase 2: Soulseek search (existing behavior)
-  // -------------------------------------------------------------------------
-
-  // Wait for slskd to be connected before searching
-  const soulseek = new SoulseekService(config.soulseek);
-  if (!(await soulseek.isConnected())) {
-    log.info("slskd not connected, waiting up to 60s...");
-    const connected = await soulseek.waitForConnection(60_000);
-    if (!connected) {
-      failJob(job.id, "slskd not connected to Soulseek network (timed out after 60s)");
-      return;
-    }
-  }
-
-  const downloadService = DownloadService.fromDb(
-    db,
-    config.soulseek,
+  const sources = buildSources(config, { includeSoulseek: true });
+  const rejections = new DrizzleRejectionRepository(db);
+  const acquisition = new AcquisitionService(
+    sources,
+    rejections,
+    config.matching,
     config.download,
     config.lexicon,
   );
 
-  // Try strategies starting from queryIndex
-  const { ranked, diagnostics, strategy, strategyLog } = await downloadService.searchAndRank(
-    track,
-    payload.trackId,
-    startIndex,
-  );
+  const sourceNotes: string[] = [];
+  let soulseekUnavailable = false;
 
-  if (ranked.length > 0 && ranked[0].score >= 0.3) {
-    // Found results — pass the top candidates to the download job so a
-    // failed/timed-out attempt rotates to the next source without a
-    // full re-search.
-    const best = ranked[0];
-    const candidates = ranked
-      .filter((r) => r.score >= 0.3)
-      .slice(0, MAX_CANDIDATES)
-      .map((r) => ({
-        filename: r.file.filename,
-        size: r.file.size,
-        username: r.file.username,
-        bitRate: r.file.bitRate,
-      }));
-    createJob({
-      type: "download",
-      status: "queued",
-      priority: 4,
-      payload: JSON.stringify({
-        trackId: payload.trackId,
-        playlistId: payload.playlistId,
-        title: payload.title,
-        artist: payload.artist,
-        album: payload.album,
-        durationMs: payload.durationMs,
-        candidates,
-        file: candidates[0],
-        score: best.score,
-        strategy,
-      }),
-      parentJobId: job.id,
-    });
-
-    completeJob(job.id, {
-      strategy,
-      strategyLog,
-      candidates: ranked.length,
-      bestScore: ranked[0].score,
-    });
-  } else {
-    // No viable results — add to wishlist for periodic retry
-    const retryIntervalMs = (config.wishlist?.retryIntervalHours ?? 24) * 3600_000;
-    const maxRetries = config.wishlist?.maxRetries ?? 5;
-
-    // Find or create a wishlist download entry for this track+playlist —
-    // reuse ANY existing non-done row (bg67), not just an already-wishlisted
-    // one, so a stale downloading/searching row from an earlier attempt
-    // doesn't survive alongside a brand new wishlisted duplicate.
-    const existing = findReusableDownloadRow(db, payload.trackId, payload.playlistId);
-
-    if (existing) {
-      // Increment retry count
-      const retries = (existing.wishlistRetries ?? 0) + 1;
-      if (retries >= maxRetries) {
-        // Give up — mark as permanently failed
-        db.update(schema.downloads)
-          .set({ status: "failed", error: `Gave up after ${retries} wishlist retries`, completedAt: Date.now() })
-          .where(eq(schema.downloads.id, existing.id))
-          .run();
-        log.info(`Wishlist gave up on track after ${retries} retries`, { trackId: payload.trackId, title: payload.title });
-      } else {
-        db.update(schema.downloads)
-          .set({
-            status: "wishlisted",
-            error: `No viable results: ${diagnostics}`,
-            wishlistRetries: retries,
-            nextRetryAt: Date.now() + retryIntervalMs,
-          })
-          .where(eq(schema.downloads.id, existing.id))
-          .run();
-        log.info(`Wishlist retry ${retries}/${maxRetries} scheduled`, { trackId: payload.trackId, title: payload.title });
-      }
-    } else {
-      // Create new wishlist entry
-      db.insert(schema.downloads).values({
-        trackId: payload.trackId,
-        playlistId: payload.playlistId,
-        status: "wishlisted",
-        origin: "not_found",
-        error: `No viable results: ${diagnostics}`,
-        wishlistRetries: 0,
-        nextRetryAt: Date.now() + retryIntervalMs,
-        createdAt: Date.now(),
-      }).run();
-      log.info(`Added to wishlist`, { trackId: payload.trackId, title: payload.title, artist: payload.artist });
+  for (const source of sources) {
+    let available = await source.isAvailable();
+    if (!available && source.waitForAvailability) {
+      log.info(`Source not available, waiting up to ${AVAILABILITY_WAIT_MS / 1000}s`, {
+        sourceId: source.id,
+      });
+      available = await source.waitForAvailability(AVAILABILITY_WAIT_MS);
+    }
+    if (!available) {
+      sourceNotes.push(`${source.id}: unavailable`);
+      if (source.id === "soulseek") soulseekUnavailable = true;
+      continue;
     }
 
-    failJob(
-      job.id,
-      `No viable results: ${diagnostics}. Strategies tried: ${strategyLog.map((s) => s.label).join(", ")}. Added to wishlist.`,
-    );
+    const result = await acquisition.searchSource(source, track, payload.trackId, {
+      strategyIndex: startIndex,
+    });
+    const info = source.lastSearchInfo;
+
+    const viable =
+      result?.candidates.filter((r) => r.score >= MIN_VIABLE_SCORE) ?? [];
+    if (viable.length === 0) {
+      const strategies = info?.strategyLog?.map((s) => s.label).join(", ");
+      sourceNotes.push(
+        `${source.id}: ${result?.diagnostics ?? info?.diagnostics ?? "no viable candidates"}` +
+          (strategies ? ` (strategies tried: ${strategies})` : ""),
+      );
+      continue;
+    }
+
+    if (source.synchronous) {
+      const handled = await placeSyncMatch(db, acquisition, viable[0], payload, track, job, info);
+      if (handled) return;
+      sourceNotes.push(`${source.id}: match failed validation`);
+      continue;
+    }
+
+    // Async source — hand the top candidates to a download job so a
+    // failed/timed-out attempt rotates to the next source without a
+    // full re-search (bg51).
+    enqueueDownloadJob(job, payload, viable.slice(0, MAX_CANDIDATES), info?.strategy);
+    completeJob(job.id, {
+      source: source.id,
+      strategy: info?.strategy,
+      strategyLog: info?.strategyLog,
+      candidates: result!.candidates.length,
+      bestScore: viable[0].score,
+    });
+    return;
+  }
+
+  // -------------------------------------------------------------------------
+  // Nothing viable from any source
+  // -------------------------------------------------------------------------
+
+  // A network-source outage is not evidence the track is unfindable — fail
+  // the job for a plain retry without consuming a wishlist attempt.
+  if (soulseekUnavailable) {
+    failJob(job.id, "slskd not connected to Soulseek network (timed out after 60s)");
+    return;
+  }
+
+  const diagnostics = sourceNotes.length > 0 ? sourceNotes.join("; ") : "no sources configured";
+  addToWishlist(db, payload, diagnostics, config);
+
+  failJob(
+    job.id,
+    `No viable results: ${diagnostics}. Added to wishlist.`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Validate and place a synchronous (on-disk) match, recording the download
+ * row as done. Returns false when validation/placement fails so the caller
+ * can fall through to the next source.
+ */
+async function placeSyncMatch(
+  db: ReturnType<typeof getDb>,
+  acquisition: AcquisitionService,
+  best: RankedCandidate,
+  payload: SearchPayload,
+  track: { title: string; artist: string; album?: string; durationMs?: number },
+  job: Job,
+  info: TrackSource["lastSearchInfo"],
+): Promise<boolean> {
+  if (!best.candidate.localPath) return false;
+
+  log.info(`Local source match`, {
+    sourceId: best.candidate.sourceId,
+    score: best.score,
+    localPath: best.candidate.localPath,
+  });
+
+  // Look up playlist name
+  const playlist = await db.query.playlists.findFirst({
+    where: eq(schema.playlists.id, payload.playlistId),
+  });
+  const playlistName = playlist?.name ?? "Unknown";
+
+  const placed = await acquisition.validateAndPlace(
+    best.candidate,
+    track,
+    payload.trackId,
+    playlistName,
+  );
+
+  if (!placed) {
+    log.info(`Local match failed validation, trying next source`, {
+      sourceId: best.candidate.sourceId,
+    });
+    return false;
+  }
+
+  // Record download as done (skip download job entirely) — reuse
+  // any existing non-done row for this track+playlist (bg67)
+  const doneFields = {
+    status: "done" as const,
+    origin: "not_found" as const,
+    filePath: placed.finalPath,
+    sourceId: placed.sourceId,
+    sourceKey: placed.sourceKey,
+    startedAt: Date.now(),
+    completedAt: Date.now(),
+    ...verdictColumns(placed.verdict),
+  };
+  const reusable = findReusableDownloadRow(db, payload.trackId, payload.playlistId);
+  if (reusable) {
+    db.update(schema.downloads)
+      .set(doneFields)
+      .where(eq(schema.downloads.id, reusable.id))
+      .run();
+  } else {
+    db.insert(schema.downloads)
+      .values({ trackId: payload.trackId, playlistId: payload.playlistId, ...doneFields })
+      .run();
+  }
+
+  completeJob(job.id, {
+    source: placed.sourceId,
+    localMatch: true,
+    filePath: placed.finalPath,
+    score: best.score,
+    diagnostics: info?.diagnostics,
+  });
+  return true;
+}
+
+/** Create the download job that acquires the best async-source candidate. */
+function enqueueDownloadJob(
+  job: Job,
+  payload: SearchPayload,
+  viable: RankedCandidate[],
+  strategy: string | undefined,
+): void {
+  const candidates = viable.map((r) => {
+    const meta = r.candidate.meta as unknown as SoulseekCandidateMeta;
+    return {
+      filename: meta.filename,
+      size: meta.size,
+      username: meta.username,
+      bitRate: meta.bitRate,
+    };
+  });
+
+  createJob({
+    type: "download",
+    status: "queued",
+    priority: 4,
+    payload: JSON.stringify({
+      trackId: payload.trackId,
+      playlistId: payload.playlistId,
+      title: payload.title,
+      artist: payload.artist,
+      album: payload.album,
+      durationMs: payload.durationMs,
+      candidates,
+      file: candidates[0],
+      score: viable[0].score,
+      strategy,
+    }),
+    parentJobId: job.id,
+  });
+}
+
+/** Wishlist bookkeeping when no source produced a viable candidate. */
+function addToWishlist(
+  db: ReturnType<typeof getDb>,
+  payload: SearchPayload,
+  diagnostics: string,
+  config: Config,
+): void {
+  const retryIntervalMs = (config.wishlist?.retryIntervalHours ?? 24) * 3600_000;
+  const maxRetries = config.wishlist?.maxRetries ?? 5;
+
+  // Find or create a wishlist download entry for this track+playlist —
+  // reuse ANY existing non-done row (bg67), not just an already-wishlisted
+  // one, so a stale downloading/searching row from an earlier attempt
+  // doesn't survive alongside a brand new wishlisted duplicate.
+  const existing = findReusableDownloadRow(db, payload.trackId, payload.playlistId);
+
+  if (existing) {
+    // Increment retry count
+    const retries = (existing.wishlistRetries ?? 0) + 1;
+    if (retries >= maxRetries) {
+      // Give up — mark as permanently failed
+      db.update(schema.downloads)
+        .set({ status: "failed", error: `Gave up after ${retries} wishlist retries`, completedAt: Date.now() })
+        .where(eq(schema.downloads.id, existing.id))
+        .run();
+      log.info(`Wishlist gave up on track after ${retries} retries`, { trackId: payload.trackId, title: payload.title });
+    } else {
+      db.update(schema.downloads)
+        .set({
+          status: "wishlisted",
+          error: `No viable results: ${diagnostics}`,
+          wishlistRetries: retries,
+          nextRetryAt: Date.now() + retryIntervalMs,
+        })
+        .where(eq(schema.downloads.id, existing.id))
+        .run();
+      log.info(`Wishlist retry ${retries}/${maxRetries} scheduled`, { trackId: payload.trackId, title: payload.title });
+    }
+  } else {
+    // Create new wishlist entry
+    db.insert(schema.downloads).values({
+      trackId: payload.trackId,
+      playlistId: payload.playlistId,
+      status: "wishlisted",
+      origin: "not_found",
+      error: `No viable results: ${diagnostics}`,
+      wishlistRetries: 0,
+      nextRetryAt: Date.now() + retryIntervalMs,
+      createdAt: Date.now(),
+    }).run();
+    log.info(`Added to wishlist`, { trackId: payload.trackId, title: payload.title, artist: payload.artist });
   }
 }
