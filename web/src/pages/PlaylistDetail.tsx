@@ -386,9 +386,9 @@ export function PlaylistDetail() {
                 },
               });
             }}
-            disabled={anyBusy || playlist.isOwned === 0 || !playlist.spotifyId}
+            disabled={anyBusy || playlist.isOwned === 0}
           >
-            {push.isPending ? "Pushing..." : "Push to Spotify"}
+            {push.isPending ? "Pushing..." : playlist.spotifyId ? "Push to Spotify" : "Create on Spotify"}
           </button>
           <button
             onClick={() => createLexicon.mutate(playlist.id)}
@@ -434,7 +434,11 @@ export function PlaylistDetail() {
       {/* Push result */}
       {push.isSuccess && !push.data.requiresConfirmation && (
         <div className="text-sm" style={{ color: "var(--accent)", marginBottom: "0.5rem" }}>
-          Push: {push.data.tracksAdded} added, {push.data.tracksRemoved} removed{push.data.renamed ? ", renamed" : ""}{push.data.descriptionUpdated ? ", description updated" : ""}
+          {push.data.created ? "Created on Spotify: " : "Push: "}
+          {push.data.tracksAdded} added, {push.data.tracksRemoved} removed{push.data.renamed ? ", renamed" : ""}{push.data.descriptionUpdated ? ", description updated" : ""}
+          {push.data.unmatched && push.data.unmatched.length > 0 && (
+            <> — {push.data.unmatched.length} skipped (no Spotify match): {push.data.unmatched.map(t => `${t.artist} — ${t.title}`).join("; ")}</>
+          )}
         </div>
       )}
       {push.isError && (

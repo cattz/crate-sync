@@ -566,6 +566,10 @@ export interface PushResult {
   message?: string;
   requiresConfirmation?: boolean;
   confirmationMessage?: string;
+  /** True when this push created a brand-new Spotify playlist. */
+  created?: boolean;
+  /** Local tracks that couldn't be matched on Spotify and were skipped. */
+  unmatched?: Array<{ title: string; artist: string }>;
 }
 
 export interface BulkRenameParams {

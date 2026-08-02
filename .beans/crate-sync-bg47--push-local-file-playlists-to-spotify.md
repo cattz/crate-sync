@@ -1,11 +1,11 @@
 ---
 # crate-sync-bg47
 title: Allow pushing local/file playlists to Spotify
-status: todo
+status: done
 type: task
 priority: normal
 created_at: 2026-04-12T00:00:00Z
-updated_at: 2026-04-12T00:00:00Z
+updated_at: 2026-08-02T00:00:00Z
 ---
 
 ## Problem
@@ -30,3 +30,38 @@ Local and file-imported playlists have no `spotifyId`, so "Push to Spotify" is b
 - `src/services/spotify-api-client.ts` — Spotify API, needs a `createPlaylist` method
 - `src/commands/playlists.ts` — push CLI command
 - `web/src/pages/PlaylistDetail.tsx` — push button (currently hidden/disabled without spotifyId?)
+
+## Resolution — 2026-08-02
+
+Considerations resolved: skip-and-report unmatched tracks (never fail the whole
+push), matching is fully automatic using the existing fuzzy matcher at
+auto-accept confidence only (no new review UI), `/` sanitized to `-` for the
+Spotify-side name.
+
+- `spotify-api-client.ts` already had `createPlaylist`/`searchTracks` — no
+  changes needed there.
+- `spotify-push.ts`: when `!playlist.spotifyId`, tracks missing a real
+  `spotifyUri` are searched on Spotify and matched via the existing
+  `createMatcher` (`lexicon` weight profile, reused unmodified — not a
+  matching-engine behavioral change, so no `matching-changelog.md` entry).
+  High-confidence matches get linked; unmatched tracks are skipped and
+  reported. Zero matches → throws (no empty-playlist creation). Dry run does
+  no writes. After creation the rest of the original push flow (diff, add
+  tracks) runs unchanged since the newly created Spotify playlist is empty.
+- Playlist-name sanitization (`/` → `-`) applied both at creation and in the
+  existing rename-diff check, so a slash-containing local name doesn't loop-
+  fail future pushes trying to rename Spotify back to the raw name — relevant
+  here since the DJP naming convention (`Genre/{genre}/{tempo}`) uses `/`.
+- New `PlaylistService.linkToSpotify` / `attachSpotifyMatch` (the latter
+  dedupes onto an existing track row when `spotify_id` already exists
+  elsewhere in the DB — required a new `IPlaylistTrackRepository.removeTrack`
+  to safely repoint the playlist junction).
+- CLI `playlists push <id>` no longer refuses playlists without a Spotify ID;
+  `--all` intentionally still filters to already-linked playlists only (no
+  surprise mass-creation from a bulk command).
+- Web: button label switches to "Create on Spotify" when `spotifyId` is null;
+  result line shows created/unmatched.
+- Tests: `spotify-push.test.ts` (creation flow, sanitization, partial-match,
+  all-unmatched throw, dry run, search-failure resilience, skip-when-already-
+  linked) and `playlist-service.test.ts` (`linkToSpotify`, `attachSpotifyMatch`
+  incl. the dedupe-repoint path). `npx vitest run`: 725/725 passing.

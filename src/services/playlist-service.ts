@@ -538,6 +538,37 @@ export class PlaylistService {
     this.playlists.updateFields(playlistId, { snapshotId });
   }
 
+  /** Link a local-only playlist to a newly created Spotify playlist. */
+  linkToSpotify(playlistId: string, spotifyId: string, snapshotId?: string): void {
+    this.playlists.updateFields(playlistId, { spotifyId, snapshotId: snapshotId ?? null });
+  }
+
+  /**
+   * Attach a Spotify search match to a local track. spotify_id is unique —
+   * if another row already owns it (the same song already exists in the DB
+   * from a different playlist), repoint this playlist's junction entry at
+   * that existing row instead of updating in place, mirroring the
+   * dedupe-by-reuse pattern in importTracks().
+   */
+  attachSpotifyMatch(
+    playlistId: string,
+    localTrackId: string,
+    position: number,
+    spotifyTrack: SpotifyTrack,
+  ): void {
+    const existing = this.tracks.findBySpotifyId(spotifyTrack.id);
+    if (existing && existing.id !== localTrackId) {
+      this.playlistTracks.removeTrack(playlistId, localTrackId);
+      this.playlistTracks.upsertJunction(playlistId, existing.id, position);
+      return;
+    }
+    this.tracks.updateFields(localTrackId, {
+      spotifyId: spotifyTrack.id,
+      spotifyUri: spotifyTrack.uri,
+      isLocal: 0,
+    });
+  }
+
   // ---------------------------------------------------------------------------
   // API → DB sync (moved from SpotifyService)
   // ---------------------------------------------------------------------------

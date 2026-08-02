@@ -503,10 +503,6 @@ export function registerPlaylistCommands(program: Command): void {
             console.log(chalk.dim("Use `crate-sync playlists list` to see available playlists."));
             return;
           }
-          if (!playlist.spotifyId) {
-            console.log(chalk.red(`Playlist "${playlist.name}" has no Spotify ID \u2014 cannot push.`));
-            return;
-          }
           playlistsToPush = [playlist];
         }
 
@@ -515,9 +511,13 @@ export function registerPlaylistCommands(program: Command): void {
 
         for (const playlist of playlistsToPush) {
           try {
-            const summary = await pushPlaylist(playlist.id, spotify, service);
+            const summary = await pushPlaylist(playlist.id, spotify, service, {
+              autoAcceptThreshold: config.matching.autoAcceptThreshold,
+              reviewThreshold: config.matching.reviewThreshold,
+            });
 
             const hasChanges =
+              summary.created ||
               summary.renamed != null ||
               summary.descriptionUpdated ||
               summary.tracksAdded > 0 ||
@@ -530,6 +530,9 @@ export function registerPlaylistCommands(program: Command): void {
 
             console.log(chalk.cyan(`  ${playlist.name}`));
 
+            if (summary.created) {
+              console.log(chalk.green(`    Created on Spotify`));
+            }
             if (summary.renamed) {
               console.log(chalk.green(`    Renamed to "${summary.renamed.to}"`));
             }
@@ -542,12 +545,22 @@ export function registerPlaylistCommands(program: Command): void {
             if (summary.tracksAdded > 0) {
               console.log(chalk.green(`    Added ${summary.tracksAdded} track(s)`));
             }
+            if (summary.unmatched && summary.unmatched.length > 0) {
+              console.log(chalk.yellow(`    Skipped ${summary.unmatched.length} track(s) \u2014 no Spotify match:`));
+              for (const t of summary.unmatched) {
+                console.log(chalk.dim(`      ${t.artist} \u2014 ${t.title}`));
+              }
+            }
 
-            // Refresh snapshot_id
-            const spotifyPlaylists = await spotify.getPlaylists();
-            const updated = spotifyPlaylists.find((p) => p.id === playlist.spotifyId);
-            if (updated) {
-              service.updateSnapshotId(playlist.id, updated.snapshotId);
+            // Refresh snapshot_id (re-fetch \u2014 a just-created playlist's spotifyId
+            // isn't on the pre-push `playlist` var pulled from playlistsToPush)
+            const refreshed = service.getPlaylist(playlist.id);
+            if (refreshed?.spotifyId) {
+              const spotifyPlaylists = await spotify.getPlaylists();
+              const updated = spotifyPlaylists.find((p) => p.id === refreshed.spotifyId);
+              if (updated) {
+                service.updateSnapshotId(playlist.id, updated.snapshotId);
+              }
             }
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err);

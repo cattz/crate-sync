@@ -1026,4 +1026,76 @@ describe("PlaylistService", () => {
     });
   });
 
+  // -------------------------------------------------------------------------
+  // linkToSpotify
+  // -------------------------------------------------------------------------
+  describe("linkToSpotify", () => {
+    it("sets spotifyId and snapshotId on a local-only playlist", () => {
+      const pl = svc.createLocalPlaylist("Local Mix");
+      expect(pl.spotifyId).toBeNull();
+
+      svc.linkToSpotify(pl.id, "sp-new", "snap-1");
+
+      const updated = svc.getPlaylist(pl.id);
+      expect(updated?.spotifyId).toBe("sp-new");
+      expect(updated?.snapshotId).toBe("snap-1");
+    });
+
+    it("is now findable by the new spotifyId", () => {
+      const pl = svc.createLocalPlaylist("Local Mix");
+      svc.linkToSpotify(pl.id, "sp-findme");
+
+      expect(svc.getPlaylist("sp-findme")?.id).toBe(pl.id);
+    });
+  });
+
+  // -------------------------------------------------------------------------
+  // attachSpotifyMatch
+  // -------------------------------------------------------------------------
+  describe("attachSpotifyMatch", () => {
+    function makeSpotifyTrack(overrides: Partial<{ id: string; uri: string }> = {}) {
+      return {
+        id: overrides.id ?? "sp-track-1",
+        title: "Some Track",
+        artist: "Some Artist",
+        artists: ["Some Artist"],
+        album: "Some Album",
+        durationMs: 200_000,
+        uri: overrides.uri ?? "spotify:track:sp-track-1",
+      };
+    }
+
+    it("updates the local track in place when no row already owns the spotifyId", () => {
+      const pl = svc.createLocalPlaylist("Local Mix");
+      const trackId = insertTrack(db, { title: "Some Track", artist: "Some Artist", spotifyUri: null });
+      svc.setPlaylistTracks(pl.id, [trackId]);
+
+      svc.attachSpotifyMatch(pl.id, trackId, 0, makeSpotifyTrack());
+
+      const tracks = svc.getPlaylistTracks(pl.id);
+      expect(tracks).toHaveLength(1);
+      expect(tracks[0].id).toBe(trackId);
+      expect(tracks[0].spotifyUri).toBe("spotify:track:sp-track-1");
+    });
+
+    it("repoints the junction to an existing row instead of violating the spotifyId unique constraint", () => {
+      const pl = svc.createLocalPlaylist("Local Mix");
+      const localTrackId = insertTrack(db, { title: "Some Track", artist: "Some Artist", spotifyUri: null });
+      // A different track row already owns this spotify_id (e.g. synced from another playlist)
+      const canonicalTrackId = insertTrack(db, {
+        title: "Some Track",
+        artist: "Some Artist",
+        spotifyId: "sp-track-1",
+        spotifyUri: "spotify:track:sp-track-1",
+      });
+      svc.setPlaylistTracks(pl.id, [localTrackId]);
+
+      svc.attachSpotifyMatch(pl.id, localTrackId, 0, makeSpotifyTrack());
+
+      const tracks = svc.getPlaylistTracks(pl.id);
+      expect(tracks).toHaveLength(1);
+      expect(tracks[0].id).toBe(canonicalTrackId);
+    });
+  });
+
 });

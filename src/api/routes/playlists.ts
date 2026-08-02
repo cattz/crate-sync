@@ -485,10 +485,6 @@ playlistRoutes.post("/:id/push", async (c) => {
     return c.json({ error: "Playlist not found" }, 404);
   }
 
-  if (!playlist.spotifyId) {
-    return c.json({ error: "Playlist has no Spotify ID" }, 400);
-  }
-
   const config = loadConfig();
   const spotify = new SpotifyService(config.spotify);
 
@@ -500,6 +496,8 @@ playlistRoutes.post("/:id/push", async (c) => {
   const summary = await pushPlaylist(playlist.id, spotify, svc, {
     dryRun: body.dryRun,
     confirmed: body.confirmed,
+    autoAcceptThreshold: config.matching.autoAcceptThreshold,
+    reviewThreshold: config.matching.reviewThreshold,
   });
 
   return c.json(summary);

@@ -60,6 +60,16 @@ function createMockSpotifyService(overrides: Partial<SpotifyService> = {}) {
     updatePlaylistDescription: vi.fn().mockResolvedValue(undefined),
     addTracksToPlaylist: vi.fn().mockResolvedValue(undefined),
     removeTracksFromPlaylist: vi.fn().mockResolvedValue(undefined),
+    searchTracks: vi.fn().mockResolvedValue([]),
+    createPlaylist: vi.fn().mockResolvedValue({
+      id: "sp-new",
+      name: "My Playlist",
+      snapshotId: "snap-new",
+      trackCount: 0,
+      uri: "spotify:playlist:sp-new",
+      ownerId: "user-1",
+      ownerName: "User",
+    }),
     ...overrides,
   } as unknown as SpotifyService;
 }
@@ -70,8 +80,24 @@ function createMockPlaylistService(overrides: Partial<PlaylistService> = {}) {
     getPlaylistTracks: vi.fn().mockReturnValue([]),
     getPlaylistDiff: vi.fn().mockReturnValue({ toAdd: [], toRemove: [], renamed: false }),
     composeDescription: vi.fn().mockReturnValue(""),
+    attachSpotifyMatch: vi.fn(),
+    linkToSpotify: vi.fn(),
     ...overrides,
   } as unknown as PlaylistService;
+}
+
+/** A Spotify search result that will score as a high-confidence match for the given title/artist. */
+function makeSpotifyCandidate(overrides: Partial<import("../../types/spotify.js").SpotifyTrack> = {}) {
+  return {
+    id: `sp-${Math.random().toString(36).slice(2, 8)}`,
+    title: "Some Track",
+    artist: "Some Artist",
+    artists: ["Some Artist"],
+    album: "Some Album",
+    durationMs: 200_000,
+    uri: `spotify:track:${Math.random().toString(36).slice(2, 14)}`,
+    ...overrides,
+  };
 }
 
 // ===========================================================================
@@ -186,7 +212,7 @@ describe("pushPlaylist", () => {
     ).rejects.toThrow("Playlist not found: nonexistent");
   });
 
-  it("throws for local-only playlist (no spotifyId)", async () => {
+  it("throws for local-only playlist with no tracks", async () => {
     playlistSvc = createMockPlaylistService({
       getPlaylist: vi.fn().mockReturnValue(makePlaylist({ spotifyId: null })),
       getPlaylistTracks: vi.fn().mockReturnValue([]),
@@ -194,7 +220,182 @@ describe("pushPlaylist", () => {
 
     await expect(
       pushPlaylist("local-only", spotifySvc, playlistSvc),
-    ).rejects.toThrow("Playlist has no Spotify ID: local-only");
+    ).rejects.toThrow('Safety: playlist "My Playlist" has no tracks to push.');
+  });
+
+  // =========================================================================
+  // Creating a new Spotify playlist (bg47: push a local/file playlist that
+  // has no spotifyId yet)
+  // =========================================================================
+
+  describe("creating a new Spotify playlist", () => {
+    it("searches, matches, creates the playlist, and adds matched tracks", async () => {
+      const playlist = makePlaylist({ spotifyId: null, name: "Local Mix" });
+      const localTrack = makeTrack({ title: "Some Track", artist: "Some Artist", spotifyUri: null });
+
+      playlistSvc = createMockPlaylistService({
+        getPlaylist: vi.fn().mockReturnValue(playlist),
+        getPlaylistTracks: vi.fn().mockReturnValue([localTrack]),
+        getPlaylistDiff: vi.fn().mockReturnValue({
+          toAdd: [localTrack.spotifyUri ?? "spotify:track:matched"],
+          toRemove: [],
+          renamed: false,
+        }),
+        composeDescription: vi.fn().mockReturnValue(""),
+      });
+      const candidate = makeSpotifyCandidate({ title: "Some Track", artist: "Some Artist" });
+      spotifySvc = createMockSpotifyService({
+        searchTracks: vi.fn().mockResolvedValue([candidate]),
+        getPlaylistDetails: vi.fn().mockResolvedValue({ name: "Local Mix", description: "" }),
+      });
+
+      const summary = await pushPlaylist("local-1", spotifySvc, playlistSvc);
+
+      expect(spotifySvc.createPlaylist).toHaveBeenCalledWith("Local Mix", "");
+      expect(playlistSvc.linkToSpotify).toHaveBeenCalledWith("local-1", "sp-new", "snap-new");
+      expect(playlistSvc.attachSpotifyMatch).toHaveBeenCalledWith(
+        "local-1",
+        localTrack.id,
+        localTrack.position,
+        candidate,
+      );
+      expect(summary.created).toBe(true);
+      expect(summary.unmatched).toEqual([]);
+    });
+
+    it("sanitizes '/' out of the Spotify-side playlist name", async () => {
+      const playlist = makePlaylist({ spotifyId: null, name: "Genre/House/128" });
+      const localTrack = makeTrack({ title: "Some Track", artist: "Some Artist", spotifyUri: null });
+
+      playlistSvc = createMockPlaylistService({
+        getPlaylist: vi.fn().mockReturnValue(playlist),
+        getPlaylistTracks: vi.fn().mockReturnValue([localTrack]),
+        composeDescription: vi.fn().mockReturnValue(""),
+      });
+      spotifySvc = createMockSpotifyService({
+        searchTracks: vi.fn().mockResolvedValue([makeSpotifyCandidate({ title: "Some Track", artist: "Some Artist" })]),
+        getPlaylistDetails: vi.fn().mockResolvedValue({ name: "Genre-House-128", description: "" }),
+      });
+
+      await pushPlaylist("local-1", spotifySvc, playlistSvc);
+
+      expect(spotifySvc.createPlaylist).toHaveBeenCalledWith("Genre-House-128", "");
+      // Spotify's name already matches the sanitized target — no spurious rename loop
+      expect(spotifySvc.renamePlaylist).not.toHaveBeenCalled();
+    });
+
+    it("skips tracks that don't match and still pushes the ones that do", async () => {
+      const playlist = makePlaylist({ spotifyId: null, name: "Local Mix" });
+      const matchable = makeTrack({ title: "Some Track", artist: "Some Artist", spotifyUri: null });
+      const unmatchable = makeTrack({ title: "Totally Different Song", artist: "Nobody", spotifyUri: null });
+
+      playlistSvc = createMockPlaylistService({
+        getPlaylist: vi.fn().mockReturnValue(playlist),
+        getPlaylistTracks: vi.fn().mockReturnValue([matchable, unmatchable]),
+        composeDescription: vi.fn().mockReturnValue(""),
+      });
+      spotifySvc = createMockSpotifyService({
+        searchTracks: vi.fn().mockImplementation(async (q: string) =>
+          q.includes("Some Track") ? [makeSpotifyCandidate({ title: "Some Track", artist: "Some Artist" })] : [],
+        ),
+        getPlaylistDetails: vi.fn().mockResolvedValue({ name: "Local Mix", description: "" }),
+      });
+
+      const summary = await pushPlaylist("local-1", spotifySvc, playlistSvc);
+
+      expect(playlistSvc.attachSpotifyMatch).toHaveBeenCalledTimes(1);
+      expect(summary.unmatched).toEqual([{ title: "Totally Different Song", artist: "Nobody" }]);
+    });
+
+    it("throws when none of the tracks can be matched", async () => {
+      const playlist = makePlaylist({ spotifyId: null, name: "Local Mix" });
+      const unmatchable = makeTrack({ title: "Totally Different Song", artist: "Nobody", spotifyUri: null });
+
+      playlistSvc = createMockPlaylistService({
+        getPlaylist: vi.fn().mockReturnValue(playlist),
+        getPlaylistTracks: vi.fn().mockReturnValue([unmatchable]),
+      });
+      spotifySvc = createMockSpotifyService({
+        searchTracks: vi.fn().mockResolvedValue([]),
+      });
+
+      await expect(
+        pushPlaylist("local-1", spotifySvc, playlistSvc),
+      ).rejects.toThrow('Safety: none of the tracks in "Local Mix" could be matched on Spotify');
+
+      expect(spotifySvc.createPlaylist).not.toHaveBeenCalled();
+    });
+
+    it("dry run previews matches without creating the playlist or writing to the DB", async () => {
+      const playlist = makePlaylist({ spotifyId: null, name: "Local Mix" });
+      const localTrack = makeTrack({ title: "Some Track", artist: "Some Artist", spotifyUri: null });
+
+      playlistSvc = createMockPlaylistService({
+        getPlaylist: vi.fn().mockReturnValue(playlist),
+        getPlaylistTracks: vi.fn().mockReturnValue([localTrack]),
+      });
+      spotifySvc = createMockSpotifyService({
+        searchTracks: vi.fn().mockResolvedValue([makeSpotifyCandidate({ title: "Some Track", artist: "Some Artist" })]),
+      });
+
+      const summary = await pushPlaylist("local-1", spotifySvc, playlistSvc, { dryRun: true });
+
+      expect(summary.dryRun).toBe(true);
+      expect(summary.created).toBe(true);
+      expect(summary.tracksAdded).toBe(1);
+      expect(summary.unmatched).toEqual([]);
+
+      expect(spotifySvc.createPlaylist).not.toHaveBeenCalled();
+      expect(playlistSvc.linkToSpotify).not.toHaveBeenCalled();
+      expect(playlistSvc.attachSpotifyMatch).not.toHaveBeenCalled();
+    });
+
+    it("does not search for tracks that already have a real spotifyUri", async () => {
+      const playlist = makePlaylist({ spotifyId: null, name: "Local Mix" });
+      const alreadyLinked = makeTrack({ spotifyUri: "spotify:track:already-linked" });
+
+      playlistSvc = createMockPlaylistService({
+        getPlaylist: vi.fn().mockReturnValue(playlist),
+        getPlaylistTracks: vi.fn().mockReturnValue([alreadyLinked]),
+        getPlaylistDiff: vi.fn().mockReturnValue({
+          toAdd: ["spotify:track:already-linked"],
+          toRemove: [],
+          renamed: false,
+        }),
+        composeDescription: vi.fn().mockReturnValue(""),
+      });
+      spotifySvc = createMockSpotifyService({
+        getPlaylistDetails: vi.fn().mockResolvedValue({ name: "Local Mix", description: "" }),
+      });
+
+      const summary = await pushPlaylist("local-1", spotifySvc, playlistSvc);
+
+      expect(spotifySvc.searchTracks).not.toHaveBeenCalled();
+      expect(summary.tracksAdded).toBe(1);
+    });
+
+    it("a failed search is treated as unmatched, not a thrown error", async () => {
+      const playlist = makePlaylist({ spotifyId: null, name: "Local Mix" });
+      const matchable = makeTrack({ title: "Some Track", artist: "Some Artist", spotifyUri: null });
+      const flaky = makeTrack({ title: "Flaky Track", artist: "Flaky Artist", spotifyUri: null });
+
+      playlistSvc = createMockPlaylistService({
+        getPlaylist: vi.fn().mockReturnValue(playlist),
+        getPlaylistTracks: vi.fn().mockReturnValue([matchable, flaky]),
+        composeDescription: vi.fn().mockReturnValue(""),
+      });
+      spotifySvc = createMockSpotifyService({
+        searchTracks: vi.fn().mockImplementation(async (q: string) => {
+          if (q.includes("Flaky")) throw new Error("Spotify API error: 500");
+          return [makeSpotifyCandidate({ title: "Some Track", artist: "Some Artist" })];
+        }),
+        getPlaylistDetails: vi.fn().mockResolvedValue({ name: "Local Mix", description: "" }),
+      });
+
+      const summary = await pushPlaylist("local-1", spotifySvc, playlistSvc);
+
+      expect(summary.unmatched).toEqual([{ title: "Flaky Track", artist: "Flaky Artist" }]);
+    });
   });
 
   // =========================================================================

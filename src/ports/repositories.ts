@@ -103,6 +103,9 @@ export interface IPlaylistTrackRepository {
   /** Upsert a single junction entry (insert or update position). */
   upsertJunction(playlistId: string, trackId: string, position: number, addedAt?: number | null): void;
 
+  /** Remove a single track's junction entry from a playlist (no-op if absent). */
+  removeTrack(playlistId: string, trackId: string): void;
+
   /** Remove junction entries for tracks no longer in the playlist. */
   removeStale(playlistId: string, validTrackIds: Set<string>): void;
 

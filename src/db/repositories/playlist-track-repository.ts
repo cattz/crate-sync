@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { playlistTracks, tracks, playlists, type Track } from "../schema.js";
 import type {
   IPlaylistTrackRepository,
@@ -106,6 +106,13 @@ export class DrizzlePlaylistTrackRepository implements IPlaylistTrackRepository 
         target: [playlistTracks.playlistId, playlistTracks.trackId],
         set: { position },
       })
+      .run();
+  }
+
+  removeTrack(playlistId: string, trackId: string): void {
+    this.db
+      .delete(playlistTracks)
+      .where(and(eq(playlistTracks.playlistId, playlistId), eq(playlistTracks.trackId, trackId)))
       .run();
   }
 
