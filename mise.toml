@@ -1,14 +1,17 @@
 [tools]
 node = "24"
 
+# Long-running dev tasks invoke the local binaries directly — a `pnpm exec`
+# / `pnpm run` layer in between doesn't reliably forward termination signals,
+# which repeatedly left orphaned servers holding :3100/:5173 (bg71/bg72).
 [tasks.dev]
 description = "Start API server in dev mode"
-run = "pnpm exec tsx src/index.ts serve --debug"
+run = "node_modules/.bin/tsx src/index.ts serve --debug"
 
 [tasks."dev:web"]
 description = "Start Vite frontend dev server"
 dir = "web"
-run = "pnpm dev --debug"
+run = "node_modules/.bin/vite --debug"
 
 [tasks."dev:all"]
 description = "Start API + frontend dev servers together"
