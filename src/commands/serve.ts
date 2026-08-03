@@ -6,6 +6,7 @@ import { loadConfig } from "../config.js";
 import { startJobRunner, stopJobRunner } from "../jobs/runner.js";
 import { onShutdown } from "../utils/shutdown.js";
 import { writeBootMarker } from "../utils/boot-marker.js";
+import { startOrphanWatchdog } from "../utils/orphan-watchdog.js";
 
 /**
  * Probe whether something is already listening on the port. Binds the same
@@ -65,6 +66,11 @@ export function registerServeCommand(program: Command): void {
 
       writeBootMarker();
       startServer(port);
+
+      // If the wrapper that launched us dies without taking us along
+      // (orphaned dev server — bg70/bg71), shut down gracefully instead of
+      // holding the port and running stale code forever.
+      startOrphanWatchdog();
 
       if (opts.jobs !== false) {
         startJobRunner(config);
