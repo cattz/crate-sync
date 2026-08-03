@@ -4,6 +4,7 @@ import { usePlaylists, useRenamePlaylist, useDeletePlaylist, useSyncPlaylists, u
 import type { Playlist, BulkRenamePreview } from "../api/client.js";
 import { useMultiSelect } from "../hooks/useMultiSelect.js";
 import { BulkToolbar } from "../components/BulkToolbar.js";
+import { SortHeader, type SortDir } from "../components/SortHeader.js";
 
 function parseTags(tags: string | null): string[] {
   if (!tags) return [];
@@ -11,7 +12,6 @@ function parseTags(tags: string | null): string[] {
 }
 
 type SortKey = "name" | "trackCount" | "inLexicon" | "ownerName" | "lastSynced" | "createdAt" | "updatedAt";
-type SortDir = "asc" | "desc";
 type OwnershipFilter = "all" | "own" | "followed";
 type SourceFilter = "all" | "spotify" | "file" | "local";
 
@@ -48,32 +48,6 @@ function addedTs(p: Playlist): number {
   return p.firstTrackAddedAt != null && p.firstTrackAddedAt < p.createdAt
     ? p.firstTrackAddedAt
     : p.createdAt;
-}
-
-function SortHeader({
-  label,
-  sortKey,
-  active,
-  direction,
-  onSort,
-  className,
-}: {
-  label: string;
-  sortKey: SortKey;
-  active: boolean;
-  direction: SortDir;
-  onSort: (key: SortKey) => void;
-  className?: string;
-}) {
-  return (
-    <th
-      className={className}
-      onClick={() => onSort(sortKey)}
-      style={{ cursor: "pointer", userSelect: "none" }}
-    >
-      {label} {active ? (direction === "asc" ? "▲" : "▼") : ""}
-    </th>
-  );
 }
 
 function RenameModal({

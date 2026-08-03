@@ -1,7 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router";
 import { useDownloads, useWishlistRun, useClearDownloads, useDeleteDownloadFile, useCleanEmptyDirs, useRescueOrphanDownloads, useVerifyLibrary } from "../api/hooks.js";
 import { api } from "../api/client.js";
 import type { DownloadWithTrack } from "../api/client.js";
+import { SortHeader, type SortDir } from "../components/SortHeader.js";
+
+type SortKey = "track" | "status" | "origin" | "file" | "completed";
 
 const statusBadge: Record<string, string> = {
   pending: "badge-gray",
@@ -92,6 +96,20 @@ function useDownloadProgress() {
   return progress;
 }
 
+/** Human tooltip for a verify badge: score + reason from the stored verdict. */
+function verifyTooltip(d: DownloadWithTrack): string {
+  const parts: string[] = [];
+  if (d.verifyScore != null) parts.push(`score ${(d.verifyScore * 100).toFixed(0)}%`);
+  if (d.verifyMethod) parts.push(`via ${d.verifyMethod}`);
+  try {
+    const detail = d.verifyDetail ? JSON.parse(d.verifyDetail) : null;
+    if (detail?.reason) parts.push(detail.reason);
+  } catch {
+    // ignore malformed detail
+  }
+  return parts.join(" · ") || "No verdict detail";
+}
+
 /** Find progress data for a download row by matching slskd username+filename. */
 function findProgress(
   d: DownloadWithTrack,
@@ -142,6 +160,15 @@ function DownloadRow({
         <span className={`badge ${statusBadge[d.status] ?? "badge-gray"}`}>
           {d.status}
         </span>
+        {(d.verifyStatus === "suspect" || d.verifyStatus === "failed") && (
+          <span
+            className={`badge ${d.verifyStatus === "failed" ? "badge-red" : "badge-yellow"}`}
+            style={{ marginLeft: 4, fontSize: "0.7rem" }}
+            title={verifyTooltip(d)}
+          >
+            {d.verifyStatus === "failed" ? "verify failed" : "suspect"}
+          </span>
+        )}
         {progress && (
           <div style={{ marginTop: 4 }}>
             <div className="progress-bar" style={{ width: "100%" }}>
@@ -183,6 +210,8 @@ function DownloadRow({
 
 export function Downloads() {
   const [filter, setFilter] = useState<string>("");
+  const [verifyFilter, setVerifyFilter] = useState<string>("");
+  const [verifyScope, setVerifyScope] = useState<"unverified" | "suspect" | "all">("unverified");
   const { data: downloads, isLoading } = useDownloads(filter || undefined);
   const wishlist = useWishlistRun();
   const clearDownloads = useClearDownloads();
@@ -191,6 +220,50 @@ export function Downloads() {
   const rescue = useRescueOrphanDownloads();
   const verify = useVerifyLibrary();
   const progressMap = useDownloadProgress();
+
+  // Sort state persists in the URL. No "sort" param = natural (API) order —
+  // sorting is opt-in via a header click, not a default the list starts in.
+  const [params, setParams] = useSearchParams();
+  const sortKey = params.get("sort") as SortKey | null;
+  const sortDir = (params.get("dir") ?? "asc") as SortDir;
+
+  function handleSort(key: SortKey) {
+    setParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (key === sortKey) {
+        const newDir = sortDir === "asc" ? "desc" : "asc";
+        if (newDir === "asc") next.delete("dir"); else next.set("dir", newDir);
+      } else {
+        next.set("sort", key);
+        next.delete("dir");
+      }
+      return next;
+    }, { replace: true });
+  }
+
+  const visibleDownloads = useMemo(() => {
+    const filtered = (downloads ?? []).filter((d) => {
+      if (!verifyFilter) return true;
+      if (verifyFilter === "unverified") return d.status === "done" && !d.verifyStatus;
+      return d.verifyStatus === verifyFilter;
+    });
+
+    if (!sortKey) return filtered;
+
+    const trackLabel = (d: DownloadWithTrack) =>
+      d.track ? `${d.track.artist} ${d.track.title}` : d.trackId;
+
+    const sorted = [...filtered].sort((a, b) => {
+      let cmp = 0;
+      if (sortKey === "track") cmp = trackLabel(a).localeCompare(trackLabel(b));
+      else if (sortKey === "status") cmp = a.status.localeCompare(b.status);
+      else if (sortKey === "origin") cmp = a.origin.localeCompare(b.origin);
+      else if (sortKey === "file") cmp = (a.filePath ?? "").localeCompare(b.filePath ?? "");
+      else if (sortKey === "completed") cmp = (a.completedAt ?? 0) - (b.completedAt ?? 0);
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+    return sorted;
+  }, [downloads, verifyFilter, sortKey, sortDir]);
 
   if (isLoading) return <p className="text-muted">Loading downloads...</p>;
 
@@ -205,6 +278,17 @@ export function Downloads() {
             <option value="downloading">Downloading</option>
             <option value="done">Done</option>
             <option value="failed">Failed</option>
+          </select>
+          <select
+            value={verifyFilter}
+            onChange={(e) => setVerifyFilter(e.target.value)}
+            title="Filter by verification verdict"
+          >
+            <option value="">Verify: all</option>
+            <option value="suspect">Verify: suspect</option>
+            <option value="failed">Verify: failed</option>
+            <option value="passed">Verify: passed</option>
+            <option value="unverified">Verify: none yet</option>
           </select>
           <button
             onClick={() => clearDownloads.mutate("done")}
@@ -238,8 +322,17 @@ export function Downloads() {
                 ? `Queued (job ${rescue.data.jobId.slice(0, 8)})`
                 : "Rescue Orphans"}
           </button>
+          <select
+            value={verifyScope}
+            onChange={(e) => setVerifyScope(e.target.value as typeof verifyScope)}
+            title="Which placed downloads the Verify Library job re-checks"
+          >
+            <option value="unverified">Scope: unverified</option>
+            <option value="suspect">Scope: suspects</option>
+            <option value="all">Scope: all</option>
+          </select>
           <button
-            onClick={() => verify.mutate("unverified")}
+            onClick={() => verify.mutate(verifyScope)}
             disabled={verify.isPending}
             title="Re-check placed files against their Spotify tracks; failures go to Review"
           >
@@ -275,17 +368,17 @@ export function Downloads() {
           </colgroup>
           <thead>
             <tr>
-              <th>Track</th>
-              <th>Status</th>
-              <th>Origin</th>
-              <th>File</th>
+              <SortHeader label="Track" sortKey="track" active={sortKey === "track"} direction={sortDir} onSort={handleSort} />
+              <SortHeader label="Status" sortKey="status" active={sortKey === "status"} direction={sortDir} onSort={handleSort} />
+              <SortHeader label="Origin" sortKey="origin" active={sortKey === "origin"} direction={sortDir} onSort={handleSort} />
+              <SortHeader label="File" sortKey="file" active={sortKey === "file"} direction={sortDir} onSort={handleSort} />
               <th>Error</th>
-              <th>Completed</th>
+              <SortHeader label="Completed" sortKey="completed" active={sortKey === "completed"} direction={sortDir} onSort={handleSort} />
               <th>Actions</th>
             </tr>
           </thead>
           <tbody>
-            {downloads?.map((d) => (
+            {visibleDownloads.map((d) => (
               <DownloadRow
                 key={d.id}
                 d={d}
@@ -294,7 +387,7 @@ export function Downloads() {
                 isDeleting={deleteFile.isPending}
               />
             ))}
-            {downloads?.length === 0 && (
+            {visibleDownloads.length === 0 && (
               <tr>
                 <td colSpan={7} className="text-muted">
                   No downloads.
