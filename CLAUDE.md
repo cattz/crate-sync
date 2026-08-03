@@ -57,7 +57,9 @@ thresholds/verdicts, near-miss/veto rules) MUST:
 ## Workflow
 
 - Use Claude Code native tasks to track work items organically during conversations.
+- **Create a bean (`.beans/`) for any significant piece of work** — a new feature, a bug fix beyond a one-line typo, a refactor — before or as you start it, not just when updating an existing one. Follow the naming/frontmatter convention of existing beans (`crate-sync-bg##--slug.md`, `type`, `status`, `priority`).
 - Commit changes for each bean (work package) separately before moving on to the next one.
 - **Before every commit:**
   - Update CHANGELOG and any relevant docs (README, etc.)
+  - **Update docs with every change, not just at the end of a bean**: `ARCHITECTURE.md` for structural/design changes, `README.md`/`FEATURES.md` for anything user-facing, plus the topic-specific docs under `docs/` (e.g. `docs/matching-changelog.md` per the matching-engine rule above).
   - Update the bean status (`.beans/` frontmatter) if the work completes or advances a bean
