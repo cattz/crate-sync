@@ -30,9 +30,11 @@ import {
 import { resolve, dirname, join } from "node:path";
 import { execSync } from "node:child_process";
 import { homedir } from "node:os";
+import { sql } from "drizzle-orm";
 import { getDb } from "../src/db/client.js";
 import * as schema from "../src/db/schema.js";
 import { loadConfig } from "../src/config.js";
+import { readBootMarker } from "../src/utils/boot-marker.js";
 
 const LAST_RUN_PATH = "./data/health-check-last.json";
 const DB_DIR = "./data";
@@ -343,6 +345,46 @@ async function main() {
   console.log(`  stuck running (>${fmtAge(STUCK_JOB_MS)}): ${stuckRunning.length}`);
   if (stuckRunning.length > 0) {
     flag("WARN", `${stuckRunning.length} job(s) stuck "running" for over ${fmtAge(STUCK_JOB_MS)}`);
+  }
+
+  // Failure-RATE check (bg70): a job type failing on literally every recent
+  // attempt is a structurally-broken signal, distinct from — and easy to
+  // miss inside — a normal cumulative failed count. Caught download_scan
+  // failing 100% of the time for ~4 weeks before this existed.
+  const FAILURE_STREAK_LOOKBACK = 5;
+  const byType = countBy(allJobs, (j) => j.type);
+  for (const type of Object.keys(byType)) {
+    const recent = allJobs
+      .filter((j) => j.type === type && (j.status === "done" || j.status === "failed"))
+      .sort((a, b) => (b.completedAt ?? b.createdAt) - (a.completedAt ?? a.createdAt))
+      .slice(0, FAILURE_STREAK_LOOKBACK);
+    if (recent.length >= 3 && recent.every((j) => j.status === "failed")) {
+      flag(
+        "CRITICAL",
+        `Job type "${type}" has failed on its last ${recent.length} consecutive attempt(s) — likely structurally broken, not just flaky (e.g. bg70: stale process after a live schema migration)`,
+      );
+      console.log(`  ⚠ "${type}": last ${recent.length} attempts all failed — most recent error: ${recent[0].error}`);
+    }
+  }
+
+  // Process freshness (bg70): a migration applied after the running server
+  // booted means it's still executing code/schema from before that change —
+  // silently, since tsx has no hot-reload. Only meaningful when `serve` has
+  // actually run at least once (writeBootMarker is called there, not by
+  // one-off scripts like this one).
+  const bootMarker = readBootMarker();
+  const latestMigration = db.get<{ latest: number | null }>(sql`SELECT MAX(created_at) as latest FROM __drizzle_migrations`);
+  if (bootMarker && latestMigration?.latest != null) {
+    if (latestMigration.latest > bootMarker.bootedAt) {
+      flag(
+        "CRITICAL",
+        `The server booted at ${new Date(bootMarker.bootedAt).toISOString()}, but a migration was applied at ${new Date(latestMigration.latest).toISOString()} (after boot) — restart the server so it picks up the current schema`,
+      );
+    } else {
+      console.log(`  server process is fresh relative to the latest migration (booted ${fmtAge(now - bootMarker.bootedAt)} ago)`);
+    }
+  } else if (!bootMarker) {
+    console.log(`  no boot marker found — start the server via \`crate-sync serve\` at least once to enable this check`);
   }
 
   // ---------------------------------------------------------------------

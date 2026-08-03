@@ -5,6 +5,7 @@ import { startServer } from "../api/server.js";
 import { loadConfig } from "../config.js";
 import { startJobRunner, stopJobRunner } from "../jobs/runner.js";
 import { onShutdown } from "../utils/shutdown.js";
+import { writeBootMarker } from "../utils/boot-marker.js";
 
 /**
  * Probe whether something is already listening on the port. Binds the same
@@ -62,6 +63,7 @@ export function registerServeCommand(program: Command): void {
 
       const config = loadConfig();
 
+      writeBootMarker();
       startServer(port);
 
       if (opts.jobs !== false) {

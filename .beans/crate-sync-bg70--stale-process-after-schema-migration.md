@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg70
 title: "download_scan silently failed 100% for ~4 weeks after a live schema migration (stale process)"
-status: proposed
+status: done
 type: task
 priority: normal
 created_at: 2026-08-03T00:00:00Z
@@ -67,3 +67,44 @@ weeks — a single log line's worth of "Job failed" every 60s, easy to miss.
   live
 - `src/db/schema.ts` / `src/db/migrations/` — the `ms01` migration that
   renamed the columns
+
+## Fix — DONE 2026-08-03
+
+Both directions implemented:
+
+- **Failure-rate check** (`scripts/health-check.ts`, Jobs section): for each
+  job type, takes its last 5 completed (`done`/`failed`) attempts ordered by
+  `completedAt`/`createdAt` desc; if ≥3 exist and every one failed, flags
+  `[CRITICAL]` with the type and its most recent error — a distinct signal
+  from a raw failed-count, which looks the same whether it's 5% or 100%
+  failing. Confirmed quiet on a healthy run (no false positive once
+  `download_scan` was actually working again) — the only way to verify a
+  detector like this is to have caught the real incident first.
+- **Process-freshness check**: new `src/utils/boot-marker.ts`
+  (`writeBootMarker`/`readBootMarker`, writes `data/server-boot.json`).
+  Wired into `commands/serve.ts`'s `serve` action only — not into `getDb()`
+  itself, since every one-off script (including `health-check.ts`) also
+  calls `getDb()` and would otherwise stomp the marker with its own
+  short-lived run, making the signal meaningless. `health-check.ts` compares
+  the marker against `MAX(created_at)` in drizzle's own
+  `__drizzle_migrations` table (confirmed queryable via `db.get(sql\`...\`)`)
+  — if a migration landed after the recorded boot time, flags `[CRITICAL]`
+  with both timestamps and a restart instruction. Verified live: the
+  already-running server (predating this change, no hot-reload) correctly
+  showed "no boot marker found"; after restarting, the marker appeared and
+  the check reported "fresh" immediately.
+
+Not implemented from the original two options: an "all attempts within the
+last hour" variant of the failure-rate check — the last-5-attempts version
+is simpler, needs no time-window tuning, and already covers the motivating
+case (download_scan's 60s cadence means 5 failed attempts is ~5 minutes of
+real signal, not a slow drip).
+
+## Tests
+
+No dedicated tests added — both changes are read-only reporting logic
+(`health-check.ts`, matching the project's existing no-test convention for
+this diagnostic script) or a trivial JSON read/write utility with no
+destructive risk (`boot-marker.ts`), so this falls outside the project's
+"always test destructive operations" rule. Verified instead by direct
+execution against the live DB/server (both described above).
