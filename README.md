@@ -1,6 +1,6 @@
 # Crate Sync
 
-CLI tool to manage Spotify playlists and sync them with Lexicon DJ. Downloads missing tracks from Soulseek.
+CLI tool to manage Spotify playlists and sync them with Lexicon DJ. Acquires missing tracks from configurable sources — local music libraries first, then Soulseek.
 
 ## Prerequisites
 
@@ -32,9 +32,33 @@ Create `~/.config/crate-sync/config.json`:
   "soulseek": {
     "slskdUrl": "http://localhost:5030",
     "slskdApiKey": "your-api-key"
+  },
+  "sources": {
+    "priority": ["local:lossless", "soulseek"],
+    "local": {
+      "lossless": {
+        "path": "/Volumes/Music/Lossless",
+        "structure": "letter-artist-album",
+        "formats": ["flac"],
+        "fileOp": "copy"
+      }
+    }
   }
 }
 ```
+
+### Track sources
+
+Missing tracks are acquired from the sources in `sources.priority`, in
+order — the first source with a good match wins. Local filesystem sources
+(`local:<name>`) are searched by navigating their folder structure (no
+indexing): `structure` is one of `letter-artist-album` (`L/Artist/Album/…`),
+`artist-album`, `flat` (`Artist - Title.ext` files), or `year-playlist`
+(`2024/Playlist/Artist - Title.ext`). `fileOp` controls whether a matched
+file is copied (safe for precious libraries) or moved. `"soulseek"` falls
+back to the Soulseek network via slskd. Sources whose paths aren't mounted
+are skipped automatically; everything is also editable in the web UI's
+Settings page.
 
 ### Spotify Developer App
 

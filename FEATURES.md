@@ -70,10 +70,15 @@ Unidirectional sync: Spotify → Lexicon DJ. Lexicon is the target, not the sour
 - **F4.5** Report: tracks in Spotify but missing from Lexicon
 - **F4.6** Sync status tracking (Spotify → Lexicon)
 
-### 5. Soulseek Downloading
+### 5. Track Acquisition (multi-source)
 
-Download tracks missing from Lexicon via Soulseek P2P network.
+Acquire tracks missing from Lexicon: local music libraries first, then the
+Soulseek P2P network — all behind one `TrackSource` interface with
+configurable priority (`sources.priority`).
 
+- **F5.0** Search configured local libraries by folder-structure navigation
+  (no index); a validated local match is copied/moved into place directly,
+  skipping the network entirely
 - **F5.1** Search Soulseek for a track (by title + artist)
 - **F5.2** Filter results by file conditions (format, bitrate, quality)
 - **F5.3** Rank results using match scoring

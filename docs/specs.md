@@ -360,7 +360,8 @@ Records every attempted match between a source track and a target track.
 
 ### 4.6 `downloads`
 
-Tracks the full lifecycle of a Soulseek download.
+Tracks the full lifecycle of a track acquisition from any source
+(local library or Soulseek).
 
 | Column | Type | Constraints | Description |
 |--------|------|------------|-------------|
@@ -369,30 +370,41 @@ Tracks the full lifecycle of a Soulseek download.
 | playlist_id | text | FK → playlists.id, nullable | |
 | origin | text | NOT NULL | `"not_found"` / `"review_rejected"` |
 | status | text | NOT NULL | See status enum below |
-| soulseek_path | text | nullable | Source path on Soulseek |
+| source_id | text | nullable | Source that found the track (`"soulseek"`, `"local:lossless"`) |
+| source_key | text | nullable | Source-scoped candidate key (rejection tracking, event matching) |
+| source_meta | text | nullable | JSON: source-specific acquisition state (Soulseek: username/filename/size/bitRate) |
+| candidates | text | nullable | JSON: ranked candidate list for failure rotation |
 | file_path | text | nullable | Final local file path |
 | error | text | nullable | Error message if failed |
 | started_at | integer | nullable | |
 | completed_at | integer | nullable | |
 | created_at | integer | NOT NULL | |
 
-**Download status enum:** `pending` → `searching` → `downloading` → `validating` → `moving` → `done` | `failed`
+(Verification columns `verify_status`/`verify_score`/`verify_method`/
+`verify_detail`/`verified_at` and wishlist columns `wishlist_retries`/
+`next_retry_at` were added later — see CHANGELOG bg57/bg29. The legacy
+`soulseek_path`/`slskd_username`/`slskd_filename` columns were folded into
+`source_meta` in migrations 0019/0020.)
+
+**Download status enum:** `pending` → `searching` → `downloading` → `validating` → `moving` → `done` | `failed` | `wishlisted`
 
 ### 4.7 `rejections`
 
-Persists false matches to prevent repeating mistakes (Soulseek downloads).
+Persists false matches to prevent repeating mistakes (download-source
+candidates from any source).
 
 | Column | Type | Constraints | Description |
 |--------|------|------------|-------------|
 | id | text | PK | UUID |
 | track_id | text | FK → tracks.id, NOT NULL | The Spotify track we wanted |
-| context | text | NOT NULL | e.g. `"soulseek_download"` |
-| file_key | text | NOT NULL | username + filepath (unique Soulseek identifier) |
+| context | text | NOT NULL | `"source_acquisition"` (unified for all sources; the legacy `"soulseek_download"` context was merged in migration 0019) |
+| file_key | text | NOT NULL | Source-namespaced candidate key (`user:filepath` for Soulseek, `local:<name>:/path` for local sources) |
 | reason | text | nullable | `"validation_failed"` / `"user_rejected"` / `"wrong_track"` |
+| expires_at | integer | nullable | Cooldown expiry for transient rejections; NULL = permanent |
 | created_at | integer | NOT NULL | |
 | | | UNIQUE(track_id, context, file_key) | |
 
-Note: Lexicon match rejections are stored in the `matches` table with `status: "rejected"`. The `rejections` table is specifically for Soulseek download rejections.
+Note: Lexicon match rejections are stored in the `matches` table with `status: "rejected"`. The `rejections` table is specifically for download-source rejections.
 
 ### 4.8 `jobs`
 

@@ -23,8 +23,12 @@ flowchart TD
     HIGH -->|"Tag in Lexicon"| TAGS["🏷️ Tag track\nunder configured category\ne.g. Spotify Playlists / House / Tech"]
     TAGS --> DONE(("🎵 Track tagged\nin Lexicon"))
 
+    %% ── Local sources first (config priority) ──
+    NOTFOUND -->|"Search & Download"| LOCALSRC{"📀 Local library\nsources?\n(sources.priority)"}
+    LOCALSRC -->|"✓ match · validate"| MOVE
+    LOCALSRC -->|"no match"| S1
+
     %% ── Search on Soulseek ──
-    NOTFOUND -->|"Search & Download"| S1
 
     S1["🔎 Strategy 1\nartist + full title"]
     S1 -->|"results found"| RANK

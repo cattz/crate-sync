@@ -22,7 +22,9 @@ Some design notes:
 
 - Since manual intervention to confirm/deny matches will be unavoidable, I want to keep a *central* location to list all the known false matches.
 
-I want to complete the list of features and high level architecture design and choice of stack before starting any implementation.
+The feature set and architecture were designed up front and are now
+implemented — see `FEATURES.md` and `ARCHITECTURE.md` for the living
+design docs, and `.beans/` for work-package history.
 
 ## Design System
 
@@ -45,8 +47,9 @@ Push to Spotify has already destroyed playlists. Never again. Run `npx vitest ru
 
 ## Matching engine changes — CRITICAL
 
-Any behavioral change to matching (src/matching/, candidate generation in
-download-service, validation thresholds/verdicts, near-miss/veto rules) MUST:
+Any behavioral change to matching (src/matching/, candidate generation and
+ranking in download-service / src/sources/ / acquisition-service, validation
+thresholds/verdicts, near-miss/veto rules) MUST:
 - Add an entry to `docs/matching-changelog.md` (change, motivation, expected,
   observed, status) — update "Observed" later when real-world evidence lands.
 - Run `mise run matcher:eval` before AND after; record the delta in the entry.

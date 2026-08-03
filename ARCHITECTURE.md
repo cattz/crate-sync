@@ -84,11 +84,17 @@ crate-sync/
 │   │   ├── spotify-service.ts   # Re-export of SpotifyApiClient (compat)
 │   │   ├── lexicon-service.ts   # Lexicon REST API adapter
 │   │   ├── soulseek-service.ts  # slskd REST API adapter
-│   │   ├── download-service.ts  # Download orchestration
+│   │   ├── download-service.ts  # Soulseek search/rank + shared validation policy
+│   │   ├── acquisition-service.ts # Source-agnostic search/filter/rank + local place
 │   │   ├── playlist-service.ts  # Playlist CRUD + Spotify→DB sync
 │   │   ├── review-service.ts    # Match review workflow
 │   │   ├── sync-pipeline.ts     # Spotify→Lexicon matching pipeline
 │   │   └── spotify-push.ts      # Push local changes to Spotify
+│   ├── sources/                 # TrackSource implementations (multi-source epic)
+│   │   ├── types.ts             # TrackSource / SourceCandidate / AcquireResult
+│   │   ├── registry.ts          # Config → ordered source list; row → candidate
+│   │   ├── local-source.ts      # Local library folder-structure search
+│   │   └── soulseek-source.ts   # Soulseek adapter (async acquire via slskd)
 │   ├── search/                  # Multi-strategy search query builder
 │   │   └── query-builder.ts
 │   ├── jobs/                    # Background job queue
@@ -227,11 +233,25 @@ Lexicon exposes a local REST API at `http://localhost:48624/v1`. Key quirks from
 - **Search uses bracket filter syntax** — `filter[artist]=X&filter[title]=Y`
 - **`PATCH /playlist-tracks` silently drops unknown track ids** — HTTP 200 with no error; always validate ids against the live library first and read the playlist back to learn what actually landed
 
-### 5. Soulseek rate limiting
+### 5. Multi-source acquisition
+
+Missing tracks are acquired through the `TrackSource` interface
+(`src/sources/`): the search job walks `sources.priority` in order and the
+first source with a viable match wins. Local filesystem sources navigate
+their configured folder structure directly (no index) and place matches
+synchronously; Soulseek is just another source whose `acquire()` is
+asynchronous — completion arrives via the slskd SignalR hub, the
+download-complete webhook, or the background scanner polling
+`checkAcquisition()`. Per-source acquisition state lives in
+`downloads.source_meta` (JSON); candidate rejections from all sources share
+the single `source_acquisition` rejection context, namespaced by per-source
+file keys.
+
+### 6. Soulseek rate limiting
 
 Searches are rate-limited (configurable delay between searches) to avoid bans. Downloads are not rate-limited — they can run concurrently.
 
-### 6. Downloaded files go to Lexicon incoming folder
+### 7. Downloaded files go to Lexicon incoming folder
 
 After download completes:
 1. **Validate tags** — Read MP3 ID3 / FLAC Vorbis tags and verify artist+title match the expected track
@@ -286,6 +306,17 @@ Single config file at `~/.config/crate-sync/config.json`:
     "slskdUrl": "http://localhost:5030",
     "slskdApiKey": "...",
     "searchDelayMs": 5000
+  },
+  "sources": {
+    "priority": ["local:lossless", "soulseek"],
+    "local": {
+      "lossless": {
+        "path": "/Volumes/Music/Lossless",
+        "structure": "letter-artist-album",
+        "formats": ["flac"],
+        "fileOp": "copy"
+      }
+    }
   },
   "matching": {
     "autoAcceptThreshold": 0.9,
