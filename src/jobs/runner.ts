@@ -346,7 +346,7 @@ export function startJobRunner(config: Config): void {
         await handler(job, config);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
-        log.error(`Job failed`, { id: job.id, type: job.type, error: message });
+        log.error(`Job failed`, { id: job.id, type: job.type, error: message, stack: err instanceof Error ? err.stack : undefined });
         failJob(job.id, message);
       }
     }
