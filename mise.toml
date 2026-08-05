@@ -59,6 +59,10 @@ run = "pnpm exec tsx scripts/backfill-orphaned-review-rejects.ts"
 description = "Converge pre-existing duplicate active download rows for the same track+playlist (bg67), one-time cleanup"
 run = "pnpm exec tsx scripts/backfill-duplicate-download-rows.ts"
 
+[tasks."downloads:backfill-duplicate-done"]
+description = "Converge pre-existing duplicate 'done' download rows for the same track+playlist (bg75), one-time cleanup"
+run = "pnpm exec tsx scripts/backfill-duplicate-done-rows.ts"
+
 [tasks."matcher:eval"]
 description = "Replay the match_labels corpus through the current matcher; report fixes/regressions"
 run = "pnpm exec tsx scripts/matcher-eval.ts"

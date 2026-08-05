@@ -26,29 +26,37 @@ const MIN_VIABLE_SCORE = 0.3;
 const AVAILABILITY_WAIT_MS = 60_000;
 
 /**
- * Find the (at most one) reusable non-done downloads row for this
- * track+playlist, deleting any surplus duplicates beyond the newest along
- * the way (bg67) — mirrors `download.ts`'s converge pattern. Every insert
- * site in this file used to check for an existing row under its own
- * narrower criteria (e.g. only `status: "wishlisted"`), so a stale
- * downloading/searching row from an earlier attempt could survive
- * alongside a brand new wishlisted/done row for the same pair.
+ * Find the (at most one) reusable downloads row for this track+playlist,
+ * deleting any surplus duplicates beyond the newest along the way (bg67) —
+ * mirrors `download.ts`'s converge pattern. Every insert site in this file
+ * used to check for an existing row under its own narrower criteria (e.g.
+ * only `status: "wishlisted"`), so a stale downloading/searching row from
+ * an earlier attempt could survive alongside a brand new wishlisted/done
+ * row for the same pair.
+ *
+ * Excludes `done` rows by default — reusing a completed download's row
+ * would wrongly clobber it with retry bookkeeping from a fresh wishlist/
+ * downloading attempt. Pass `includeDone: true` from a call site that is
+ * itself about to (re-)record a `done` row, so a track whose local file
+ * keeps getting "found" again (e.g. its Lexicon match never resolves to
+ * confirmed) refreshes the one row instead of inserting a new `done` row
+ * every time (bg75 — one track accumulated 14 rows over 2 playlists).
  */
 export function findReusableDownloadRow(
   db: ReturnType<typeof getDb>,
   trackId: string,
   playlistId: string,
+  opts: { includeDone?: boolean } = {},
 ): schema.Download | undefined {
+  const pairMatch = and(
+    eq(schema.downloads.trackId, trackId),
+    eq(schema.downloads.playlistId, playlistId),
+  );
+
   const existingRows = db
     .select()
     .from(schema.downloads)
-    .where(
-      and(
-        eq(schema.downloads.trackId, trackId),
-        eq(schema.downloads.playlistId, playlistId),
-        ne(schema.downloads.status, "done"),
-      ),
-    )
+    .where(opts.includeDone ? pairMatch : and(pairMatch, ne(schema.downloads.status, "done")))
     .orderBy(desc(schema.downloads.createdAt))
     .all();
 
@@ -277,8 +285,10 @@ async function placeSyncMatch(
     return false;
   }
 
-  // Record download as done (skip download job entirely) — reuse
-  // any existing non-done row for this track+playlist (bg67)
+  // Record download as done (skip download job entirely) — reuse any
+  // existing row for this track+playlist, INCLUDING an already-done one
+  // (bg75), so re-placing the same file refreshes it instead of inserting
+  // a fresh duplicate every time the track gets searched again.
   const doneFields = {
     status: "done" as const,
     origin: "not_found" as const,
@@ -290,7 +300,7 @@ async function placeSyncMatch(
     completedAt: Date.now(),
     ...verdictColumns(placed.verdict),
   };
-  const reusable = findReusableDownloadRow(db, payload.trackId, payload.playlistId);
+  const reusable = findReusableDownloadRow(db, payload.trackId, payload.playlistId, { includeDone: true });
   if (reusable) {
     db.update(schema.downloads)
       .set(doneFields)

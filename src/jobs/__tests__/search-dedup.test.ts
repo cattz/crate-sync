@@ -127,4 +127,63 @@ describe("findReusableDownloadRow (bg67)", () => {
     const stillThere = db.select().from(schema.downloads).where(eq(schema.downloads.id, rowB)).get();
     expect(stillThere).toBeDefined();
   });
+
+  describe("includeDone (bg75)", () => {
+    it("still ignores done rows by default (unchanged behavior for addToWishlist)", () => {
+      const trackId = seedTrack();
+      const playlistId = seedPlaylist();
+      seedDownload(trackId, playlistId, "done", Date.now());
+
+      const result = findReusableDownloadRow(db, trackId, playlistId);
+      expect(result).toBeUndefined();
+    });
+
+    it("returns a done row when includeDone is set", () => {
+      const trackId = seedTrack();
+      const playlistId = seedPlaylist();
+      const rowId = seedDownload(trackId, playlistId, "done", Date.now());
+
+      const result = findReusableDownloadRow(db, trackId, playlistId, { includeDone: true });
+      expect(result?.id).toBe(rowId);
+    });
+
+    it("converges repeated done rows for the same pair, reproducing the bg75 report", () => {
+      const trackId = seedTrack();
+      const playlistId = seedPlaylist();
+      const now = Date.now();
+      // Same track re-searched and re-placed many times (Lexicon match
+      // never resolves to confirmed) — each run used to insert a fresh
+      // done row instead of reusing one.
+      seedDownload(trackId, playlistId, "done", now - 30_000);
+      seedDownload(trackId, playlistId, "done", now - 20_000);
+      seedDownload(trackId, playlistId, "done", now - 10_000);
+      const newest = seedDownload(trackId, playlistId, "done", now);
+
+      const result = findReusableDownloadRow(db, trackId, playlistId, { includeDone: true });
+      expect(result?.id).toBe(newest);
+
+      const remaining = db
+        .select()
+        .from(schema.downloads)
+        .where(eq(schema.downloads.trackId, trackId))
+        .all();
+      expect(remaining).toHaveLength(1);
+      expect(remaining[0].id).toBe(newest);
+    });
+
+    it("prefers a done row over an older non-done row when includeDone is set", () => {
+      const trackId = seedTrack();
+      const playlistId = seedPlaylist();
+      const now = Date.now();
+      seedDownload(trackId, playlistId, "wishlisted", now - 10_000);
+      const doneRow = seedDownload(trackId, playlistId, "done", now);
+
+      const result = findReusableDownloadRow(db, trackId, playlistId, { includeDone: true });
+      expect(result?.id).toBe(doneRow);
+
+      // Converges to a single row regardless of status mix
+      const remaining = db.select().from(schema.downloads).where(eq(schema.downloads.trackId, trackId)).all();
+      expect(remaining).toHaveLength(1);
+    });
+  });
 });
