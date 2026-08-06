@@ -66,6 +66,13 @@ export interface MatchingConfig {
    */
   nearMissThreshold?: number;
   /**
+   * Minimum TITLE sub-score for a near-miss to park for review. Near-misses
+   * are "probably the same song, something else is off" — without title
+   * evidence, duration coincidences against blank-artist Lexicon tracks
+   * flood the review queue. Default: 0.6.
+   */
+  nearMissTitleFloor?: number;
+  /**
    * Below this artist-similarity score (with both artists known), a
    * candidate is gated out of Lexicon matching regardless of title
    * agreement — an exact title match can't rescue an unrelated artist
@@ -174,6 +181,7 @@ const defaults: Config = {
     reviewThreshold: 0.7,
     notFoundThreshold: 0.65,
     nearMissThreshold: 0.5,
+    nearMissTitleFloor: 0.6,
     artistRejectThreshold: 0.3,
     lexiconWeights: { title: 0.3, artist: 0.3, album: 0.15, duration: 0.25 },
     soulseekWeights: { title: 0.3, artist: 0.25, album: 0.1, duration: 0.35 },

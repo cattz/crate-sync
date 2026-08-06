@@ -24,6 +24,7 @@ import {
 } from "../db/repositories/index.js";
 import { buildFileKey } from "./download-service.js";
 import { FuzzyMatchStrategy } from "../matching/fuzzy.js";
+import { qualifiesForReviewParking } from "../matching/index.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -430,7 +431,6 @@ export class ReviewService {
     liveLexiconTracks: Map<string, { title: string; artist: string; album?: string; durationMs?: number }>,
   ): Promise<{ checked: number; rejected: number }> {
     const pending = this.matches.findByStatus("pending", "spotify", "lexicon");
-    const nearMissThreshold = this.config.matching.nearMissThreshold ?? 0.5;
     const matcher = new FuzzyMatchStrategy({
       autoAcceptThreshold: this.config.matching.autoAcceptThreshold,
       reviewThreshold: this.config.matching.reviewThreshold,
@@ -467,9 +467,13 @@ export class ReviewService {
       checked++;
       const results = matcher.match(source, [candidateTrack]);
       const score = results.length > 0 ? results[0].score : 0;
+      const breakdown = results.length > 0 ? results[0].breakdown : undefined;
 
-      // Still qualifies under the current matcher — leave it for human review.
-      if (score >= nearMissThreshold) continue;
+      // Still qualifies under the current matcher (score bands + bg76's
+      // near-miss title floor) — leave it for human review.
+      if (results.length > 0 && qualifiesForReviewParking(score, breakdown, this.config.matching)) {
+        continue;
+      }
 
       this.matches.updateStatus(match.id, "rejected");
       this.recordLabel(match, "false_positive");

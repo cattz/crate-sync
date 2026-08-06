@@ -88,6 +88,9 @@ statusRoutes.put("/config", async (c) => {
     if (body.matching.nearMissThreshold != null) {
       config.matching.nearMissThreshold = body.matching.nearMissThreshold;
     }
+    if (body.matching.nearMissTitleFloor != null) {
+      config.matching.nearMissTitleFloor = body.matching.nearMissTitleFloor;
+    }
     if (body.matching.lexiconWeights) {
       config.matching.lexiconWeights = { ...config.matching.lexiconWeights, ...body.matching.lexiconWeights };
     }

@@ -835,6 +835,39 @@ describe("ReviewService", () => {
       expect(jobs).toHaveLength(0);
     });
 
+    it("auto-rejects a near-miss whose title does not clear the floor (bg76)", async () => {
+      const svc2 = ReviewService.fromDb(RESCORE_CONFIG, db);
+      // The Aug-05 flood shape: different song, blank-artist Lexicon target,
+      // near-identical duration dragging the weighted sum into the band.
+      const trackId = seedTrack(db, "Sparrow", "Tom Odell");
+      seedPlaylist(db, "Test PL", [trackId]);
+      const matchId = seedMatch(db, trackId, "lex-3", "pending");
+
+      const result = await svc2.rescorePendingLexiconMatches(
+        new Map([["lex-3", { title: "Completely Different Song", artist: "", durationMs: 200_000 }]]),
+      );
+
+      expect(result).toEqual({ checked: 1, rejected: 1 });
+      const match = await db.query.matches.findFirst({ where: eq(schema.matches.id, matchId) });
+      expect(match!.status).toBe("rejected");
+    });
+
+    it("keeps a near-miss with an exact title match (the genuine rescue case)", async () => {
+      const svc2 = ReviewService.fromDb(RESCORE_CONFIG, db);
+      // Same title, unknown artist, different-ish duration — a plausible
+      // alternate version worth human eyes.
+      const trackId = seedTrack(db, "Let's Call The Whole Thing Off", "Ella Fitzgerald");
+      const matchId = seedMatch(db, trackId, "lex-4", "pending");
+
+      const result = await svc2.rescorePendingLexiconMatches(
+        new Map([["lex-4", { title: "Let's Call The Whole Thing Off", artist: "", durationMs: 150_000 }]]),
+      );
+
+      expect(result.checked).toBe(1);
+      const match = await db.query.matches.findFirst({ where: eq(schema.matches.id, matchId) });
+      expect(match!.status).toBe("pending");
+    });
+
     it("skips pending matches whose target is no longer in the live Lexicon map", async () => {
       const svc2 = ReviewService.fromDb(RESCORE_CONFIG, db);
       const trackId = seedTrack(db, "Song", "Artist");

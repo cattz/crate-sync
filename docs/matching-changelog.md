@@ -19,6 +19,34 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-08-06 — Near-miss parking requires title evidence (bg76)
+
+- **Change**: new `matching.nearMissTitleFloor` (default 0.6) enforced by a
+  shared `qualifiesForReviewParking()` predicate at all three near-miss
+  parking sites in sync-pipeline and in the Revalidate rescore. Scores at or
+  above `notFoundThreshold` (genuine proposals) are unaffected; in the
+  near-miss band [nearMiss, notFound) the TITLE sub-score must clear the
+  floor to park for review. Missing breakdown → score-only behavior.
+- **Motivation**: the review queue hit 3,129 pending after the Aug-2 bulk
+  re-match. Revalidate with the bg63 artist gate cleared only 619; analysis
+  of the 2,363 surviving near-misses showed 93% had title similarity < 0.55
+  (1,410 at ~0.3 — plainly different songs) and 72% were paired against
+  blank-artist Lexicon tracks whose 0.5 artist neutral bypasses the artist
+  gate by design. High duration similarity (weight ~0.29 after album
+  redistribution) was carrying junk into the band. Only ~150 rows had
+  title ≥ 0.6 (62 exact) — the actual rescue candidates the feature exists
+  for.
+- **Expected**: near-miss review queue shrinks to the ~150 genuine
+  candidates; future re-matches park an order of magnitude fewer rows.
+  Tracks no longer parked fall to not_found and enter the normal
+  search/download path.
+- **Eval**: before AND after: 60 confirmed good / 55 kept / 5 regressed,
+  diff 0/0 — zero delta, as expected (parking is downstream of scoring;
+  the eval corpus measures scoring).
+- **Observed**: _pending the retroactive Revalidate run and subsequent
+  re-matches._
+- **Status**: active.
+
 ## 2026-08-03 — Multi-source epic: candidate generation moved behind TrackSource (ms01–ms04)
 
 - **Change**: structural, intended zero-delta. Soulseek candidate generation
@@ -110,6 +138,12 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
   **128/220** (fixture re-exported); this is the rescore mechanism's own
   labels feeding back into eval, not independent verification of anything
   new.
+  **2026-08-05 update**: the Aug-2 bulk re-match (run on the pre-gate stale
+  server, bg70) parked 2,958 fresh near-misses; a user-triggered Revalidate
+  re-scored all 3,129 pendings and the gate auto-rejected **619** (617 low +
+  2 review band). The 2,363 survivors were duration-carried pairs against
+  blank-artist Lexicon tracks — the documented gate-bypass gap — addressed
+  by the bg76 near-miss title floor (see 2026-08-06 entry).
 - **Status**: active
 
 ---
