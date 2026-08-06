@@ -43,8 +43,15 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 - **Eval**: before AND after: 60 confirmed good / 55 kept / 5 regressed,
   diff 0/0 — zero delta, as expected (parking is downstream of scoring;
   the eval corpus measures scoring).
-- **Observed**: _pending the retroactive Revalidate run and subsequent
-  re-matches._
+- **Observed**: retroactive rescore run 2026-08-06 (one-off script, same
+  code path as Revalidate — the running server predated the floor):
+  **2,453 checked, 2,213 auto-rejected**. Review queue: 3,129 → **297**
+  pending; the surviving near-miss band is exactly the **150** title ≥ 0.6
+  rows the analysis predicted (62 exact-title among them). The released
+  tracks queued ~2.2k search jobs (deduped per track) — local sources
+  absorb the fast ones, Soulseek throttling paces the rest, wishlist
+  catches the misses. Long-term effect on re-match parking volume still to
+  be observed.
 - **Status**: active.
 
 ## 2026-08-03 — Multi-source epic: candidate generation moved behind TrackSource (ms01–ms04)
