@@ -42,6 +42,7 @@ const LOG_PATH = "./data/crate-sync.log";
 const DB_PATH = "./data/crate-sync.db";
 const WAL_PATH = "./data/crate-sync.db-wal";
 const SLSKD_SEARCH_DB = "./slskd/data/data/search.db";
+const SLSKD_DOWNLOADS_DIR = "./slskd/data/downloads";
 const GAVE_UP_PREFIX = "Gave up after";
 
 function fmtBytes(n: number): string {
@@ -84,6 +85,15 @@ function dfAvailableBytes(path: string): number | null {
   }
 }
 
+function duBytes(path: string): number | null {
+  try {
+    const out = execSync(`du -sk "${path}"`, { encoding: "utf8" });
+    return Number(out.trim().split(/\s+/)[0]) * 1024;
+  } catch {
+    return null;
+  }
+}
+
 interface Snapshot {
   at: string;
   wishlistCount: number;
@@ -91,6 +101,7 @@ interface Snapshot {
   matchesPending: number;
   logSizeBytes: number;
   searchDbSizeBytes: number | null;
+  slskdDownloadsDirBytes: number | null;
   playlistsStale: number;
   playlistsFailing: number;
   jobsFailed: number;
@@ -310,6 +321,24 @@ async function main() {
     console.log(`  search.db: not found at ${SLSKD_SEARCH_DB} (different host/path?)`);
   }
 
+  // bg77: with no retention.files configured, crate-sync's move-out-the-
+  // one-matched-file design leaves everything else in slskd's downloads
+  // dir forever (grew to 193GB before retention.files was added).
+  let slskdDownloadsDirBytes: number | null = null;
+  if (existsSync(SLSKD_DOWNLOADS_DIR)) {
+    slskdDownloadsDirBytes = duBytes(SLSKD_DOWNLOADS_DIR);
+    if (slskdDownloadsDirBytes != null) {
+      console.log(`  slskd downloads/ dir size: ${fmtBytes(slskdDownloadsDirBytes)}`);
+      if (slskdDownloadsDirBytes > 100e9) {
+        flag("CRITICAL", `slskd downloads/ dir is ${fmtBytes(slskdDownloadsDirBytes)} — check retention.files in slskd.yml (bg77 incident grew it to 193GB with no file retention configured)`);
+      } else if (slskdDownloadsDirBytes > 30e9) {
+        flag("WARN", `slskd downloads/ dir is ${fmtBytes(slskdDownloadsDirBytes)}, watch for retention drift`);
+      }
+    }
+  } else {
+    console.log(`  slskd downloads/ dir: not found at ${SLSKD_DOWNLOADS_DIR} (different host/path?)`);
+  }
+
   try {
     const url = `${config.soulseek.slskdUrl.replace(/\/+$/, "")}/api/v0/searches`;
     const res = await fetch(url, { headers: { "X-API-Key": config.soulseek.slskdApiKey } });
@@ -461,6 +490,7 @@ async function main() {
     matchesPending: matchByStatus.pending ?? 0,
     logSizeBytes,
     searchDbSizeBytes,
+    slskdDownloadsDirBytes,
     playlistsStale: stalePlaylists.length,
     playlistsFailing: failingPlaylists.length,
     jobsFailed: countBy(allJobs, (j) => j.status).failed ?? 0,
@@ -482,6 +512,7 @@ async function main() {
       console.log(`    shelved:         ${delta("shelvedCount")}`);
       console.log(`    pending review:  ${delta("matchesPending")}`);
       console.log(`    log size:        ${delta("logSizeBytes")} bytes`);
+      console.log(`    slskd downloads/: ${delta("slskdDownloadsDirBytes")} bytes`);
       console.log(`    stale playlists: ${delta("playlistsStale")}`);
       console.log(`    failing playlists: ${delta("playlistsFailing")}`);
       console.log(`    failed jobs:     ${delta("jobsFailed")}`);
