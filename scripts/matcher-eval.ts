@@ -12,22 +12,32 @@
  * Usage:
  *   pnpm exec tsx scripts/matcher-eval.ts [--db path/to.db]
  *   pnpm exec tsx scripts/matcher-eval.ts --export-fixture   # refresh vitest fixture
+ *   pnpm exec tsx scripts/matcher-eval.ts --fixture <file.json> [--pin]
+ *     Eval a standalone fixture (e.g. fixtures/vado-labels.json, bg87) instead of the DB;
+ *     --pin rewrites that fixture's pinned ids to the labels that are healthy now.
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
-import { resolve, dirname } from "node:path";
+import { resolve, dirname, basename } from "node:path";
 import { getDb } from "../src/db/client.js";
 import * as schema from "../src/db/schema.js";
 import { evalCorpus, type EvalLabel } from "../src/matching/eval.js";
 
-const LAST_RUN_PATH = "./data/matcher-eval-last.json";
+const fixtureArgIdx = process.argv.indexOf("--fixture");
+const fixtureArg = fixtureArgIdx >= 0 ? process.argv[fixtureArgIdx + 1] : undefined;
+const pinFixture = process.argv.includes("--pin");
+const LAST_RUN_PATH = fixtureArg
+  ? `./data/matcher-eval-last-${basename(fixtureArg, ".json")}.json`
+  : "./data/matcher-eval-last.json";
 const FIXTURE_PATH = "./src/matching/__tests__/fixtures/labels.json";
 
 const dbArgIdx = process.argv.indexOf("--db");
 const dbPath = dbArgIdx >= 0 ? process.argv[dbArgIdx + 1] : undefined;
 const exportFixture = process.argv.includes("--export-fixture");
 
-const db = getDb(dbPath);
-const labels: EvalLabel[] = db.select().from(schema.matchLabels).all();
+const fixtureFile = fixtureArg ? JSON.parse(readFileSync(fixtureArg, "utf8")) : undefined;
+const labels: EvalLabel[] = fixtureFile
+  ? fixtureFile.labels
+  : getDb(dbPath).select().from(schema.matchLabels).all();
 
 if (labels.length === 0) {
   console.log("No labels in match_labels — run `mise run labels:backfill` or review some matches first.");
@@ -36,18 +46,33 @@ if (labels.length === 0) {
 
 const report = evalCorpus(labels);
 
+/** Labels that are healthy RIGHT NOW: the vitest invariants assert they stay healthy. */
+function pinnedIds() {
+  return {
+    pinnedFalsePositiveIds: report.outcomes
+      .filter((o) => o.label === "false_positive" && !o.bad)
+      .map((o) => o.id),
+    pinnedConfirmedGoodIds: report.outcomes
+      .filter((o) => o.label === "confirmed_good" && !o.bad)
+      .map((o) => o.id),
+  };
+}
+
+if (fixtureArg && pinFixture) {
+  const pins = pinnedIds();
+  writeFileSync(fixtureArg, JSON.stringify({ ...fixtureFile, ...pins }, null, 1));
+  console.log(
+    `Pinned in ${fixtureArg}: ${pins.pinnedFalsePositiveIds.length} false positives, ` +
+      `${pins.pinnedConfirmedGoodIds.length} confirmed-good (of ${labels.length} labels).`,
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Fixture export: snapshot the corpus + pin currently-healthy invariants
 // ---------------------------------------------------------------------------
-if (exportFixture) {
-  // Pin only labels that are healthy RIGHT NOW — the vitest invariants assert
-  // they stay healthy, catching regressions without failing on known issues.
-  const pinnedFalsePositiveIds = report.outcomes
-    .filter((o) => o.label === "false_positive" && !o.bad)
-    .map((o) => o.id);
-  const pinnedConfirmedGoodIds = report.outcomes
-    .filter((o) => o.label === "confirmed_good" && !o.bad)
-    .map((o) => o.id);
+if (exportFixture && !fixtureArg) {
+  // Pin only labels that are healthy RIGHT NOW, catching regressions without failing on known issues.
+  const { pinnedFalsePositiveIds, pinnedConfirmedGoodIds } = pinnedIds();
 
   const fixture = {
     generatedAt: new Date().toISOString(),

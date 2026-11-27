@@ -221,6 +221,12 @@ When changing normalization, thresholds, or scoring in `src/matching/`, run `mat
 pnpm exec tsx scripts/matcher-eval.ts --export-fixture
 ```
 
+A second, standalone corpus lives in `src/matching/__tests__/fixtures/vado-labels.json` (bg87): 673 hand-audited pairs of messy legacy tags (2003–2009: `Various | 06 - Wham - …`, swapped fields, typos, mojibake) against the Spotify track they really are, plus rejected look-alikes (karaoke, other songs). It is generated outside this repo (DJ-Permanente `reorg-files/scripts/vado_export_labels.py`) and covered by the same vitest invariants. Eval it, and re-pin after an improvement:
+
+```bash
+pnpm exec tsx scripts/matcher-eval.ts --fixture src/matching/__tests__/fixtures/vado-labels.json [--pin]
+```
+
 ### Backtesting a strategy on past data
 
 `matcher:eval` scores one pair at a time. To see what a change would have *downloaded*, replay it over a frozen snapshot of real searches:

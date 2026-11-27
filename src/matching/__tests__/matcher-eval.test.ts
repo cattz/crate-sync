@@ -6,6 +6,9 @@ import { evalCorpus, type EvalLabel } from "../eval.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const FIXTURE = resolve(currentDir, "fixtures/labels.json");
+// bg87: legacy-tag corpus from the Vado Permanente playlists (DJ-Permanente z6d6).
+// Refresh pins with: pnpm exec tsx scripts/matcher-eval.ts --fixture <it> --pin
+const VADO_FIXTURE = resolve(currentDir, "fixtures/vado-labels.json");
 
 // ---------------------------------------------------------------------------
 // Synthetic corpus — verifies the harness itself
@@ -103,8 +106,11 @@ interface Fixture {
   pinnedConfirmedGoodIds: string[];
 }
 
-describe.skipIf(!existsSync(FIXTURE))("matcher eval fixture invariants", () => {
-  const fixture: Fixture = JSON.parse(readFileSync(FIXTURE, "utf8"));
+for (const [name, path] of [["labels.json", FIXTURE], ["vado-labels.json", VADO_FIXTURE]] as const) {
+describe.skipIf(!existsSync(path))(`matcher eval fixture invariants (${name})`, () => {
+  const fixture: Fixture = existsSync(path)
+    ? JSON.parse(readFileSync(path, "utf8"))
+    : { labels: [], pinnedFalsePositiveIds: [], pinnedConfirmedGoodIds: [] };
   const report = evalCorpus(fixture.labels);
   const outcomeById = new Map(report.outcomes.map((o) => [o.id, o]));
 
@@ -124,3 +130,4 @@ describe.skipIf(!existsSync(FIXTURE))("matcher eval fixture invariants", () => {
     expect(broken, `matcher lost known good matches: ${broken.join(", ")}`).toEqual([]);
   });
 });
+}
