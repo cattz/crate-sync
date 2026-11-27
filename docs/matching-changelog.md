@@ -52,8 +52,16 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
   accepted as `string-collision`: a folder name weakly similar to the artist
   clears the 0.3 artist gate (e.g. folder `Various` vs `SAARLOOS` = 0.5).
   (3) Takes effect on the next server restart.
-- **Observed**: _pending — watch the tag-contradiction rejection rate after
-  restart._
+- **Observed** (2026-11-27, hour before vs hour after the 13:58 UTC restart):
+  downloads initiated 403 → 252; failed validation 301 → 51 (75% → 20% of
+  initiated); tag-contradiction rejections 222 → 30, score rejections 70 → 19;
+  validation passed 2 → 33; completed 7 → 37. Winning search strategy
+  flipped from title-only 85 / full 3 to title-only 29 / full 64. Not a
+  controlled comparison: the "before" hour was draining rotations queued
+  during the mount-drift outage, and the "after" hour includes ~2,000
+  re-queued "Fruittuin van west" searches (paused at ~14:50 UTC), which are
+  mainstream tracks that `full` finds easily. The 30 remaining
+  tag-contradictions are the bg81 class or need a look.
 - **Status**: active
 
 ---
