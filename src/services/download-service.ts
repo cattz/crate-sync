@@ -26,8 +26,8 @@ import { normalizeArtist, artistTokens } from "../matching/normalize.js";
 import {
   trackInfoCandidatesFromFilename,
   trackInfoFromFilename,
-  rankPathCandidates,
 } from "../matching/filename-candidates.js";
+import { rankSearchFiles, buildFileKey, type RankedResult } from "../matching/ranking.js";
 import { createLogger } from "../utils/logger.js";
 import { generateSearchQueries, type QueryStrategy } from "../search/query-builder.js";
 import { getDb } from "../db/client.js";
@@ -43,10 +43,8 @@ export type Database = ReturnType<typeof getDb>;
 
 export type ValidationStrictness = "strict" | "moderate" | "lenient";
 
-export interface RankedResult {
-  file: SlskdFile;
-  score: number;
-}
+export type { RankedResult };
+export { buildFileKey };
 
 export type VerifyStatus = "passed" | "suspect" | "failed";
 export type VerifyMethod = "tags" | "path" | "fingerprint" | "manual";
@@ -138,11 +136,6 @@ export { trackInfoCandidatesFromFilename };
 function getExtension(filename: string): string {
   const ext = extname(filename).toLowerCase();
   return ext.startsWith(".") ? ext.slice(1) : ext;
-}
-
-/** Build a rejection file_key from a Soulseek file's username and filepath. */
-export function buildFileKey(username: string, filepath: string): string {
-  return `${username}:${filepath}`;
 }
 
 /**
@@ -281,81 +274,20 @@ export class DownloadService {
     track: TrackInfo,
     trackId: string,
   ): { ranked: RankedResult[]; diagnostics: string } {
-    // 1. Rejection filter
-    const rejectedKeys = this.getRejectionsForTrack(trackId);
-    const rejectionFiltered = files.filter(
-      (f) => !rejectedKeys.has(buildFileKey(f.username, f.filename)),
-    );
-    const rejectionCount = files.length - rejectionFiltered.length;
-
-    // 2. Filter by allowed formats
-    const formatFiltered = rejectionFiltered.filter((f) =>
-      this.allowedFormats.has(getExtension(f.filename)),
-    );
-
-    // 3. Filter by minimum bitrate (skip check for files without bitrate info)
-    const bitrateFiltered = formatFiltered.filter(
-      (f) => f.bitRate == null || f.bitRate >= this.minBitrate,
-    );
-
-    // 4. Rank using fuzzy matching: build TrackInfo from each filename and compare
-    const expected: TrackInfo = {
-      title: track.title,
-      artist: track.artist,
-      durationMs: track.durationMs,
-    };
-
-    const ranked: RankedResult[] = [];
-    let artistRejected = 0;
-
-    for (const file of bitrateFiltered) {
-      // Score candidates from the basename AND parent directories (album
-      // rips carry the artist in the path, not the filename) — best wins.
-      // Artist-unknown candidates need the artist somewhere in the path (bg79).
-      const matches = rankPathCandidates(
-        this.matcher,
-        expected,
-        file.filename,
-        file.length != null ? file.length * 1000 : undefined,
-      );
-      if (matches.length > 0) {
-        ranked.push({ file, score: matches[0].score });
-      } else {
-        artistRejected++;
-      }
-    }
-
-    // 5. Sort by score, breaking near-ties by uploader quality. Popular
-    // tracks produce dozens of ~equal-scoring candidates; picking one behind
-    // a deep queue or without a free slot stalls the download for the full
-    // timeout. Scores are bucketed (0.05) so the comparator stays transitive.
-    const bucket = (r: RankedResult) => Math.round(r.score * 20);
-    ranked.sort((a, b) => {
-      const byScore = bucket(b) - bucket(a);
-      if (byScore !== 0) return byScore;
-
-      const slotA = a.file.hasFreeUploadSlot === true ? 1 : 0;
-      const slotB = b.file.hasFreeUploadSlot === true ? 1 : 0;
-      if (slotA !== slotB) return slotB - slotA;
-
-      const queueA = a.file.queueLength ?? Number.MAX_SAFE_INTEGER;
-      const queueB = b.file.queueLength ?? Number.MAX_SAFE_INTEGER;
-      if (queueA !== queueB) return queueA - queueB;
-
-      const speedDiff = (b.file.uploadSpeed ?? 0) - (a.file.uploadSpeed ?? 0);
-      if (speedDiff !== 0) return speedDiff;
-
-      // Fully equal quality: exact score decides
-      return b.score - a.score;
+    // The decision itself is a pure function shared with the backtest (bg88).
+    const { ranked, counts } = rankSearchFiles(files, track, {
+      matcher: this.matcher,
+      allowedFormats: this.allowedFormats,
+      minBitrate: this.minBitrate,
+      rejectedKeys: this.getRejectionsForTrack(trackId),
     });
 
-    // 6. Build diagnostics
     const diag = [
-      `${files.length} results`,
-      rejectionCount > 0 ? `${rejectionCount} filtered by rejection memory` : null,
-      rejectionFiltered.length - formatFiltered.length > 0 ? `${rejectionFiltered.length - formatFiltered.length} filtered by format` : null,
-      formatFiltered.length - bitrateFiltered.length > 0 ? `${formatFiltered.length - bitrateFiltered.length} filtered by bitrate (<${this.minBitrate}kbps)` : null,
-      artistRejected > 0 ? `${artistRejected} rejected by artist mismatch` : null,
+      `${counts.total} results`,
+      counts.rejection > 0 ? `${counts.rejection} filtered by rejection memory` : null,
+      counts.format > 0 ? `${counts.format} filtered by format` : null,
+      counts.bitrate > 0 ? `${counts.bitrate} filtered by bitrate (<${this.minBitrate}kbps)` : null,
+      counts.artist > 0 ? `${counts.artist} rejected by artist mismatch` : null,
       `${ranked.length} candidates`,
     ].filter(Boolean).join(", ");
 

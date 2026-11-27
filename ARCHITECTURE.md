@@ -141,7 +141,13 @@ crate-sync/
 │   │   ├── normalize.ts         # Unicode, stopwords, remix stripping
 │   │   ├── filename-candidates.ts # Soulseek remote path → candidate TrackInfos (search-time view)
 │   │   ├── label-backfill.ts    # Rejection reasons → match_labels (tag view + search-time view)
-│   │   └── eval.ts              # Replays match_labels through the matcher (matcher:eval)
+│   │   ├── eval.ts              # Replays match_labels through the matcher (matcher:eval)
+│   │   ├── ranking.ts           # Pure search-time ranking decision (production + backtest call it)
+│   │   └── backtest/            # Frozen-corpus backtest (matcher:backtest)
+│   │       ├── corpus.ts        # Snapshot rows → searches, truth tiers, episodes
+│   │       ├── simulate.ts      # Walks ranked files, counts wrong downloads; retry-budget replay
+│   │       ├── evidence.ts      # Per-file evidence cache row + audio-proof (ISRC) verdict
+│   │       └── strategies.ts    # Named strategies = options to ranking.ts
 │   ├── types/                   # Shared type definitions
 │   │   ├── spotify.ts
 │   │   ├── lexicon.ts
@@ -190,6 +196,19 @@ interface MatchResult {
 ```
 
 Strategies are composable. The `CompositeStrategy` tries ISRC first (exact), then falls back to fuzzy. Each context (dedup, Lexicon sync, Soulseek search) can configure its own thresholds.
+
+**Decisions are pure functions, so they can be backtested (bg88).** A matching change must be provable on past data, not by shipping and watching. The search-time ranking decision lives in `rankSearchFiles` (`src/matching/ranking.ts`): files and options in, ranked files out, no I/O. `DownloadService.rankResults` adds rejection memory and calls it; the backtest simulator calls the same function with a named strategy's options. There is no second implementation to drift.
+
+The backtest runs on a **frozen snapshot** under `data/backtest/<yyyymmdd>/` (`mise run backtest:snapshot`): copies of the app DB and of slskd's `search.db` (which only retains 24 h), and three derived files:
+
+- `searches.jsonl` — every stored slskd response, attributed to the track whose query produced it, with length, bitrate, size and uploader state. Prefiltered to audio files whose path-derived title passes the matcher's 0.3 title gate; a strategy that loosens that gate needs a rebuilt corpus.
+- `truth.jsonl` — what is known about a (track, file) pair, with a tier: **gold** (human decision, fingerprint/ISRC), **silver** (tags naming another artist, measured duration far off, tag-verified placement), **bronze** (the verifier's own score verdict — circular, excluded by default). Truth propagates to byte-identical files in the same search.
+- `tracks.jsonl` — the expected side.
+- `files.jsonl` (optional, `mise run backtest:evidence`) — per audio file on disk: tags, measured duration, Chromaprint fingerprint, AcoustID results and MusicBrainz ISRCs, computed once so validation and fingerprint strategies replay offline.
+
+Episodes come from two sources, reported apart. **Full search responses** carry every competing file with its slskd attributes, but exist only for the days slskd still held when a snapshot was cut. **Judged-file history** rebuilds one synthetic search per track from every file ever downloaded and judged: broad (about ten times more tracks) but path-only, and blind to files a strategy would newly pick.
+
+`mise run matcher:backtest` walks each track's ranked files in production order (query strategies in order, each list to exhaustion) and reports, per strategy and as a delta against `baseline`: wrong downloads, judged good and bad files still ranked, tracks solved, and the share of steps the corpus could not judge. Tracks are split 70/30 by id hash (`--split tune|holdout`) so tuning never sees the holdout. `--policy` replays retry budgets over rejection history.
 
 ### 3. Multi-strategy search query builder
 

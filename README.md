@@ -221,6 +221,28 @@ When changing normalization, thresholds, or scoring in `src/matching/`, run `mat
 pnpm exec tsx scripts/matcher-eval.ts --export-fixture
 ```
 
+### Backtesting a strategy on past data
+
+`matcher:eval` scores one pair at a time. To see what a change would have *downloaded*, replay it over a frozen snapshot of real searches:
+
+```bash
+# Freeze today's data: app DB + slskd search history (slskd keeps 24 h only,
+# so cut one regularly) and derive the corpus under data/backtest/<yyyymmdd>/
+mise run backtest:snapshot
+
+# Replay every named strategy over the latest snapshot, as a delta vs baseline
+mise run matcher:backtest
+mise run matcher:backtest -- --list                       # available strategies
+mise run matcher:backtest -- --strategy duration-gate-10s --split holdout
+mise run matcher:backtest -- --policy                     # retry budgets over rejection history
+
+# Optional, slow (AcoustID/MusicBrainz rate limits), resumable: per-file
+# tags, duration, fingerprint and ISRCs for audio-proof truth
+mise run backtest:evidence
+```
+
+A strategy is a set of options to the same ranking function production runs (`src/matching/ranking.ts`), declared in `src/matching/backtest/strategies.ts`. Tune on `--split tune`, report `--split holdout`. Read the coverage line: a strategy whose picks are mostly unjudged has not been proven better. Details in `ARCHITECTURE.md`.
+
 ## Debugging
 
 Pass `--debug` to write detailed logs to `./data/crate-sync.log`:

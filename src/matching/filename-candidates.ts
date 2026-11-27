@@ -157,12 +157,15 @@ export function rankPathCandidates(
   expected: TrackInfo,
   path: string,
   durationMs?: number,
+  options: { requireArtistEvidence?: boolean } = {},
 ): MatchResult[] {
   const candidates = trackInfoCandidatesFromFilename(path);
   if (durationMs != null) {
     for (const candidate of candidates) candidate.durationMs = durationMs;
   }
-  const evidence = pathHasArtistEvidence(path, expected.artist);
+  // The switch exists for backtests only (replaying pre-bg79 behaviour).
+  const evidence =
+    options.requireArtistEvidence === false || pathHasArtistEvidence(path, expected.artist);
   return matcher
     .match(expected, candidates)
     .filter((m) => evidence || !m.breakdown?.artistUnknown)

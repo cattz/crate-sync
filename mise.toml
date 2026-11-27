@@ -67,6 +67,18 @@ run = "pnpm exec tsx scripts/backfill-duplicate-done-rows.ts"
 description = "Replay the match_labels corpus through the current matcher; report fixes/regressions"
 run = "pnpm exec tsx scripts/matcher-eval.ts"
 
+[tasks."backtest:snapshot"]
+description = "Cut a frozen backtest snapshot (app DB + slskd search history + derived corpus) under data/backtest/"
+run = "pnpm exec tsx scripts/backtest-snapshot.ts"
+
+[tasks."backtest:evidence"]
+description = "Build/resume the per-file evidence cache (tags, duration, fingerprint, AcoustID, ISRCs) for the latest snapshot; slow, network-bound"
+run = "pnpm exec tsx scripts/backtest-evidence.ts"
+
+[tasks."matcher:backtest"]
+description = "Replay ranking strategies over the latest backtest snapshot; report deltas vs baseline (--list, --policy, --split holdout)"
+run = "pnpm exec tsx scripts/matcher-backtest.ts"
+
 [tasks.tag-scan]
 description = "Scan Lexicon library for filename vs embedded-tag mismatches (read-only, CSV report)"
 run = "pnpm exec tsx scripts/lexicon-tag-scan.ts"
