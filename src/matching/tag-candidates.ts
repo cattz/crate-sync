@@ -41,3 +41,16 @@ export function placeholderInterpretations(track: TrackInfo): TrackInfo[] {
 
   return [{ ...track, artist: parts[0], title: stripTrackNumber(parts.slice(1).join(" - ")) }];
 }
+
+/**
+ * Soundalike / karaoke / tribute markers (bg85). Catalog search returns these
+ * for any famous song ("Bittersweet Symphony (Originally Performed by The
+ * Verve)", "Ameritz - Karaoke"); they score high on title and often on artist
+ * ("… In The Style Of Scissor Sisters"), yet are never the recording wanted.
+ */
+const SOUNDALIKE_RE =
+  /\bkaraoke\b|\bin the style of\b|\boriginally performed\b|\bmade famous\b|\btribute (band|to)\b|\bsound-?alike\b|\b\d0'?s all[- ]stars\b|\bavid all stars\b/i;
+
+export function isSoundalike(track: TrackInfo): boolean {
+  return SOUNDALIKE_RE.test(`${track.artist ?? ""} | ${track.title ?? ""} | ${track.album ?? ""}`);
+}

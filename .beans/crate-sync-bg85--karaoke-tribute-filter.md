@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg85
 title: "Reject karaoke / tribute / soundalike candidates"
-status: todo
+status: done
 priority: normal
 created_at: 2026-11-27T00:00:00Z
 updated_at: 2026-11-27T00:00:00Z
@@ -19,6 +19,11 @@ Found while hand-reviewing 851 Spotify matches for the Vado Permanente playlists
 
 ## Work
 
-- [ ] Candidate filter (or heavy penalty) for `karaoke|in the style of|originally performed|made famous|tribute|all stars`
+- [x] Candidate filter (or heavy penalty) for `karaoke|in the style of|originally performed|made famous|tribute|all stars`
       in artist/title/album, unless the source itself contains the word
-- [ ] Add the four examples as `false_positive` labels (see bg87)
+- [x] Add the four examples as `false_positive` labels (see bg87)
+
+## Result (2026-11-27)
+
+One-way filter (candidate soundalike, source not). Symmetric cost a verified good match (karaoke playlist
+track → original download). DB corpus fooled 3347 → 3345, good unchanged; Vado fooled 8 → 5.

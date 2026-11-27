@@ -1,5 +1,5 @@
 {
- "generatedAt": "2026-11-27T20:02:38+00:00",
+ "generatedAt": "2026-11-27T20:07:05+00:00",
  "source": "DJ-Permanente z6d6 (Vado Permanente legacy tags vs Spotify, hand-audited 2026-11-27)",
  "labels": [
   {
@@ -150,8 +150,8 @@
    "id": "vado-177-soundalike",
    "label": "false_positive",
    "context": "lexicon",
-   "expected": "{\"title\": \"Rock and Roll Star (In The Style of Oasis)\", \"artist\": \"Ameritz - Karaoke\", \"album\": \"Karaoke - Oasis Vol. 2\", \"spotifyId\": \"5ENpCsOfKUsxP5WPn3iS9H\"}",
-   "candidate": "{\"title\": \"Rock  and  Roll Star\", \"artist\": \"Oasis\", \"vado\": {\"rank\": \"177\", \"decided\": \"soundalike\"}}",
+   "expected": "{\"title\": \"Rock  and  Roll Star\", \"artist\": \"Oasis\"}",
+   "candidate": "{\"title\": \"Rock and Roll Star (In The Style of Oasis)\", \"artist\": \"Ameritz - Karaoke\", \"album\": \"Karaoke - Oasis Vol. 2\", \"spotifyId\": \"5ENpCsOfKUsxP5WPn3iS9H\", \"vado\": {\"rank\": \"177\", \"decided\": \"soundalike\"}}",
    "score": null,
    "threshold": 0.7
   },
@@ -177,8 +177,8 @@
    "id": "vado-200-soundalike",
    "label": "false_positive",
    "context": "lexicon",
-   "expected": "{\"title\": \"Bittersweet Symphony (Originally Performed by The Verve) - Karaoke Instrumental\", \"artist\": \"Hit The Button Karaoke\", \"album\": \"Golden Oldies Karaoke (Vol.15)\", \"spotifyId\": \"0i2YsJJdmOWoKTq2NXB7Tn\"}",
-   "candidate": "{\"title\": \"Bittersweet Symphony\", \"artist\": \"The Verve\", \"vado\": {\"rank\": \"200\", \"decided\": \"soundalike\"}}",
+   "expected": "{\"title\": \"Bittersweet Symphony\", \"artist\": \"The Verve\"}",
+   "candidate": "{\"title\": \"Bittersweet Symphony (Originally Performed by The Verve) - Karaoke Instrumental\", \"artist\": \"Hit The Button Karaoke\", \"album\": \"Golden Oldies Karaoke (Vol.15)\", \"spotifyId\": \"0i2YsJJdmOWoKTq2NXB7Tn\", \"vado\": {\"rank\": \"200\", \"decided\": \"soundalike\"}}",
    "score": null,
    "threshold": 0.7
   },
@@ -1149,8 +1149,8 @@
    "id": "vado-619-soundalike",
    "label": "false_positive",
    "context": "lexicon",
-   "expected": "{\"title\": \"Bizarre Love Triangle - Karaoke Version\", \"artist\": \"The Karaoke Channel\", \"album\": \"Karaoke - In The Style Of Frente! - Vol. 1\", \"spotifyId\": \"0Alatbpo9IwFgySeeRVcmk\"}",
-   "candidate": "{\"title\": \"Frente! - Bizarre love triangle(1)\", \"artist\": \"\", \"vado\": {\"rank\": \"619\", \"decided\": \"soundalike\"}}",
+   "expected": "{\"title\": \"Frente! - Bizarre love triangle(1)\", \"artist\": \"\"}",
+   "candidate": "{\"title\": \"Bizarre Love Triangle - Karaoke Version\", \"artist\": \"The Karaoke Channel\", \"album\": \"Karaoke - In The Style Of Frente! - Vol. 1\", \"spotifyId\": \"0Alatbpo9IwFgySeeRVcmk\", \"vado\": {\"rank\": \"619\", \"decided\": \"soundalike\"}}",
    "score": null,
    "threshold": 0.7
   },
@@ -2965,12 +2965,12 @@
   },
   {
    "id": "vado-1272",
-   "label": "confirmed_good",
+   "label": "false_positive",
    "context": "lexicon",
    "expected": "{\"title\": \"I Just Want to Have Something to Do - 2018 Remaster\", \"artist\": \"Ramones\", \"album\": \"Road to Ruin (40th Anniversary Deluxe Edition)\", \"spotifyId\": \"29F9vWkIUVQj2F4kX9EYre\"}",
-   "candidate": "{\"title\": \"I Just Wanna Have Something To\", \"artist\": \"A Tribute To Ramones\", \"vado\": {\"rank\": \"1272\", \"decided\": \"auto\"}}",
+   "candidate": "{\"title\": \"I Just Wanna Have Something To\", \"artist\": \"A Tribute To Ramones\", \"vado\": {\"rank\": \"1272\", \"decided\": \"tribute-tag\"}}",
    "score": null,
-   "threshold": null
+   "threshold": 0.7
   },
   {
    "id": "vado-1273",
@@ -4128,8 +4128,8 @@
    "id": "vado-1481-soundalike",
    "label": "false_positive",
    "context": "lexicon",
-   "expected": "{\"title\": \"Karaoke - Just a Ride\", \"artist\": \"Karaoke - Jem\", \"album\": \"Karaoke - Female Chart Hits Vol. 4\", \"spotifyId\": \"3PxosGvekY3M6smv9YC9dR\"}",
-   "candidate": "{\"title\": \"Just A Ride\", \"artist\": \"Jem\", \"vado\": {\"rank\": \"1481\", \"decided\": \"soundalike\"}}",
+   "expected": "{\"title\": \"Just A Ride\", \"artist\": \"Jem\"}",
+   "candidate": "{\"title\": \"Karaoke - Just a Ride\", \"artist\": \"Karaoke - Jem\", \"album\": \"Karaoke - Female Chart Hits Vol. 4\", \"spotifyId\": \"3PxosGvekY3M6smv9YC9dR\", \"vado\": {\"rank\": \"1481\", \"decided\": \"soundalike\"}}",
    "score": null,
    "threshold": 0.7
   },
@@ -5028,8 +5028,8 @@
    "id": "vado-1644-soundalike",
    "label": "false_positive",
    "context": "lexicon",
-   "expected": "{\"title\": \"Take Your Mama Out (In The Style Of Scissor Sisters)\", \"artist\": \"AVID All Stars\", \"album\": \"Super Party Hits 2005\", \"spotifyId\": \"3daVF2yDLNh1xDpgGLWZAH\"}",
-   "candidate": "{\"title\": \"Take Your Mama Out\", \"artist\": \"Scissor Sisters\", \"vado\": {\"rank\": \"1644\", \"decided\": \"soundalike\"}}",
+   "expected": "{\"title\": \"Take Your Mama Out\", \"artist\": \"Scissor Sisters\"}",
+   "candidate": "{\"title\": \"Take Your Mama Out (In The Style Of Scissor Sisters)\", \"artist\": \"AVID All Stars\", \"album\": \"Super Party Hits 2005\", \"spotifyId\": \"3daVF2yDLNh1xDpgGLWZAH\", \"vado\": {\"rank\": \"1644\", \"decided\": \"soundalike\"}}",
    "score": null,
    "threshold": 0.7
   },
@@ -6063,6 +6063,10 @@
  "pinnedFalsePositiveIds": [
   "vado-177-soundalike",
   "vado-200-soundalike",
+  "vado-619-soundalike",
+  "vado-1272",
+  "vado-1481-soundalike",
+  "vado-1644-soundalike",
   "vado-216",
   "vado-625",
   "vado-626",
@@ -6371,7 +6375,6 @@
   "vado-1266",
   "vado-1269",
   "vado-1270",
-  "vado-1272",
   "vado-1274",
   "vado-1276",
   "vado-1277",

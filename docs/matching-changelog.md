@@ -19,6 +19,29 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-11-27 — Never offer karaoke/tribute versions for a real recording (bg85)
+
+- **Change**: `isSoundalike()` in `src/matching/tag-candidates.ts` (karaoke, "in
+  the style of", "originally performed", "made famous", tribute band/to,
+  soundalike, "80's All Stars", AVID All Stars; artist, title or album).
+  `FuzzyMatchStrategy` skips a soundalike candidate when the source is not one.
+  One-way on purpose: a karaoke track in a Spotify playlist may still resolve to
+  the original.
+- **Motivation**: catalog search returns soundalikes that score 0.73–0.82 on
+  title + artist (`AVID All Stars | Take Your Mama Out (In The Style Of Scissor
+  Sisters)`); a tribute-album tag (`A Tribute To Ramones`) was auto-accepted as
+  the Ramones original.
+- **Expected**: those false positives rejected; no recall loss.
+- **Observed (eval)**: tried symmetric first (soundalike only matches
+  soundalike): DB corpus fooled 3347 → 3331 but 1 good lost (karaoke playlist
+  track → Tego Calderón original, verified download). One-way: DB fooled 3347
+  → 3345, good 929/943 unchanged, newly bad 0. Vado fixture (soundalike labels
+  re-exported in search direction, tribute tag relabelled false_positive):
+  fooled 8 → 5, good 595/646, newly bad 0.
+- **Status**: active.
+
+---
+
 ## 2026-11-27 — Re-read placeholder-artist tags as "Artist - Title" (bg82)
 
 - **Change**: new `src/matching/tag-candidates.ts`. When a candidate's artist

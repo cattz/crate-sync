@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isPlaceholderArtist, placeholderInterpretations } from "../tag-candidates.js";
+import { isPlaceholderArtist, placeholderInterpretations, isSoundalike } from "../tag-candidates.js";
 import { FuzzyMatchStrategy } from "../fuzzy.js";
 
 describe("isPlaceholderArtist", () => {
@@ -48,5 +48,27 @@ describe("FuzzyMatchStrategy with placeholder tags (bg82)", () => {
   it("still rejects a placeholder tag naming another artist", () => {
     const tag = { artist: "VA", title: "Duran Duran - Wild Boys" };
     expect(strategy.match(spotify, [tag])).toEqual([]);
+  });
+});
+
+describe("soundalike filter (bg85)", () => {
+  const strategy = new FuzzyMatchStrategy({
+    autoAcceptThreshold: 0.9, reviewThreshold: 0.7, context: "lexicon", artistRejectThreshold: 0.3,
+  });
+  const original = { artist: "Scissor Sisters", title: "Take Your Mama Out" };
+
+  it.each([
+    { artist: "AVID All Stars", title: "Take Your Mama Out (In The Style Of Scissor Sisters)" },
+    { artist: "Scissor Sisters", title: "Take Your Mama Out - Karaoke Version" },
+    { artist: "Hit The Button Karaoke", title: "Take Your Mama Out (Originally Performed by Scissor Sisters)" },
+  ])("never offers $artist - $title for the original", (c) => {
+    expect(isSoundalike(c)).toBe(true);
+    expect(strategy.match(original, [c])).toEqual([]);
+  });
+
+  it("lets a karaoke source resolve to the original recording", () => {
+    const karaoke = { artist: "Reyes De Cancion", title: "Take Your Mama Out (As Made Famous by Scissor Sisters)" };
+    expect(isSoundalike(original)).toBe(false);
+    expect(strategy.match(karaoke, [{ ...karaoke }])).toHaveLength(1);
   });
 });

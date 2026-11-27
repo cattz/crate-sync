@@ -1,5 +1,5 @@
 import type { TrackInfo, MatchResult, TitleFallback } from "../types/common.js";
-import { placeholderInterpretations } from "./tag-candidates.js";
+import { placeholderInterpretations, isSoundalike } from "./tag-candidates.js";
 import type {
   MatchStrategy,
   FuzzyMatchConfig,
@@ -226,6 +226,7 @@ export class FuzzyMatchStrategy implements MatchStrategy {
 
   private matchPlain(source: TrackInfo, candidates: TrackInfo[]): MatchResult[] {
     const results: MatchResult[] = [];
+    const srcSoundalike = isSoundalike(source);
 
     const srcTitle = normalizeBase(source.title);
     const srcArtist = normalizeArtist(source.artist);
@@ -233,6 +234,11 @@ export class FuzzyMatchStrategy implements MatchStrategy {
     const srcAlbum = source.album ? normalizeBase(source.album) : undefined;
 
     for (const candidate of candidates) {
+      // bg85: never offer a karaoke/tribute version for a real recording. The
+      // reverse is allowed: a karaoke track in a Spotify playlist may resolve
+      // to the original (a confirmed-good label in the corpus).
+      if (!srcSoundalike && isSoundalike(candidate)) continue;
+
       const candTitle = normalizeBase(candidate.title);
       const candArtist = normalizeArtist(candidate.artist);
       const candAlbum = candidate.album
