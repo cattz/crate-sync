@@ -43,3 +43,14 @@ should be able to veto these before downloading.
 - [ ] Tests: wrong-artist path vetoed, alias/featuring artist kept,
       artist-less path kept, `full`-strategy behaviour unchanged.
 - [ ] `docs/matching-changelog.md` entry + eval delta after.
+
+## Evidence from bg80 (2026-11-27)
+
+The eval corpus now replays search-time ranking. Of 8374 tag-contradiction
+labels, 8329 are still accepted via `unknown-artist`: when the basename has no
+artist, `trackInfoCandidatesFromFilename` pushes an artist-less fallback
+candidate, and it survives the artist gate even when the parent folders name a
+different artist (those folder candidates are gate-rejected, the fallback is
+not). So the fix belongs in how the fallback is treated when a folder-derived
+artist exists and contradicts, more than in `title-only` itself.
+Baseline to beat: FP 15221 (3423 fixed / 11798 fooled), good 61 (56 / 5).

@@ -18,6 +18,7 @@
 import type { TrackInfo, MatchBreakdown } from "../types/common.js";
 import { FuzzyMatchStrategy } from "./fuzzy.js";
 import type { MatchContext } from "./types.js";
+import { trackInfoCandidatesFromFilename } from "./filename-candidates.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -107,6 +108,16 @@ function parseTrackInfo(json: string): TrackInfo | null {
   }
 }
 
+/** Remote path of a search-time (ranking) label, if the candidate has one. */
+function parseRankingPath(json: string): string | null {
+  try {
+    const raw = JSON.parse(json) as { path?: unknown };
+    return typeof raw.path === "string" && raw.path.length > 0 ? raw.path : null;
+  } catch {
+    return null;
+  }
+}
+
 function classifyCause(
   breakdown: MatchBreakdown | undefined,
   expected: TrackInfo,
@@ -155,12 +166,27 @@ export function evalCorpus(labels: EvalLabel[], options: EvalOptions = {}): Eval
       artistRejectThreshold,
     });
 
-    const results = strategy.match(expected, [candidate]);
+    // Search-time ranking replay (bg80): a soulseek label carrying a remote
+    // path is scored the way DownloadService.rankResults scored it — every
+    // path-derived candidate, best wins — and ranking accepts ANY surviving
+    // candidate, so the acceptance threshold is 0.
+    const rankingPath = context === "soulseek" ? parseRankingPath(label.candidate) : null;
+    const scored = rankingPath
+      ? trackInfoCandidatesFromFilename(rankingPath).map((c) => ({
+          ...c,
+          durationMs: candidate.durationMs,
+        }))
+      : [candidate];
+
+    const results = strategy
+      .match(expected, scored)
+      .slice()
+      .sort((a, b) => b.score - a.score);
     const score = results.length > 0 ? results[0].score : 0;
     const breakdown = results.length > 0 ? results[0].breakdown : undefined;
 
     if (label.label === "false_positive") {
-      const threshold = label.threshold ?? defaultFpThreshold;
+      const threshold = rankingPath ? 0 : (label.threshold ?? defaultFpThreshold);
       const bad = score > threshold;
       outcomes.push({
         id: label.id,

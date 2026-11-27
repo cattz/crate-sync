@@ -138,7 +138,10 @@ crate-sync/
 │   │   ├── fuzzy.ts             # Fuzzy title+artist matching
 │   │   ├── isrc.ts              # Exact ISRC matching
 │   │   ├── composite.ts         # Strategy orchestrator
-│   │   └── normalize.ts         # Unicode, stopwords, remix stripping
+│   │   ├── normalize.ts         # Unicode, stopwords, remix stripping
+│   │   ├── filename-candidates.ts # Soulseek remote path → candidate TrackInfos (search-time view)
+│   │   ├── label-backfill.ts    # Rejection reasons → match_labels (tag view + search-time view)
+│   │   └── eval.ts              # Replays match_labels through the matcher (matcher:eval)
 │   ├── types/                   # Shared type definitions
 │   │   ├── spotify.ts
 │   │   ├── lexicon.ts

@@ -15,6 +15,7 @@ import * as schema from "../src/db/schema.js";
 import {
   parseRejectionReason,
   candidateFromParsed,
+  rankingCandidateFromParsed,
 } from "../src/matching/label-backfill.js";
 
 const dbArgIdx = process.argv.indexOf("--db");
@@ -37,12 +38,17 @@ const rows = db
   .all();
 
 let inserted = 0;
+let insertedRanking = 0;
 let skipped = 0;
+const byKind: Record<string, number> = {};
 
 for (const row of rows) {
   const parsed = parseRejectionReason(row.reason);
+  // Two views of the same rejection: the tag view validation judged
+  // (post-download) and the path view search-time ranking picked (soulseek).
   const candidate = parsed ? candidateFromParsed(parsed, row.fileKey) : null;
-  if (!parsed || !candidate) {
+  const rankingCandidate = parsed ? rankingCandidateFromParsed(parsed, row.fileKey) : null;
+  if (!parsed || (!candidate && !rankingCandidate)) {
     skipped++;
     continue;
   }
@@ -57,29 +63,51 @@ for (const row of rows) {
     continue;
   }
 
-  db.insert(schema.matchLabels)
-    .values({
-      label: "false_positive",
-      context: "post-download",
-      trackId: row.trackId,
-      expected: JSON.stringify({
-        title: track.title,
-        artist: track.artist,
-        album: track.album ?? undefined,
-        durationMs: track.durationMs,
-        isrc: track.isrc ?? undefined,
-      }),
-      candidate: JSON.stringify(candidate),
-      score: parsed.kind === "score" ? parsed.score : undefined,
-      threshold: parsed.kind === "score" ? parsed.threshold : undefined,
-      strictness: parsed.kind === "score" ? parsed.strictness : undefined,
-      source: "backfill",
-      createdAt: row.createdAt,
-    })
-    .run();
-  inserted++;
+  const expected = JSON.stringify({
+    title: track.title,
+    artist: track.artist,
+    album: track.album ?? undefined,
+    durationMs: track.durationMs,
+    isrc: track.isrc ?? undefined,
+  });
+
+  if (candidate) {
+    db.insert(schema.matchLabels)
+      .values({
+        label: "false_positive",
+        context: "post-download",
+        trackId: row.trackId,
+        expected,
+        candidate: JSON.stringify(candidate),
+        score: parsed.kind === "score" ? parsed.score : undefined,
+        threshold: parsed.kind === "score" ? parsed.threshold : undefined,
+        strictness: parsed.kind === "score" ? parsed.strictness : undefined,
+        source: "backfill",
+        createdAt: row.createdAt,
+      })
+      .run();
+    inserted++;
+  }
+
+  if (rankingCandidate) {
+    db.insert(schema.matchLabels)
+      .values({
+        label: "false_positive",
+        context: "soulseek",
+        trackId: row.trackId,
+        expected,
+        candidate: JSON.stringify(rankingCandidate),
+        source: "backfill",
+        createdAt: row.createdAt,
+      })
+      .run();
+    insertedRanking++;
+    byKind[parsed.kind] = (byKind[parsed.kind] ?? 0) + 1;
+  }
 }
 
 console.log(
-  `Backfill complete: ${inserted} labels inserted (${deleted} prior backfill labels replaced), ${skipped} rejection rows skipped as unparseable/orphaned, ${rows.length} permanent rejections scanned.`,
+  `Backfill complete: ${inserted} post-download + ${insertedRanking} search-time (soulseek) labels inserted ` +
+    `(${deleted} prior backfill labels replaced), ${skipped} rejection rows skipped as unparseable/orphaned, ` +
+    `${rows.length} permanent rejections scanned. Search-time labels by reason: ${JSON.stringify(byKind)}.`,
 );

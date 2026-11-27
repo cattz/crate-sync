@@ -19,6 +19,43 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-11-27 — Eval corpus gains the search-time ranking view (bg80)
+
+- **Change**: corpus/harness only — no matcher behavior change.
+  `labels:backfill` now parses `Tag contradiction` rejections (previously
+  skipped) and emits a second, **search-time** label per rejection
+  (`context: soulseek`, candidate carries the remote `path` + `reasonKind`).
+  `evalCorpus` replays those through `trackInfoCandidatesFromFilename` (moved
+  to `src/matching/filename-candidates.ts`, the exact parser
+  `rankResults` uses) with the soulseek matcher; ranking accepts any surviving
+  candidate, so the threshold is 0. Score rejections within 0.15 of the
+  validation threshold get no ranking label (possible false negatives, e.g. a
+  remaster at 0.47).
+- **Motivation**: backfilled labels were built from the file's tags — the
+  evidence validation already used to reject them — so replaying them always
+  read "fixed" and said nothing about the real failure: ranking picking the
+  wrong file from its path. Found during the 2026-11-27 mount-drift outage,
+  when almost every completed download was a same-titled song by another
+  artist (bg79). Only 151 of ~11.2k persisted rejections were in the corpus.
+- **Eval delta** (baseline shift, not a quality change): 3137 → 15486 labels.
+  Before: FP 3056 (753 fixed / 2303 fooled), good 61 (56 kept / 5 regressed).
+  After: FP 15221 (3423 fixed / 11798 fooled), good unchanged. New backfill
+  labels: 3299 post-download (2771 fixed) + 9201 search-time — tag-contradiction
+  8374 (**8329 fooled via `unknown-artist`**), score 623 (592 unknown-artist),
+  duration 204 (all fooled; 154 via remix/dj-strip).
+- **Expected**: a measurable target for bg79. The unknown-artist number says
+  the wrong-artist picks are not a scoring problem: the path parser pushes an
+  artist-less fallback candidate whenever the basename lacks an artist, and
+  that fallback survives even when the folders name a different artist.
+- **Caveats**: labels are verifier verdicts, not human ground truth. Replay
+  has no slskd `length` for tag/score labels (duration scored as unknown),
+  and uses preset soulseek weights rather than configured ones. The vitest
+  fixture was not re-exported (it would grow ~5×).
+- **Observed**: _pending — fill in when bg79 lands._
+- **Status**: active
+
+---
+
 ## 2026-08-06 — Near-miss parking requires title evidence (bg76)
 
 - **Change**: new `matching.nearMissTitleFloor` (default 0.6) enforced by a

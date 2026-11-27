@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg80
 title: "Feed validation rejections into the matcher-eval corpus (search-time view)"
-status: todo
+status: done
 type: feature
 priority: high
 created_at: 2026-11-27T00:00:00Z
@@ -33,20 +33,31 @@ But only 151 of them are in `match_labels` (`source = backfill`), because:
 
 ## Work
 
-- [ ] Parse the `Tag contradiction` reason (tags artist/title).
-- [ ] Store the search-time view on the candidate: `trackInfoFromFilename(path)`
+- [x] Parse the `Tag contradiction` reason (tags artist/title).
+- [x] Store the search-time view on the candidate: `trackInfoFromFilename(path)`
       (+ path-derived artist), next to the tag view. Have the eval score the
       ranking view for `post-download` labels, or add a `soulseek-ranking`
       context, so "fooled" means "ranking would still pick it".
-- [ ] Keep these labels distinguishable (`source: backfill`, plus the reason
+- [x] Keep these labels distinguishable (`source: backfill`, plus the reason
       kind), since they are verifier verdicts, not human ground truth. Score-below
       rows near threshold can be false negatives (e.g. "This Must Be the Place
       (Naive Melody) (2005 Remaster)" at 0.47), so exclude them or route a sample
       to review instead of labelling them all `false_positive`.
-- [ ] Tests for the new parser case and candidate builder; re-run the
+- [x] Tests for the new parser case and candidate builder; re-run the
       idempotent backfill; record the corpus-size jump and the new eval baseline
       in `docs/matching-changelog.md` (corpus change, not a matcher change).
 - [ ] Optional: run the backfill on a schedule (or on each rejection insert)
       so the corpus keeps growing without manual runs.
 
 Unblocks measuring bg79.
+
+## Outcome (2026-11-27)
+
+- Ranking labels use the existing `soulseek` context (no migration); the
+  candidate JSON carries `path` + `reasonKind`.
+- Score rejections within 0.15 of the threshold get no ranking label; they
+  were not routed to review (left for a follow-up if wanted).
+- Corpus 3137 → 15486. 8329 of 8374 tag-contradiction labels are fooled via
+  the artist-less fallback candidate in `trackInfoCandidatesFromFilename`,
+  which is the concrete target for bg79.
+- The scheduled/automatic backfill stays open (optional item above).

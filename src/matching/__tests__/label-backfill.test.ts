@@ -2,7 +2,9 @@ import { describe, it, expect } from "vitest";
 import {
   parseRejectionReason,
   candidateFromParsed,
+  rankingCandidateFromParsed,
 } from "../label-backfill.js";
+import { evalCorpus } from "../eval.js";
 
 describe("parseRejectionReason", () => {
   it("parses a moderate score rejection with tags and file info", () => {
@@ -95,5 +97,114 @@ describe("candidateFromParsed", () => {
       expectedDurationMs: 193_000,
       path: "some\\path.flac",
     });
+  });
+});
+
+describe("tag-contradiction rejections (bg80)", () => {
+  const REASON =
+    'Tag contradiction: file tags name a different artist (tags: "David Bowie - Changes") — placed on filename only, likely the wrong recording';
+
+  it("parses the tag-contradiction reason", () => {
+    expect(parseRejectionReason(REASON)).toEqual({
+      kind: "tag-contradiction",
+      tags: { artist: "David Bowie", title: "Changes" },
+    });
+  });
+
+  it("never invents identity from empty tag segments", () => {
+    expect(
+      parseRejectionReason('Tag contradiction: file tags name a different artist (tags: " - ")'),
+    ).toBeNull();
+  });
+
+  it("has no post-download (tag view) candidate — tags are what rejected it", () => {
+    expect(candidateFromParsed(parseRejectionReason(REASON)!, "u:p\\x.flac")).toBeNull();
+  });
+});
+
+describe("rankingCandidateFromParsed", () => {
+  it("keeps the remote path and tag identity for a tag contradiction", () => {
+    const parsed = parseRejectionReason(
+      'Tag contradiction: file tags name a different artist (tags: "David Bowie - Changes") — placed on filename only',
+    )!;
+    const c = rankingCandidateFromParsed(
+      parsed,
+      "r0b07:shared\\David Bowie\\David Bowie - 1971 - Hunky Dory\\01 - Changes.flac",
+    );
+    expect(c).toMatchObject({
+      title: "Changes",
+      artist: "David Bowie",
+      path: "shared\\David Bowie\\David Bowie - 1971 - Hunky Dory\\01 - Changes.flac",
+      reasonKind: "tag-contradiction",
+    });
+  });
+
+  it("skips score rejections close to the threshold (possible false negatives)", () => {
+    const near = parseRejectionReason('Score 0.47 below threshold 0.50 (moderate) — tags: "A - B"')!;
+    expect(rankingCandidateFromParsed(near, "u:Music\\A\\B.flac")).toBeNull();
+  });
+
+  it("keeps clear score misses", () => {
+    const clear = parseRejectionReason('Score 0.20 below threshold 0.50 (moderate) — tags: "A - B"')!;
+    expect(rankingCandidateFromParsed(clear, "u:Music\\A\\B.flac")).toMatchObject({
+      title: "B",
+      artist: "A",
+      path: "Music\\A\\B.flac",
+      reasonKind: "score",
+    });
+  });
+
+  it("gives duration rejections a path-derived identity plus the real duration", () => {
+    const parsed = parseRejectionReason(
+      "Duration mismatch: 161.0s difference (expected 193s, got 354s)",
+    )!;
+    expect(
+      rankingCandidateFromParsed(parsed, "u:Music\\Some Artist\\Album\\03 - Song.flac"),
+    ).toMatchObject({ title: "Song", durationMs: 354_000, reasonKind: "duration" });
+  });
+
+  it("returns null without a path", () => {
+    const parsed = parseRejectionReason(
+      'Tag contradiction: file tags name a different artist (tags: "A - B")',
+    )!;
+    expect(rankingCandidateFromParsed(parsed, "user:")).toBeNull();
+  });
+});
+
+describe("evalCorpus search-time ranking replay (bg80)", () => {
+  const expected = JSON.stringify({ title: "Changes", artist: "SAARLOOS", durationMs: 200_000 });
+  const label = (id: string, candidate: object, context = "soulseek") => ({
+    id,
+    label: "false_positive" as const,
+    context,
+    expected,
+    candidate: JSON.stringify(candidate),
+  });
+
+  it("scores the path, not the tag identity: an artist-less path still fools ranking", () => {
+    const report = evalCorpus([
+      label("artistless", { title: "Changes", artist: "David Bowie", path: "@@x\\Music\\01 - Changes.flac" }),
+    ]);
+    expect(report.falsePositives.fooled.map((o) => o.id)).toEqual(["artistless"]);
+    expect(report.falsePositives.fooled[0].threshold).toBe(0);
+  });
+
+  it("counts a path whose every candidate names a different artist as fixed", () => {
+    const report = evalCorpus([
+      label("wrong-artist", {
+        title: "Changes",
+        artist: "David Bowie",
+        path: "@@x\\David Bowie - Changes.flac",
+      }),
+    ]);
+    expect(report.falsePositives.fixed).toBe(1);
+    expect(report.falsePositives.fooled).toEqual([]);
+  });
+
+  it("leaves labels without a path on the stored-identity path", () => {
+    const report = evalCorpus([
+      label("no-path", { title: "Changes", artist: "David Bowie" }, "post-download"),
+    ]);
+    expect(report.falsePositives.fixed).toBe(1);
   });
 });

@@ -201,7 +201,11 @@ Get a free API key at https://acoustid.org/new-application and add to `~/.config
 Every review decision (confirm/reject) is recorded as a labeled example in the `match_labels` corpus, including the full score breakdown that led to the decision. This makes matcher changes measurable instead of anecdotal.
 
 ```bash
-# One-time: reconstruct approximate labels from historical rejections
+# Rebuild labels from validation rejections (idempotent — re-run any time to
+# pull in new rejections). Each rejection yields up to two views:
+#   post-download: the tag identity validation judged
+#   soulseek:      the remote path search-time ranking picked (replayed through
+#                  the same filename parser, so "fooled" = ranking would still pick it)
 mise run labels:backfill
 
 # Replay the corpus through the current matcher:

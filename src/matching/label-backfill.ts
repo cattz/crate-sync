@@ -8,6 +8,8 @@
  * cooldowns say nothing about match quality).
  */
 
+import { trackInfoFromFilename } from "./filename-candidates.js";
+
 export interface ParsedScoreRejection {
   kind: "score";
   score: number;
@@ -25,12 +27,25 @@ export interface ParsedDurationRejection {
   gotS: number;
 }
 
-export type ParsedRejection = ParsedScoreRejection | ParsedDurationRejection;
+/**
+ * Tag-contradiction veto: the file was picked on its filename/path, but its
+ * embedded tags confidently name a different artist (wrong recording).
+ */
+export interface ParsedTagContradiction {
+  kind: "tag-contradiction";
+  tags: { artist: string; title: string };
+}
+
+export type ParsedRejection =
+  | ParsedScoreRejection
+  | ParsedDurationRejection
+  | ParsedTagContradiction;
 
 const SCORE_RE =
   /^Score (\d+(?:\.\d+)?) below threshold (\d+(?:\.\d+)?) \((strict|moderate)\)/;
 const TAGS_RE = /tags: "(.*?) - (.*?)"(?:,|$)/;
 const FILE_RE = /file: "(.*?) - (.*?)"$/;
+const TAG_CONTRADICTION_RE = /^Tag contradiction: .*?\(tags: "(.*?) - (.*?)"\)/;
 const DURATION_RE =
   /^Duration mismatch: (\d+(?:\.\d+)?)s difference \(expected (\d+)s, got (\d+)s\)/;
 
@@ -61,6 +76,14 @@ export function parseRejectionReason(reason: string | null | undefined): ParsedR
     return parsed;
   }
 
+  const contradiction = reason.match(TAG_CONTRADICTION_RE);
+  if (contradiction && contradiction[1] && contradiction[2]) {
+    return {
+      kind: "tag-contradiction",
+      tags: { artist: contradiction[1], title: contradiction[2] },
+    };
+  }
+
   const duration = reason.match(DURATION_RE);
   if (duration) {
     return {
@@ -84,6 +107,10 @@ export function candidateFromParsed(
 ): Record<string, unknown> | null {
   const path = fileKey.includes(":") ? fileKey.slice(fileKey.indexOf(":") + 1) : fileKey;
 
+  // Tag contradictions only make sense in the search-time view (the tags are
+  // what rejected them) — see rankingCandidateFromParsed.
+  if (parsed.kind === "tag-contradiction") return null;
+
   if (parsed.kind === "score") {
     const best = parsed.tags ?? parsed.file;
     if (!best) return null;
@@ -102,6 +129,63 @@ export function candidateFromParsed(
     title: "",
     artist: "",
     path,
+    durationMs: parsed.gotS * 1000,
+    expectedDurationMs: parsed.expectedS * 1000,
+  };
+}
+
+/**
+ * Score rejections this close to the validation threshold may be genuine
+ * matches that validation narrowly refused (remasters, long suffixes) — not
+ * trustworthy as "ranking picked the wrong file" evidence.
+ */
+export const RANKING_LABEL_SCORE_MARGIN = 0.15;
+
+/**
+ * Build the SEARCH-TIME view of a rejected candidate (bg80): the remote path
+ * the ranking actually scored, before any tags existed. The eval replays
+ * `path` through the same filename parser as `DownloadService.rankResults`,
+ * so "fooled" means "ranking would still pick this file".
+ *
+ * `title`/`artist` carry the best known identity (tags, else the filename
+ * parse) for display only. Returns null when the rejection isn't reliable
+ * evidence of a ranking mistake (near-threshold score rejections).
+ */
+export function rankingCandidateFromParsed(
+  parsed: ParsedRejection,
+  fileKey: string,
+): Record<string, unknown> | null {
+  const path = fileKey.includes(":") ? fileKey.slice(fileKey.indexOf(":") + 1) : fileKey;
+  if (!path) return null;
+  const fromPath = trackInfoFromFilename(path);
+
+  if (parsed.kind === "tag-contradiction") {
+    return {
+      title: parsed.tags.title,
+      artist: parsed.tags.artist,
+      path,
+      reasonKind: parsed.kind,
+      tagArtistTitle: `${parsed.tags.artist} - ${parsed.tags.title}`,
+    };
+  }
+
+  if (parsed.kind === "score") {
+    if (parsed.threshold - parsed.score < RANKING_LABEL_SCORE_MARGIN) return null;
+    const best = parsed.tags ?? parsed.file ?? fromPath;
+    return {
+      title: best.title,
+      artist: best.artist,
+      path,
+      reasonKind: parsed.kind,
+      tagArtistTitle: parsed.tags ? `${parsed.tags.artist} - ${parsed.tags.title}` : undefined,
+    };
+  }
+
+  return {
+    title: fromPath.title,
+    artist: fromPath.artist,
+    path,
+    reasonKind: parsed.kind,
     durationMs: parsed.gotS * 1000,
     expectedDurationMs: parsed.expectedS * 1000,
   };
