@@ -37,6 +37,13 @@ import {
   type TrackHistory,
 } from "../src/matching/backtest/simulate.js";
 import { buildStrategies } from "../src/matching/backtest/strategies.js";
+import {
+  audioTruth,
+  linkEvidence,
+  mergeAudioTruth,
+  type FileEvidence,
+  type PlacedFile,
+} from "../src/matching/backtest/evidence.js";
 
 function arg(name: string): string | undefined {
   const i = process.argv.indexOf(name);
@@ -124,8 +131,50 @@ const sourceFilter = arg("--source");
 
 const tracks: CorpusTrack[] = [];
 for await (const t of readJsonl<CorpusTrack>(join(dir, "tracks.jsonl"))) tracks.push(t);
-const truth: TruthRow[] = [];
+let truth: TruthRow[] = [];
 for await (const t of readJsonl<TruthRow>(join(dir, "truth.jsonl"))) truth.push(t);
+
+// ---------------------------------------------------------------------------
+// Audio truth from the evidence cache, when the snapshot has one
+// ---------------------------------------------------------------------------
+const evidenceFiles: FileEvidence[] = [];
+for await (const f of readJsonl<FileEvidence>(join(dir, "files.jsonl"))) evidenceFiles.push(f);
+if (evidenceFiles.length > 0 && !process.argv.includes("--no-audio")) {
+  const db = new Database(join(dir, "crate-sync.db"), { readonly: true, fileMustExist: true });
+  const placed = db
+    .prepare(`SELECT track_id AS trackId, source_key AS sourceKey, file_path AS filePath FROM downloads WHERE source_id = 'soulseek'`)
+    .all() as PlacedFile[];
+  db.close();
+  const trackIndex = new Map(tracks.map((t) => [t.id, t]));
+  const links = linkEvidence(evidenceFiles, placed, truth);
+  const audio = links
+    .map((l) => (trackIndex.has(l.trackId) ? audioTruth(l, trackIndex.get(l.trackId)!) : null))
+    .filter((r): r is TruthRow => r !== null);
+
+  if (process.argv.includes("--audit")) {
+    // What the pipeline decided vs what the audio says, per linked file.
+    const before = new Map(truth.map((r) => [`${r.trackId}\u0000${r.fileKey}`, r]));
+    const table = new Map<string, number>();
+    const disagreements: string[] = [];
+    for (const a of audio) {
+      const b = before.get(`${a.trackId}\u0000${a.fileKey}`);
+      const was = b ? `${b.verdict} (${b.kind})` : "unjudged";
+      const key = `${was.padEnd(40)} → audio ${a.verdict} (${a.kind})`;
+      table.set(key, (table.get(key) ?? 0) + 1);
+      if (b && b.verdict !== a.verdict) {
+        const t = trackIndex.get(a.trackId)!;
+        disagreements.push(`  ${b.verdict} (${b.kind}) → ${a.verdict} (${a.kind})  ${t.artist} - ${t.title}  ←  ${a.fileKey}${a.reason ? `  [${a.reason}]` : ""}`);
+      }
+    }
+    console.log(`\n=== Audio audit — ${evidenceFiles.length} files cached, ${links.length} linked to a judged (track, file), ${audio.length} with an audio verdict ===\n`);
+    for (const [k, n] of [...table].sort((x, y) => y[1] - x[1])) console.log(`${String(n).padStart(6)}  ${k}`);
+    console.log(`\nDisagreements (${disagreements.length}):`);
+    for (const d of disagreements.slice(0, 40)) console.log(d);
+    console.log();
+    process.exit(0);
+  }
+  truth = mergeAudioTruth(truth, audio);
+}
 const searches: CorpusSearch[] = [];
 for await (const s of readJsonl<CorpusSearch>(join(dir, "searches.jsonl"))) {
   if (sourceFilter && s.source !== sourceFilter) continue;

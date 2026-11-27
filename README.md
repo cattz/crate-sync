@@ -245,7 +245,11 @@ mise run matcher:backtest -- --policy                     # retry budgets over r
 # Optional, slow (AcoustID/MusicBrainz rate limits), resumable: per-file
 # tags, duration, fingerprint and ISRCs for audio-proof truth
 mise run backtest:evidence
+mise run matcher:backtest -- --audit                      # pipeline verdicts vs what the audio says
+mise run matcher:backtest -- --tiers gold                 # judge on human + audio-proof truth only
 ```
+
+Once a snapshot has `files.jsonl`, its audio verdicts are merged into the truth automatically (`--no-audio` to leave them out).
 
 A strategy is a set of options to the same ranking function production runs (`src/matching/ranking.ts`), declared in `src/matching/backtest/strategies.ts`. Tune on `--split tune`, report `--split holdout`. Read the coverage line: a strategy whose picks are mostly unjudged has not been proven better. Details in `ARCHITECTURE.md`.
 

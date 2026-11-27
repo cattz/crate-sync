@@ -383,3 +383,63 @@ describe("audioProof", () => {
     expect(audioProof({ ...base, isrcs: { a: ["GBAAA1100001"] } }, undefined)).toBe("unknown");
   });
 });
+
+describe("audio truth", () => {
+  const base = { root: "library" as const, size: 1, mtimeMs: 1, readable: true };
+  const identified = (title: string, artists: string[] | undefined, isrcs: string[] = []) => ({
+    ...base,
+    path: "/lib/a.flac",
+    acoustid: [{ score: 0.95, recordings: [{ id: "mb1", title, artists }] }],
+    isrcs: { mb1: isrcs },
+  });
+  const expected: CorpusTrack = { id: "t1", title: "Changes", artist: "SAARLOOS", durationMs: 200_000, isrc: "DKAAA2400001" };
+
+  it("tiers verdicts by how strong the audio evidence is", async () => {
+    const { audioTruth } = await import("../backtest/evidence.js");
+    const judge = (evidence: any) => audioTruth({ trackId: "t1", fileKey: "u:f", evidence }, expected);
+    expect(judge(identified("Whatever", ["Someone"], ["DKAAA2400001"]))).toMatchObject({ verdict: "good", tier: "gold", kind: "audio:isrc" });
+    expect(judge(identified("Changes", ["SAARLOOS"]))).toMatchObject({ verdict: "good", tier: "silver", kind: "audio:strings" });
+    expect(judge(identified("Oh! You Pretty Things", ["David Bowie"]))).toMatchObject({ verdict: "bad", tier: "gold", kind: "audio:contradicted" });
+    // Same title, other artist: a namesake, but only silver (could be an unknown alias).
+    expect(judge(identified("Changes", ["David Bowie"]))).toMatchObject({ verdict: "bad", tier: "silver", kind: "audio:other-artist" });
+    // No artist credit, no confident result, nothing identified: no verdict.
+    expect(judge(identified("Changes", undefined))).toBeNull();
+    expect(judge({ ...base, path: "p", acoustid: [{ score: 0.3, recordings: [{ id: "x", title: "Changes", artists: ["David Bowie"] }] }] })).toBeNull();
+    expect(judge({ ...base, path: "p" })).toBeNull();
+  });
+
+  it("links placed files by path and slskd files by an unambiguous path tail", async () => {
+    const { linkEvidence } = await import("../backtest/evidence.js");
+    const lib = { ...base, path: "/lib/pl/SAARLOOS - Changes.flac" };
+    const dl = { ...base, root: "slskd" as const, path: "/dl/Hunky Dory/01 - Changes.flac" };
+    const shared = { ...base, root: "slskd" as const, path: "/dl/Album/01 - Intro.flac" };
+    const truth = [
+      { trackId: "t1", fileKey: "u1:Bowie\\Hunky Dory\\01 - Changes.flac", verdict: "bad" as const, tier: "silver" as const, kind: "tag-contradiction" },
+      { trackId: "t2", fileKey: "u2:A\\Album\\01 - Intro.flac", verdict: "bad" as const, tier: "silver" as const, kind: "score" },
+      { trackId: "t3", fileKey: "u3:B\\Album\\01 - Intro.flac", verdict: "bad" as const, tier: "silver" as const, kind: "score" },
+    ];
+    const links = linkEvidence(
+      [lib, dl, shared],
+      [
+        { trackId: "t1", sourceKey: "u9:x\\SAARLOOS - Changes.flac", filePath: lib.path },
+        { trackId: "t4", sourceKey: null, filePath: lib.path },
+      ],
+      truth,
+    );
+    expect(links.map((l) => [l.trackId, l.fileKey, l.evidence.path]).sort()).toEqual([
+      ["t1", "u1:Bowie\\Hunky Dory\\01 - Changes.flac", dl.path],
+      ["t1", "u9:x\\SAARLOOS - Changes.flac", lib.path],
+    ]);
+  });
+
+  it("merges audio truth without overriding a human decision", async () => {
+    const { mergeAudioTruth } = await import("../backtest/evidence.js");
+    const row = (fileKey: string, verdict: "good" | "bad", tier: "gold" | "silver" | "bronze", kind: string) => ({ trackId: "t1", fileKey, verdict, tier, kind });
+    const merged = mergeAudioTruth(
+      [row("a", "good", "bronze", "placed:suspect:path"), row("b", "bad", "gold", "user-rejected"), row("c", "good", "silver", "placed:passed:tags")],
+      [row("a", "bad", "gold", "audio:contradicted"), row("b", "good", "gold", "audio:isrc"), row("c", "bad", "silver", "audio:other-artist"), row("d", "good", "gold", "audio:isrc")],
+    );
+    const byKey = Object.fromEntries(merged.map((r) => [r.fileKey, r.kind]));
+    expect(byKey).toEqual({ a: "audio:contradicted", b: "user-rejected", c: "audio:other-artist", d: "audio:isrc" });
+  });
+});

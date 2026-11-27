@@ -47,8 +47,10 @@ Goal: no strategy change needs new ingestion to be judged.
 - [x] `mise run backtest:snapshot`, `mise run matcher:backtest` (`--list`, `--policy`, `--split`, `--tiers`, `--source`)
 - [x] Judged-file history as a second, low-fidelity episode source (paths only), reported apart from full search responses
 - [x] Evidence cache builder (`mise run backtest:evidence` → `files.jsonl`): tags, measured duration, Chromaprint, AcoustID, MusicBrainz ISRCs; resumable; `audioProof()` verdict
-- [ ] Run the evidence builder to completion over the files on disk; link files to tracks
-- [ ] Gold truth from `audioProof`; pure `verify()` extracted from `verifyDownload`; wrong-placement metric
+- [x] Evidence builder run over the files on disk (3,962 cached on the first pass, 445 failed lookups retried); files linked to (track, file) pairs
+- [x] Audio truth merged into the backtest (`audioTruth`: ISRC = gold good, title+artist contradiction = gold bad, same title/other artist = silver bad, strings agree = silver good); `--audit` cross-tabs pipeline verdicts against it
+- [x] Fingerprint string verdict extracted as pure `judgeRecordingsByStrings` (live behaviour unchanged)
+- [ ] Pure `verify()` extracted from `verifyDownload`; wrong-placement metric per validation strategy
 - [ ] Ongoing capture of search responses (or a scheduled snapshot) so the corpus grows
 - [ ] Retire the divergent decision logic in `src/matching/eval.ts`
 - [ ] Make the backtest delta the gate in `docs/matching-changelog.md`
@@ -73,6 +75,23 @@ were in reality placed later; budget 20: 6,676 (56%), 180 shelved, 56 placed lat
 
 Limit: on full search responses 96% of walked steps are unjudged (competing
 files that were never downloaded), so "wrong downloads" there is a floor.
+
+## Audio audit (2026-11-27 evening, 1,689 linked files, 1,450 with an audio verdict)
+
+- Placed files the audio contradicts: 54 (47 of them had been placed as
+  `suspect` on a path match, 7 as `passed`). 12 + 2 + 1 are gold
+  contradictions (title and artist both differ), the rest same title under
+  another artist.
+- Rejections the audio agrees with: 621 of 669 judged.
+- Rejections the audio disputes: 48 (23 tag contradictions and 9 score
+  rejections where the identified recording matches title and artist; 8 tag
+  contradictions where the audio carries the expected ISRC). Not yet examined:
+  could be wrong links, Spotify re-uploads sharing an ISRC, or good files
+  wrongly rejected.
+- Silver "good" from agreeing strings includes other versions of the same
+  song: with gold-only truth the duration gates drop 0 of 25 known-good files
+  in full searches, with gold+silver 17 of 77. Judge duration strategies on
+  `--tiers gold`.
 
 ## Related
 

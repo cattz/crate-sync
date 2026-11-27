@@ -64,6 +64,92 @@ const CONFIRM_SIMILARITY = 0.7;
 const CONTRADICT_SIMILARITY = 0.4;
 
 // ---------------------------------------------------------------------------
+// Pure verdict (shared with the backtest, bg88)
+// ---------------------------------------------------------------------------
+
+/**
+ * Judge the expected track against the recordings AcoustID identified, by
+ * title/artist strings. Pure: the live service and the backtest's cached
+ * evidence both go through here.
+ */
+export function judgeRecordingsByStrings(
+  expected: TrackInfo,
+  recordings: AcoustidRecording[],
+  options: {
+    /**
+     * Apply the matcher's artist gate and ignore recordings without artist
+     * credits. Off in the live check, where a same-titled song by another
+     * artist scores 0.55 on title alone and lands on "inconclusive". With it
+     * on, that case is a contradiction. Used by the backtest's audio truth.
+     */
+    requireArtist?: boolean;
+  } = {},
+): FingerprintVerdict {
+  const matcher = new FuzzyMatchStrategy({
+    autoAcceptThreshold: 0.9,
+    reviewThreshold: 0.7,
+    // Weights over title/artist only — duration already matched by AcoustID
+    weights: { title: 0.55, artist: 0.45, album: 0, duration: 0 },
+    artistRejectThreshold: options.requireArtist ? 0.3 : undefined,
+  });
+  if (options.requireArtist) {
+    // Uncredited recordings can neither confirm nor contradict.
+    recordings = recordings.filter((r) => (r.artists?.length ?? 0) > 0);
+    if (recordings.length === 0) {
+      return { status: "inconclusive", detail: "Identified recordings carry no artist credit" };
+    }
+  }
+  // bestSim starts at -1 so a recording that scores 0 (gated out by the
+  // matcher — a completely different song) still registers as the best
+  // identification and can contradict.
+  let bestSim = -1;
+  let bestRec: AcoustidRecording | undefined;
+  for (const rec of recordings) {
+    if (!rec.title) continue;
+    const candidate: TrackInfo = {
+      title: rec.title,
+      artist: rec.artists?.map((a) => a.name).join(", ") ?? "",
+    };
+    const results = matcher.match(expected, [candidate]);
+    const sim = results.length > 0 ? results[0].score : 0;
+    if (sim > bestSim) {
+      bestSim = sim;
+      bestRec = rec;
+    }
+  }
+  if (bestSim < 0) bestSim = 0;
+
+  const recording = bestRec
+    ? {
+        id: bestRec.id,
+        title: bestRec.title ?? "",
+        artist: bestRec.artists?.map((a) => a.name).join(", ") ?? "",
+      }
+    : undefined;
+
+  if (bestSim >= CONFIRM_SIMILARITY) {
+    return { status: "confirmed", via: "strings", recording };
+  }
+  if (recording && bestSim < CONTRADICT_SIMILARITY) {
+    return {
+      status: "contradicted",
+      recording,
+      detail: `Audio identifies as "${recording.artist} - ${recording.title}" (similarity ${bestSim.toFixed(2)})`,
+    };
+  }
+  return { status: "inconclusive", recording, detail: `Ambiguous similarity ${bestSim.toFixed(2)}` };
+}
+
+/** Confident AcoustID results' recordings, best first, capped like the live lookup. */
+export function confidentRecordings(results: AcoustidResult[]): AcoustidRecording[] {
+  return results
+    .filter((r) => r.score >= MIN_ACOUSTID_SCORE && (r.recordings?.length ?? 0) > 0)
+    .sort((a, b) => b.score - a.score)
+    .flatMap((r) => r.recordings ?? [])
+    .slice(0, 5);
+}
+
+// ---------------------------------------------------------------------------
 // Service
 // ---------------------------------------------------------------------------
 
@@ -157,17 +243,12 @@ export class FingerprintService {
     }
 
     const results = await this.lookupAcoustid(fp);
-    const confident = results
-      .filter((r) => r.score >= MIN_ACOUSTID_SCORE && (r.recordings?.length ?? 0) > 0)
-      .sort((a, b) => b.score - a.score);
-
-    if (confident.length === 0) {
+    // Candidate recordings across confident results (an audio file often
+    // maps to several recordings: original, compilation, remaster…)
+    const recordings = confidentRecordings(results);
+    if (recordings.length === 0) {
       return { status: "inconclusive", detail: "No confident AcoustID identification" };
     }
-
-    // Collect candidate recordings across confident results (an audio file
-    // often maps to several recordings: original, compilation, remaster…)
-    const recordings = confident.flatMap((r) => r.recordings ?? []).slice(0, 5);
 
     // 1. ISRC comparison — strongest evidence
     if (expected.isrc) {
@@ -188,51 +269,7 @@ export class FingerprintService {
     }
 
     // 2. String comparison against the identified recordings
-    const matcher = new FuzzyMatchStrategy({
-      autoAcceptThreshold: 0.9,
-      reviewThreshold: 0.7,
-      // Weights over title/artist only — duration already matched by AcoustID
-      weights: { title: 0.55, artist: 0.45, album: 0, duration: 0 },
-    });
-    // bestSim starts at -1 so a recording that scores 0 (gated out by the
-    // matcher — a completely different song) still registers as the best
-    // identification and can contradict.
-    let bestSim = -1;
-    let bestRec: AcoustidRecording | undefined;
-    for (const rec of recordings) {
-      if (!rec.title) continue;
-      const candidate: TrackInfo = {
-        title: rec.title,
-        artist: rec.artists?.map((a) => a.name).join(", ") ?? "",
-      };
-      const results = matcher.match(expected, [candidate]);
-      const sim = results.length > 0 ? results[0].score : 0;
-      if (sim > bestSim) {
-        bestSim = sim;
-        bestRec = rec;
-      }
-    }
-    if (bestSim < 0) bestSim = 0;
-
-    const recording = bestRec
-      ? {
-          id: bestRec.id,
-          title: bestRec.title ?? "",
-          artist: bestRec.artists?.map((a) => a.name).join(", ") ?? "",
-        }
-      : undefined;
-
-    if (bestSim >= CONFIRM_SIMILARITY) {
-      return { status: "confirmed", via: "strings", recording };
-    }
-    if (recording && bestSim < CONTRADICT_SIMILARITY) {
-      return {
-        status: "contradicted",
-        recording,
-        detail: `Audio identifies as "${recording.artist} - ${recording.title}" (similarity ${bestSim.toFixed(2)})`,
-      };
-    }
-    return { status: "inconclusive", recording, detail: `Ambiguous similarity ${bestSim.toFixed(2)}` };
+    return judgeRecordingsByStrings(expected, recordings);
   }
 
   private async throttle(key: "acoustid" | "musicbrainz", minIntervalMs: number): Promise<void> {
