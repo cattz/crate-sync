@@ -1,0 +1,45 @@
+---
+# crate-sync-bg79
+title: "Title-only search fallback queues same-titled songs by other artists"
+status: todo
+type: bug
+priority: high
+created_at: 2026-11-27T00:00:00Z
+updated_at: 2026-11-27T00:00:00Z
+---
+
+## Problem
+
+`generateSearchQueries` (`src/search/query-builder.ts`) falls back to a
+`title-only` query when `full` returns nothing. In the hour after bg78's fix,
+`title-only` supplied 103 of 147 successful candidate sets (`full`: 39). Most
+downloads that reached validation were then rejected as
+`Tag contradiction: file tags name a different artist`, for example:
+
+| Expected (Spotify) | Downloaded |
+|---|---|
+| SAARLOOS – Changes | David Bowie – Changes (Hunky Dory) |
+| Million Miles – Honey | Coelho, Ran – Honey |
+| Michelle David & The True-tones – Nobody | Myth Syzer – Nobody |
+| The Von Trapps – Whisper | Ezra – Whisper |
+| Tyson James – WhiteBoy | Haystak – Big Ass Whiteboy |
+| Emil Landman – Need To Feel Loved | Reflekt feat. Delline Bass – Need to Feel Loved |
+
+Every miss costs a full transfer and a rotation cycle. 8031 tag-contradiction
+rejections exist across 369 tracks (~22 per track) since 2026-08-02.
+
+The artist is usually right there in the remote path
+(`…\David Bowie - 1971 - Hunky Dory\01 - Changes.flac`), so `rankResults`
+should be able to veto these before downloading.
+
+## Work
+
+- [ ] `mise run matcher:eval` before (needs bg80 so the corpus covers this).
+- [ ] In `rankResults` for `title-only` results: derive the artist from the
+      path (folder segments, `Artist - Title` filename) and veto/penalise
+      candidates whose path-artist contradicts the expected artist, the way
+      validation does with tags. Keep "unknown artist" candidates (path has
+      no artist) eligible, but rank them below any artist-confirmed candidate.
+- [ ] Tests: wrong-artist path vetoed, alias/featuring artist kept,
+      artist-less path kept, `full`-strategy behaviour unchanged.
+- [ ] `docs/matching-changelog.md` entry + eval delta after.
