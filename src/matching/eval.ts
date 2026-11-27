@@ -18,7 +18,7 @@
 import type { TrackInfo, MatchBreakdown } from "../types/common.js";
 import { FuzzyMatchStrategy } from "./fuzzy.js";
 import type { MatchContext } from "./types.js";
-import { trackInfoCandidatesFromFilename } from "./filename-candidates.js";
+import { rankPathCandidates } from "./filename-candidates.js";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -171,17 +171,9 @@ export function evalCorpus(labels: EvalLabel[], options: EvalOptions = {}): Eval
     // path-derived candidate, best wins — and ranking accepts ANY surviving
     // candidate, so the acceptance threshold is 0.
     const rankingPath = context === "soulseek" ? parseRankingPath(label.candidate) : null;
-    const scored = rankingPath
-      ? trackInfoCandidatesFromFilename(rankingPath).map((c) => ({
-          ...c,
-          durationMs: candidate.durationMs,
-        }))
-      : [candidate];
-
-    const results = strategy
-      .match(expected, scored)
-      .slice()
-      .sort((a, b) => b.score - a.score);
+    const results = rankingPath
+      ? rankPathCandidates(strategy, expected, rankingPath, candidate.durationMs)
+      : strategy.match(expected, [candidate]).slice().sort((x, y) => y.score - x.score);
     const score = results.length > 0 ? results[0].score : 0;
     const breakdown = results.length > 0 ? results[0].breakdown : undefined;
 
@@ -199,7 +191,8 @@ export function evalCorpus(labels: EvalLabel[], options: EvalOptions = {}): Eval
         candidate,
       });
     } else {
-      const bad = score < review;
+      // Ranking labels: a good file regresses when ranking no longer keeps it.
+      const bad = rankingPath ? score <= 0 : score < review;
       outcomes.push({
         id: label.id,
         label: label.label,

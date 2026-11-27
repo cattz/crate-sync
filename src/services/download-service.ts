@@ -26,6 +26,7 @@ import { normalizeArtist, artistTokens } from "../matching/normalize.js";
 import {
   trackInfoCandidatesFromFilename,
   trackInfoFromFilename,
+  rankPathCandidates,
 } from "../matching/filename-candidates.js";
 import { createLogger } from "../utils/logger.js";
 import { generateSearchQueries, type QueryStrategy } from "../search/query-builder.js";
@@ -308,18 +309,15 @@ export class DownloadService {
     let artistRejected = 0;
 
     for (const file of bitrateFiltered) {
-      // Build candidates from the basename AND parent directories (album
+      // Score candidates from the basename AND parent directories (album
       // rips carry the artist in the path, not the filename) — best wins.
-      const candidates = trackInfoCandidatesFromFilename(file.filename);
-
-      // Pass duration info from soulseek file metadata if available
-      if (file.length != null) {
-        for (const candidate of candidates) {
-          candidate.durationMs = file.length * 1000;
-        }
-      }
-
-      const matches = this.matcher.match(expected, candidates);
+      // Artist-unknown candidates need the artist somewhere in the path (bg79).
+      const matches = rankPathCandidates(
+        this.matcher,
+        expected,
+        file.filename,
+        file.length != null ? file.length * 1000 : undefined,
+      );
       if (matches.length > 0) {
         ranked.push({ file, score: matches[0].score });
       } else {

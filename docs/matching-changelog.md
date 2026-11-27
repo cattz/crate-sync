@@ -19,6 +19,45 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-11-27 — Artist-unknown candidates need artist evidence in the path (bg79)
+
+- **Change**: new `rankPathCandidates()` in `src/matching/filename-candidates.ts`,
+  used by `DownloadService.rankResults` and the eval replay. A path-derived
+  candidate scored as artist-UNKNOWN (basename has no artist, e.g.
+  `01 - Changes.flac`) now only survives when the remote path mentions the
+  expected artist somewhere (`pathHasArtistEvidence`: any collaborator,
+  whole-name match on word boundaries, `@@share` prefix ignored). Artist-known
+  candidates are unaffected. `labels:backfill` also emits `confirmed_good`
+  search-time labels from soulseek downloads that passed verification, and the
+  eval counts a ranking label as regressed when no candidate survives.
+- **Motivation**: after the 2026-11-27 outage almost every completed download
+  was a same-titled song by another artist (SAARLOOS "Changes" → Bowie's,
+  Million Miles "Honey" → Coelho's). The `title-only` search fallback returns
+  those files, the folder-artist candidates are gate-rejected, but the
+  artist-less fallback candidate passed at 0.5 artist score. 8354 of 8399
+  tag-contradiction rejections replayed as still accepted that way, ~22 wasted
+  downloads per affected track. An "artist title" query can only return paths
+  containing the artist words, so requiring evidence costs those nothing.
+- **Eval delta** (same corpus, veto off → on): false positives 15255 —
+  fooled 11825 → 3347 (fixed 3430 → 11908). Search-time labels alone: fooled
+  9228 → 746. Confirmed good 943 — regressed 5 → 14: the 9 new ones are
+  verified soulseek downloads (of 882) whose path has no artist at all
+  (compilation rips, e.g. `Various Artists - Future Nu Disco Classics…\10 - Une
+  Touche De Funk.mp3`, or non-Latin artist spellings).
+- **Expected**: far fewer download→reject→rotate cycles; tracks only available
+  as artist-less compilation rips go to the wishlist instead of downloading.
+- **Known gaps**: (1) ~1% of historically good sources are now skipped; a
+  duration-corroborated exception could win them back but can't be measured
+  yet (labels carry no slskd `length`). (2) 402 search-time labels are still
+  accepted as `string-collision`: a folder name weakly similar to the artist
+  clears the 0.3 artist gate (e.g. folder `Various` vs `SAARLOOS` = 0.5).
+  (3) Takes effect on the next server restart.
+- **Observed**: _pending — watch the tag-contradiction rejection rate after
+  restart._
+- **Status**: active
+
+---
+
 ## 2026-11-27 — Eval corpus gains the search-time ranking view (bg80)
 
 - **Change**: corpus/harness only — no matcher behavior change.
@@ -51,7 +90,7 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
   has no slskd `length` for tag/score labels (duration scored as unknown),
   and uses preset soulseek weights rather than configured ones. The vitest
   fixture was not re-exported (it would grow ~5×).
-- **Observed**: _pending — fill in when bg79 lands._
+- **Observed**: bg79 landed the same day using this corpus as its target; see the entry above.
 - **Status**: active
 
 ---

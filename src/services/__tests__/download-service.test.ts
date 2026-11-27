@@ -1686,10 +1686,23 @@ describe("DownloadService", () => {
       expect(diagnostics).toContain("rejected by artist mismatch");
     });
 
-    it("ranks flat files with no artist anywhere at reduced (uncertain) score", () => {
+    it("rejects flat files with no artist anywhere in the path (bg79)", () => {
       const service = makeService();
       const file = makeFile({
         filename: "@@user1\\01 One More Time.flac",
+      });
+
+      const { ranked } = service.rankResults([file], albumRipTrack, "track-1");
+
+      // No artist evidence at all: this is what a title-only search returns
+      // for same-titled songs by other artists.
+      expect(ranked.length).toBe(0);
+    });
+
+    it("ranks artist-unknown files at reduced score when the path mentions the artist", () => {
+      const service = makeService();
+      const file = makeFile({
+        filename: `@@user1\\Mixes ${albumRipTrack.artist} and others\\CD1\\01 One More Time.flac`,
       });
 
       const { ranked } = service.rankResults([file], albumRipTrack, "track-1");

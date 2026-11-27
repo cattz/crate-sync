@@ -181,12 +181,38 @@ describe("evalCorpus search-time ranking replay (bg80)", () => {
     candidate: JSON.stringify(candidate),
   });
 
-  it("scores the path, not the tag identity: an artist-less path still fools ranking", () => {
+  it("scores the path, not the tag identity: an artist-unknown file in a folder mentioning the artist still fools ranking", () => {
+    const report = evalCorpus([
+      label("evidence", {
+        title: "Changes",
+        artist: "David Bowie",
+        path: "@@x\\Covers of Saarloos\\CD1\\01 - Changes.flac",
+      }),
+    ]);
+    expect(report.falsePositives.fooled.map((o) => o.id)).toEqual(["evidence"]);
+    expect(report.falsePositives.fooled[0].threshold).toBe(0);
+  });
+
+  it("counts an artist-less path with no artist evidence as fixed (bg79)", () => {
     const report = evalCorpus([
       label("artistless", { title: "Changes", artist: "David Bowie", path: "@@x\\Music\\01 - Changes.flac" }),
     ]);
-    expect(report.falsePositives.fooled.map((o) => o.id)).toEqual(["artistless"]);
-    expect(report.falsePositives.fooled[0].threshold).toBe(0);
+    expect(report.falsePositives.fixed).toBe(1);
+  });
+
+  it("flags a verified-good file ranking would no longer keep as regressed", () => {
+    const good = (id: string, path: string) => ({
+      id,
+      label: "confirmed_good" as const,
+      context: "soulseek",
+      expected,
+      candidate: JSON.stringify({ title: "Changes", artist: "SAARLOOS", path }),
+    });
+    const report = evalCorpus([
+      good("kept", "Music\\SAARLOOS\\Album\\01 - Changes.flac"),
+      good("lost", "Music\\Compilation 2020\\01 - Changes.flac"),
+    ]);
+    expect(report.confirmedGood.regressed.map((o) => o.id)).toEqual(["lost"]);
   });
 
   it("counts a path whose every candidate names a different artist as fixed", () => {

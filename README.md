@@ -205,7 +205,8 @@ Every review decision (confirm/reject) is recorded as a labeled example in the `
 # pull in new rejections). Each rejection yields up to two views:
 #   post-download: the tag identity validation judged
 #   soulseek:      the remote path search-time ranking picked (replayed through
-#                  the same filename parser, so "fooled" = ranking would still pick it)
+#                  the same filename parser, so "fooled" = ranking would still pick it);
+#                  verified downloads become known-good labels for the same view
 mise run labels:backfill
 
 # Replay the corpus through the current matcher:

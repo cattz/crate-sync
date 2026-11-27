@@ -4,7 +4,9 @@
  * scores, and what the eval harness replays for `soulseek`-context labels.
  */
 import { extname, basename } from "node:path";
-import type { TrackInfo } from "../types/common.js";
+import type { TrackInfo, MatchResult } from "../types/common.js";
+import type { MatchStrategy } from "./types.js";
+import { normalizeArtist, artistTokens } from "./normalize.js";
 
 /**
  * Split a Soulseek remote path into segments. Remote paths use backslashes
@@ -119,4 +121,50 @@ export function trackInfoFromFilename(filename: string): TrackInfo {
   return (
     trackInfoCandidatesFromFilename(filename)[0] ?? { title: filename, artist: "" }
   );
+}
+
+/** Normalize a remote path into a space-padded word string for token lookup. */
+function normalizePathForEvidence(path: string): string {
+  const spaced = path.replace(/^@@[^\\/]+[\\/]/, "").replace(/[\\/_.,;()[\]{}\-–—]+/g, " ");
+  return ` ${normalizeArtist(spaced).replace(/\s+/g, " ").trim()} `;
+}
+
+/**
+ * Whether the remote path mentions the expected artist anywhere (any
+ * collaborator, whole-name match on word boundaries). An unknown expected
+ * artist counts as evidence — there is nothing to contradict.
+ */
+export function pathHasArtistEvidence(path: string, expectedArtist: string): boolean {
+  const tokens = artistTokens(expectedArtist);
+  if (tokens.length === 0) return true;
+  const haystack = normalizePathForEvidence(path);
+  return tokens.some((t) => haystack.includes(` ${t.replace(/\s+/g, " ").trim()} `));
+}
+
+/**
+ * Search-time ranking of one Soulseek file (bg79): score every path-derived
+ * candidate, best first. An artist-UNKNOWN candidate ("01 - Title.flac" with
+ * no usable artist in the basename or folders) only survives when the path
+ * mentions the expected artist somewhere. Results of an "artist title" query
+ * always do; results of the title-only fallback usually don't, and those are
+ * same-titled songs by other artists.
+ *
+ * Shared by DownloadService.rankResults and the eval harness so the eval
+ * replays exactly what production ranks.
+ */
+export function rankPathCandidates(
+  matcher: MatchStrategy,
+  expected: TrackInfo,
+  path: string,
+  durationMs?: number,
+): MatchResult[] {
+  const candidates = trackInfoCandidatesFromFilename(path);
+  if (durationMs != null) {
+    for (const candidate of candidates) candidate.durationMs = durationMs;
+  }
+  const evidence = pathHasArtistEvidence(path, expected.artist);
+  return matcher
+    .match(expected, candidates)
+    .filter((m) => evidence || !m.breakdown?.artistUnknown)
+    .sort((a, b) => b.score - a.score);
 }

@@ -106,8 +106,56 @@ for (const row of rows) {
   }
 }
 
+// Positive side of the search-time view (bg79): soulseek downloads that passed
+// verification are files ranking was RIGHT to pick. Without them the eval
+// can't see a ranking change that starts rejecting good sources.
+let insertedGood = 0;
+const good = db
+  .select()
+  .from(schema.downloads)
+  .where(
+    and(
+      eq(schema.downloads.status, "done"),
+      eq(schema.downloads.sourceId, "soulseek"),
+      eq(schema.downloads.verifyStatus, "passed"),
+    ),
+  )
+  .all();
+for (const d of good) {
+  const key = d.sourceKey ?? "";
+  const path = key.includes(":") ? key.slice(key.indexOf(":") + 1) : "";
+  const track = d.trackId
+    ? db.select().from(schema.tracks).where(eq(schema.tracks.id, d.trackId)).get()
+    : undefined;
+  if (!path || !track) continue;
+  db.insert(schema.matchLabels)
+    .values({
+      label: "confirmed_good",
+      context: "soulseek",
+      trackId: track.id,
+      expected: JSON.stringify({
+        title: track.title,
+        artist: track.artist,
+        album: track.album ?? undefined,
+        durationMs: track.durationMs,
+        isrc: track.isrc ?? undefined,
+      }),
+      candidate: JSON.stringify({
+        title: track.title,
+        artist: track.artist,
+        path,
+        reasonKind: `verified-${d.verifyMethod ?? "unknown"}`,
+      }),
+      source: "backfill",
+      downloadId: d.id,
+      createdAt: d.completedAt ?? d.createdAt,
+    })
+    .run();
+  insertedGood++;
+}
+
 console.log(
-  `Backfill complete: ${inserted} post-download + ${insertedRanking} search-time (soulseek) labels inserted ` +
+  `Backfill complete: ${inserted} post-download + ${insertedRanking} search-time (soulseek) labels + ${insertedGood} verified-good search-time labels inserted ` +
     `(${deleted} prior backfill labels replaced), ${skipped} rejection rows skipped as unparseable/orphaned, ` +
     `${rows.length} permanent rejections scanned. Search-time labels by reason: ${JSON.stringify(byKind)}.`,
 );
