@@ -1,3 +1,4 @@
+import { isPlaceholderArtist } from "../matching/tag-candidates.js";
 import {
   mkdirSync,
   renameSync,
@@ -136,15 +137,6 @@ export { trackInfoCandidatesFromFilename };
 function getExtension(filename: string): string {
   const ext = extname(filename).toLowerCase();
   return ext.startsWith(".") ? ext.slice(1) : ext;
-}
-
-/**
- * Compilation/placeholder artist tags that don't name a real, single artist —
- * excluded from the tag-contradiction veto (they're not evidence of a
- * *different* artist, just an absent one).
- */
-function isPlaceholderArtist(artist: string): boolean {
-  return /^\s*(various(\s+artists?)?|va|v\/a|unknown|no artist|n\/a|compilation)\s*$/i.test(artist);
 }
 
 /**

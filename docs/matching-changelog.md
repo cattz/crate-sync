@@ -19,6 +19,30 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-11-27 — Re-read placeholder-artist tags as "Artist - Title" (bg82)
+
+- **Change**: new `src/matching/tag-candidates.ts`. When a candidate's artist
+  is empty or a compilation placeholder (`isPlaceholderArtist`, moved here from
+  download-service and extended: `(Unknown)`, `Unknown Artist`, `Intérprete
+  desconocido`, `Nuevo intérprete (N)`), `placeholderInterpretations` parses
+  the title (`06 - Wham - Wake Me Up….mp3`, `Nirvana - 04 - Rape me`) into
+  artist + title, dropping track numbers and audio extensions.
+  `FuzzyMatchStrategy.match` scores the parsed reading next to the tag as-is,
+  keeps the best, reports it against the original candidate and marks
+  `breakdown.interpretation = "parsed-title"`. Applies to every context.
+- **Motivation**: 60 of the 96 good matches the matcher lost on the Vado
+  legacy-tag corpus (bg87) had the real artist inside the title.
+- **Expected**: Vado corpus recovers most of those 60; no change on the DB
+  corpus, whose candidates are Soulseek paths (already parsed) and clean tags.
+- **Observed (eval)**: Vado fixture: good kept 551 → 596 of 647, false
+  positives fooled 8 → 8, newly bad 0. DB corpus (16402 labels): identical
+  (good 929/943, fooled 3347/15255); 7 fooled labels re-attributed from
+  unknown-artist to string-collision. Not recovered: playlist names used as
+  artist (`JMFH | Just Jack - …`), which are not generic placeholders.
+- **Status**: active.
+
+---
+
 ## 2026-11-27 — Artist-unknown candidates need artist evidence in the path (bg79)
 
 - **Change**: new `rankPathCandidates()` in `src/matching/filename-candidates.ts`,

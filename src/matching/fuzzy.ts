@@ -1,4 +1,5 @@
 import type { TrackInfo, MatchResult, TitleFallback } from "../types/common.js";
+import { placeholderInterpretations } from "./tag-candidates.js";
 import type {
   MatchStrategy,
   FuzzyMatchConfig,
@@ -198,6 +199,32 @@ export class FuzzyMatchStrategy implements MatchStrategy {
   }
 
   match(source: TrackInfo, candidates: TrackInfo[]): MatchResult[] {
+    // bg82: a candidate whose artist is a placeholder/empty may carry
+    // "Artist - Title" in its title; score those readings too, keep the best,
+    // and report it against the ORIGINAL candidate.
+    const plain: TrackInfo[] = [];
+    const results: MatchResult[] = [];
+    const reread: [TrackInfo, TrackInfo[]][] = [];
+    for (const c of candidates) {
+      const alts = placeholderInterpretations(c);
+      if (alts.length) reread.push([c, alts]);
+      else plain.push(c);
+    }
+    results.push(...this.matchPlain(source, plain));
+    for (const [c, alts] of reread) {
+      const best = this.matchPlain(source, [c, ...alts])[0];
+      if (!best) continue;
+      results.push(
+        best.candidate === c
+          ? best
+          : { ...best, candidate: c, breakdown: best.breakdown && { ...best.breakdown, interpretation: "parsed-title" } },
+      );
+    }
+    results.sort((a, b) => b.score - a.score);
+    return results;
+  }
+
+  private matchPlain(source: TrackInfo, candidates: TrackInfo[]): MatchResult[] {
     const results: MatchResult[] = [];
 
     const srcTitle = normalizeBase(source.title);

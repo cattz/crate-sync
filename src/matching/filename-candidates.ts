@@ -27,7 +27,7 @@ function splitRemotePath(filename: string): string[] {
  * leading zero ("01 One More Time"), so numeric artists survive
  * ("50 Cent - In Da Club", "2 Chainz").
  */
-function stripTrackNumber(base: string): string {
+export function stripTrackNumber(base: string): string {
   const punctuated = base.replace(/^\d{1,3}\s*[-._]+\s*/, "").trim();
   if (punctuated && punctuated !== base) return punctuated;
   const leadingZero = base.replace(/^0\d{1,2}\s+/, "").trim();
