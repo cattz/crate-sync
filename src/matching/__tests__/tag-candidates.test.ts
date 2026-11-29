@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { isPlaceholderArtist, placeholderInterpretations, isSoundalike, swappedInterpretation } from "../tag-candidates.js";
+import {
+  isPlaceholderArtist, placeholderInterpretations, isSoundalike, swappedInterpretation,
+  artistInTitleInterpretations, untruncatedTitle,
+} from "../tag-candidates.js";
 import { FuzzyMatchStrategy } from "../fuzzy.js";
 
 describe("isPlaceholderArtist", () => {
@@ -99,5 +102,54 @@ describe("swapped artist/title (bg83)", () => {
     const tag = { artist: "Charmless", title: "Blur Live At Wembley" };
     const res = strategy.match(blur, [tag]);
     expect(res.every((r) => r.breakdown?.interpretation !== "swapped")).toBe(true);
+  });
+});
+
+describe("library-tag readings (bg89)", () => {
+  const lexicon = new FuzzyMatchStrategy({
+    autoAcceptThreshold: 0.9, reviewThreshold: 0.7, context: "lexicon", artistRejectThreshold: 0.3,
+  });
+  const download = new FuzzyMatchStrategy({
+    autoAcceptThreshold: 0.9, reviewThreshold: 0.7, context: "post-download", artistRejectThreshold: 0.3,
+  });
+
+  it("reads the performer out of the title when the artist field is a playlist name", () => {
+    const tag = { artist: "JMFH", title: "The Wombats - Moving To New York" };
+    const [r] = lexicon.match({ artist: "The Wombats", title: "Moving to New York" }, [tag]);
+    expect(r?.breakdown?.interpretation).toBe("artist-in-title");
+    expect(r.score).toBeGreaterThanOrEqual(0.7);
+  });
+
+  it("handles the artist repeated with a glued dash and junk suffixes", () => {
+    expect(artistInTitleInterpretations({ artist: "EL HOMBRE BURBUJA", title: "El Hombre Burbuja-kill the mos" }))
+      .toContainEqual({ artist: "EL HOMBRE BURBUJA", title: "kill the mos" });
+    expect(artistInTitleInterpretations({ artist: "22-20s", title: "Such A Fool-easymp3s" }))
+      .toEqual([{ artist: "22-20s", title: "Such A Fool" }]);
+  });
+
+  it("rejects a title that names a different artist", () => {
+    const tag = { artist: "JMFH", title: "Duran Duran - Wild Boys" };
+    expect(lexicon.match({ artist: "The Wombats", title: "Moving to New York" }, [tag])).toEqual([]);
+  });
+
+  it("undoes ID3v1 truncation only for 29-30 char fields that prefix the source title", () => {
+    expect(untruncatedTitle("sigue sigue sputnik - rockit m", "rockit m", "Rockit Miss USA")).toBe("Rockit Miss USA");
+    expect(untruncatedTitle("Pain", "Pain", "Paint the Moon")).toBeNull();
+    const tag = { artist: "Sigue Sigue Sputnik", title: "sigue sigue sputnik - rockit m" };
+    const [r] = lexicon.match({ artist: "Sigue Sigue Sputnik", title: "Rockit Miss USA" }, [tag]);
+    expect(r.score).toBeGreaterThanOrEqual(0.7);
+  });
+
+  it("stays off outside Lexicon matching", () => {
+    const tag = { artist: "JMFH", title: "The Wombats - Moving To New York" };
+    expect(download.match({ artist: "The Wombats", title: "Moving to New York" }, [tag])).toEqual([]);
+  });
+
+  it("prefers the studio cut over a near-tied live one", () => {
+    const live = { artist: "Josh Rouse", title: "It's The Nighttime", album: "Austin City Limits Festival" };
+    const studio = { artist: "Josh Rouse", title: "It's the Night Time", album: "Nashville" };
+    const src = { artist: "Josh Rouse", title: "It's The Nighttime" };
+    const [first] = lexicon.match(src, [live, studio]);
+    expect(first.candidate).toBe(studio);
   });
 });

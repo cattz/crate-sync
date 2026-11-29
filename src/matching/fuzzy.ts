@@ -4,9 +4,15 @@ import {
   isSoundalike,
   swappedInterpretation,
   SWAP_MIN_SUBSCORE,
+  artistInTitleInterpretations,
+  ARTIST_IN_TITLE_MIN_ARTIST,
+  untruncatedTitle,
 } from "./tag-candidates.js";
 
 type Interpretation = NonNullable<MatchBreakdown["interpretation"]>;
+
+const LIVE_ORDER_PENALTY = 0.03;
+const LIVE_RE = /\blive\b|\bunplugged\b|\bin concert\b|\bcity limits\b|\bpeel session\b/i;
 import type {
   MatchStrategy,
   FuzzyMatchConfig,
@@ -211,23 +217,40 @@ export class FuzzyMatchStrategy implements MatchStrategy {
     // - bg82 "parsed-title": placeholder/empty artist, "Artist - Title" in title
     // - bg83 "swapped": artist and title fields inverted; only counts when both
     //   sub-scores clear SWAP_MIN_SUBSCORE
+    // - bg89 "artist-in-title" / "truncated": real artist field but performer in
+    //   the title, or ID3v1-cut title; only counts with a strong artist score
     const plain: TrackInfo[] = [];
     const results: MatchResult[] = [];
     const reread: [TrackInfo, Map<TrackInfo, Interpretation>][] = [];
     for (const c of candidates) {
       const alts = new Map<TrackInfo, Interpretation>();
       for (const a of placeholderInterpretations(c)) alts.set(a, "parsed-title");
+      // bg89 readings are for library tags (Lexicon) only: post-download
+      // validation has durations to decide, Soulseek paths are parsed upstream,
+      // and there they re-admitted a known false positive (mixed-compilation cut).
+      const libraryTags = this.config.context === "lexicon";
+      if (libraryTags) for (const a of artistInTitleInterpretations(c)) alts.set(a, "artist-in-title");
       const sw = swappedInterpretation(source, c);
       if (sw) alts.set(sw, "swapped");
+      // bg89: ID3v1-truncated title, on the tag as-is or on any reading of it
+      if (libraryTags) {
+        for (const [a, kind] of [[c, undefined], ...alts] as [TrackInfo, Interpretation | undefined][]) {
+          const full = untruncatedTitle(c.title, a.title, source.title);
+          if (full) alts.set({ ...a, title: full }, kind === "swapped" ? "swapped" : "truncated");
+        }
+      }
       if (alts.size) reread.push([c, alts]);
       else plain.push(c);
     }
     results.push(...this.matchPlain(source, plain));
     for (const [c, alts] of reread) {
       const best = this.matchPlain(source, [c, ...alts.keys()]).find((r) => {
-        if (alts.get(r.candidate) !== "swapped") return true;
+        const kind = alts.get(r.candidate);
         const b = r.breakdown;
-        return b != null && b.title >= SWAP_MIN_SUBSCORE && b.artist >= SWAP_MIN_SUBSCORE;
+        if (kind === "swapped") return b != null && b.title >= SWAP_MIN_SUBSCORE && b.artist >= SWAP_MIN_SUBSCORE;
+        if (kind === "artist-in-title" || kind === "truncated")
+          return b != null && b.artist >= ARTIST_IN_TITLE_MIN_ARTIST;
+        return true;
       });
       if (!best) continue;
       const kind = alts.get(best.candidate);
@@ -237,7 +260,14 @@ export class FuzzyMatchStrategy implements MatchStrategy {
           : { ...best, candidate: c, breakdown: best.breakdown && { ...best.breakdown, interpretation: kind } },
       );
     }
-    results.sort((a, b) => b.score - a.score);
+    // bg89 near-tie: prefer the studio cut unless the source asks for a live
+    // one. Ordering only (scores and thresholds untouched): a live candidate
+    // sorts as if LIVE_ORDER_PENALTY lower, so "It's The Nighttime" (ACL live,
+    // exact title, 1.00) no longer beats "It's the Night Time" (studio, 0.98).
+    const srcLive = LIVE_RE.test(`${source.title} ${source.album ?? ""}`);
+    const orderKey = (r: MatchResult) =>
+      r.score - (!srcLive && LIVE_RE.test(`${r.candidate.title} ${r.candidate.album ?? ""}`) ? LIVE_ORDER_PENALTY : 0);
+    results.sort((a, b) => orderKey(b) - orderKey(a));
     return results;
   }
 

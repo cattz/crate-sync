@@ -19,7 +19,7 @@ import { stripTrackNumber } from "./filename-candidates.js";
 import { normalizeBase, STOPWORDS } from "./normalize.js";
 
 const PLACEHOLDER_ARTIST_RE =
-  /^\s*(various(\s+artists?)?|va|v\.?\/?a\.?|\(?unknown(\s+artist)?\)?|no artist|n\/a|compilation|int[ée]rprete desconocido|nuevo int[ée]rprete(\s*\(\d+\))?|artista desconocido)\s*$/i;
+  /^\s*(various(\s+artists?)?|va|v\.?\/?a\.?|\(?unknown(\s+artist)?\)?|no artist|n\/a|compilation|int.?.?rprete desconocido|nuevo int.?.?rprete(\s*\(\d+\))?|artista desconocido)\s*$/i;
 
 /** Compilation/placeholder artist tag: names no real, single artist. */
 export function isPlaceholderArtist(artist: string): boolean {
@@ -27,20 +27,71 @@ export function isPlaceholderArtist(artist: string): boolean {
 }
 
 const AUDIO_EXT_RE = /\.(mp3|flac|wav|m4a|aiff?|ogg|wma)$/i;
+// Download-site / ripper suffixes glued to old tags: "Such A Fool-easymp3s", "Lounger-Uf"
+const JUNK_SUFFIX_RE = /[-_ ]+(easymp3s|uf)$/i;
+
+function cleanTitleField(title: string): string {
+  return title.replace(AUDIO_EXT_RE, "").trim().replace(JUNK_SUFFIX_RE, "").trim();
+}
+
+/** "A - B", "A -B", "A- B": a dash with whitespace on at least one side. */
+const DASH_SPLIT_RE = /\s+-\s*|\s*-\s+/;
+
+function splitArtistTitle(title: string): [string, string] | null {
+  const parts = stripTrackNumber(cleanTitleField(title))
+    .split(DASH_SPLIT_RE)
+    .map((p) => p.trim())
+    .filter((p) => p && !/^\d{1,3}$/.test(p));
+  if (parts.length < 2) return null;
+  return [parts[0], stripTrackNumber(parts.slice(1).join(" - "))];
+}
 
 export function placeholderInterpretations(track: TrackInfo): TrackInfo[] {
   const artist = (track.artist ?? "").trim();
   if (artist && !isPlaceholderArtist(artist)) return [];
+  const split = splitArtistTitle(track.title);
+  return split ? [{ ...track, artist: split[0], title: split[1] }] : [];
+}
 
-  const title = stripTrackNumber(track.title.replace(AUDIO_EXT_RE, "").trim());
-  // "Artist - 04 - Title" / "06 - Artist - Title": drop bare track-number parts
-  const parts = title
-    .split(/\s+-\s+/)
-    .map((p) => p.trim())
-    .filter((p) => p && !/^\d{1,3}$/.test(p));
-  if (parts.length < 2) return [];
+/**
+ * bg89: a REAL artist field that is not the performer — a playlist or compiler
+ * name ("JMFH", "David Holmes", "NOW 1995") — or that repeats inside the title
+ * ("Depeche Mode | Depeche Mode - 69 - Just Can't", "El Hombre Burbuja |
+ * El Hombre Burbuja-kill the mos"). Read "Artist - Title" out of the title.
+ * FuzzyMatchStrategy only keeps this reading when its ARTIST sub-score is
+ * strong (ARTIST_IN_TITLE_MIN_ARTIST): the title must name the right artist.
+ */
+export const ARTIST_IN_TITLE_MIN_ARTIST = 0.85;
 
-  return [{ ...track, artist: parts[0], title: stripTrackNumber(parts.slice(1).join(" - ")) }];
+export function artistInTitleInterpretations(track: TrackInfo): TrackInfo[] {
+  const artist = (track.artist ?? "").trim();
+  if (!artist || isPlaceholderArtist(artist)) return []; // bg82 covers those
+  const out: TrackInfo[] = [];
+  const split = splitArtistTitle(track.title);
+  if (split) out.push({ ...track, artist: split[0], title: split[1] });
+  // Glued dash right after the repeated artist: "El Hombre Burbuja-kill the mos"
+  const t = cleanTitleField(track.title);
+  const glued = t.length > artist.length + 1 && t.slice(0, artist.length).toLowerCase() === artist.toLowerCase() &&
+    t[artist.length] === "-";
+  if (glued) out.push({ ...track, artist, title: t.slice(artist.length + 1).trim() });
+  const cleaned = cleanTitleField(track.title);
+  if (!out.length && cleaned !== track.title.trim()) out.push({ ...track, title: cleaned });
+  return out;
+}
+
+/**
+ * ID3v1 tags cap the title at 30 bytes, so old files carry "rockit m" for
+ * "Rockit Miss USA". When the RAW tag title is 29–30 chars and the reading's
+ * title is a prefix (≥ 4 chars) of the source title, return the source title:
+ * the matcher then decides on the artist. bg89.
+ */
+export function untruncatedTitle(rawTitle: string, readTitle: string, sourceTitle: string): string | null {
+  const len = rawTitle.length;
+  if (len < 29 || len > 30) return null;
+  const read = normalizeBase(readTitle);
+  const full = normalizeBase(sourceTitle);
+  if (read.length < 4 || read.length >= full.length || !full.startsWith(read)) return null;
+  return sourceTitle;
 }
 
 /**

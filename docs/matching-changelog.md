@@ -19,6 +19,36 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-11-29 — Library-tag readings: artist in title, ID3v1 truncation, studio over live (bg89)
+
+- **Change** (`src/matching/tag-candidates.ts`, `fuzzy.ts`):
+  - `artistInTitleInterpretations`: when a real artist field is not the
+    performer (playlist/compiler name: `JMFH`, `David Holmes`, `NOW 1995`) or
+    repeats in the title (`Depeche Mode | Depeche Mode - 69 - Just Can't`,
+    glued `El Hombre Burbuja-kill the mos`), read "Artist - Title" from the
+    title; also strips `-easymp3s` / `-Uf` / `.mp3`. Counts only with artist
+    sub-score ≥ 0.85.
+  - `untruncatedTitle`: a 29–30 char raw title whose reading is a prefix of the
+    source title (`rockit m` → "Rockit Miss USA") is read as the full title;
+    same artist ≥ 0.85 gate.
+  - Both are **Lexicon context only**.
+  - Ordering near-tie: a live candidate (live/unplugged/city limits/peel
+    session) sorts 0.03 lower unless the source asks for live. Scores unchanged.
+  - Placeholder regex tolerates a lost accent (`Nuevo int rprete`).
+- **Motivation**: ~23 of the 44 good matches still lost on the Vado corpus;
+  Josh Rouse "It's The Nighttime" picked the ACL live cut (1.00, exact title)
+  over the studio one (0.98).
+- **Expected**: Vado recovers most of those; DB corpus unchanged.
+- **Observed (eval)**: first run applied the readings in every context: DB
+  fooled 3345 → 3346 (Soulwax `Ladytron - Seventeen (Soulwax Remix)` from the
+  mixed *Most Of The Remixes*, a post-download FP only duration separates).
+  Restricted to Lexicon: Vado good 602 → 625 of 646, fooled 5 → 5, newly bad
+  0; DB corpus identical (good 929/943, fooled 3345), newly bad 0. The live
+  near-tie is ordering only and not measured by matcher:eval.
+- **Status**: active.
+
+---
+
 ## 2026-11-29 — Swapped artist/title reading (bg83)
 
 - **Change**: `swappedInterpretation()` in `src/matching/tag-candidates.ts`;

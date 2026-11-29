@@ -24,8 +24,8 @@ export interface MatchBreakdown {
   titleFallback: TitleFallback;
   artistUnknown: boolean;
   boosted: boolean;
-  /** Set when the score came from a re-reading of the candidate tag (bg82, bg83). */
-  interpretation?: "parsed-title" | "swapped";
+  /** Set when the score came from a re-reading of the candidate tag (bg82, bg83, bg89). */
+  interpretation?: "parsed-title" | "swapped" | "artist-in-title" | "truncated";
 }
 
 export interface MatchResult {
