@@ -16,6 +16,7 @@
  */
 import type { TrackInfo } from "../types/common.js";
 import { stripTrackNumber } from "./filename-candidates.js";
+import { normalizeBase, STOPWORDS } from "./normalize.js";
 
 const PLACEHOLDER_ARTIST_RE =
   /^\s*(various(\s+artists?)?|va|v\.?\/?a\.?|\(?unknown(\s+artist)?\)?|no artist|n\/a|compilation|int[ée]rprete desconocido|nuevo int[ée]rprete(\s*\(\d+\))?|artista desconocido)\s*$/i;
@@ -53,4 +54,32 @@ const SOUNDALIKE_RE =
 
 export function isSoundalike(track: TrackInfo): boolean {
   return SOUNDALIKE_RE.test(`${track.artist ?? ""} | ${track.title ?? ""} | ${track.album ?? ""}`);
+}
+
+function contentWords(s: string): Set<string> {
+  return new Set(normalizeBase(s).split(" ").filter((w) => w.length > 1 && !STOPWORDS.has(w)));
+}
+
+function overlaps(a: Set<string>, b: Set<string>): boolean {
+  for (const w of a) if (b.has(w)) return true;
+  return false;
+}
+
+/** Sub-scores a swapped reading must reach on BOTH sides to count (bg83). */
+export const SWAP_MIN_SUBSCORE = 0.85;
+
+/**
+ * Artist/title swapped reading of a badly tagged candidate (bg83):
+ * `Charmless man | Blur` for Blur's "Charmless Man". Only offered when the
+ * candidate's artist shares a word with the source title AND its title shares
+ * a word with the source artist — a cheap pre-filter, so the extra scoring
+ * runs on a handful of candidates, not the whole library.
+ */
+export function swappedInterpretation(source: TrackInfo, candidate: TrackInfo): TrackInfo | null {
+  const artist = (candidate.artist ?? "").trim();
+  const title = (candidate.title ?? "").trim();
+  if (!artist || !title || isPlaceholderArtist(artist)) return null;
+  if (!overlaps(contentWords(artist), contentWords(source.title))) return null;
+  if (!overlaps(contentWords(title), contentWords(source.artist ?? ""))) return null;
+  return { ...candidate, artist: title, title: artist };
 }

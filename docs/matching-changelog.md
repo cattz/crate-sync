@@ -19,6 +19,24 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-11-29 — Swapped artist/title reading (bg83)
+
+- **Change**: `swappedInterpretation()` in `src/matching/tag-candidates.ts`;
+  `FuzzyMatchStrategy.match` scores the inverted reading of a candidate
+  (`Charmless man | Blur`) next to the tag as-is. Pre-filter: the candidate's
+  artist must share a content word with the source title AND its title one with
+  the source artist, so the extra scoring stays rare. A swapped result only
+  counts when title AND artist sub-scores are both ≥ 0.85
+  (`breakdown.interpretation = "swapped"`).
+- **Motivation**: 8 good matches lost on the Vado corpus were inverted tags.
+- **Expected**: those recovered; nothing else moves (the pre-filter and the
+  double 0.85 gate keep it from creating new collisions).
+- **Observed (eval)**: Vado fixture good 595 → 602 of 646, fooled 5 → 5, newly
+  bad 0. DB corpus identical (good 929/943, fooled 3345), newly bad 0.
+- **Status**: active.
+
+---
+
 ## 2026-11-27 — Never offer karaoke/tribute versions for a real recording (bg85)
 
 - **Change**: `isSoundalike()` in `src/matching/tag-candidates.ts` (karaoke, "in

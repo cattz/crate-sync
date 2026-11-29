@@ -1,5 +1,12 @@
-import type { TrackInfo, MatchResult, TitleFallback } from "../types/common.js";
-import { placeholderInterpretations, isSoundalike } from "./tag-candidates.js";
+import type { TrackInfo, MatchResult, TitleFallback, MatchBreakdown } from "../types/common.js";
+import {
+  placeholderInterpretations,
+  isSoundalike,
+  swappedInterpretation,
+  SWAP_MIN_SUBSCORE,
+} from "./tag-candidates.js";
+
+type Interpretation = NonNullable<MatchBreakdown["interpretation"]>;
 import type {
   MatchStrategy,
   FuzzyMatchConfig,
@@ -199,25 +206,35 @@ export class FuzzyMatchStrategy implements MatchStrategy {
   }
 
   match(source: TrackInfo, candidates: TrackInfo[]): MatchResult[] {
-    // bg82: a candidate whose artist is a placeholder/empty may carry
-    // "Artist - Title" in its title; score those readings too, keep the best,
-    // and report it against the ORIGINAL candidate.
+    // Re-readings of a messy candidate tag, scored next to the tag as-is; the
+    // best wins and is reported against the ORIGINAL candidate:
+    // - bg82 "parsed-title": placeholder/empty artist, "Artist - Title" in title
+    // - bg83 "swapped": artist and title fields inverted; only counts when both
+    //   sub-scores clear SWAP_MIN_SUBSCORE
     const plain: TrackInfo[] = [];
     const results: MatchResult[] = [];
-    const reread: [TrackInfo, TrackInfo[]][] = [];
+    const reread: [TrackInfo, Map<TrackInfo, Interpretation>][] = [];
     for (const c of candidates) {
-      const alts = placeholderInterpretations(c);
-      if (alts.length) reread.push([c, alts]);
+      const alts = new Map<TrackInfo, Interpretation>();
+      for (const a of placeholderInterpretations(c)) alts.set(a, "parsed-title");
+      const sw = swappedInterpretation(source, c);
+      if (sw) alts.set(sw, "swapped");
+      if (alts.size) reread.push([c, alts]);
       else plain.push(c);
     }
     results.push(...this.matchPlain(source, plain));
     for (const [c, alts] of reread) {
-      const best = this.matchPlain(source, [c, ...alts])[0];
+      const best = this.matchPlain(source, [c, ...alts.keys()]).find((r) => {
+        if (alts.get(r.candidate) !== "swapped") return true;
+        const b = r.breakdown;
+        return b != null && b.title >= SWAP_MIN_SUBSCORE && b.artist >= SWAP_MIN_SUBSCORE;
+      });
       if (!best) continue;
+      const kind = alts.get(best.candidate);
       results.push(
-        best.candidate === c
+        kind == null
           ? best
-          : { ...best, candidate: c, breakdown: best.breakdown && { ...best.breakdown, interpretation: "parsed-title" } },
+          : { ...best, candidate: c, breakdown: best.breakdown && { ...best.breakdown, interpretation: kind } },
       );
     }
     results.sort((a, b) => b.score - a.score);

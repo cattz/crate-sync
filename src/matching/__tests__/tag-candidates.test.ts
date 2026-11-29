@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { isPlaceholderArtist, placeholderInterpretations, isSoundalike } from "../tag-candidates.js";
+import { isPlaceholderArtist, placeholderInterpretations, isSoundalike, swappedInterpretation } from "../tag-candidates.js";
 import { FuzzyMatchStrategy } from "../fuzzy.js";
 
 describe("isPlaceholderArtist", () => {
@@ -70,5 +70,34 @@ describe("soundalike filter (bg85)", () => {
     const karaoke = { artist: "Reyes De Cancion", title: "Take Your Mama Out (As Made Famous by Scissor Sisters)" };
     expect(isSoundalike(original)).toBe(false);
     expect(strategy.match(karaoke, [{ ...karaoke }])).toHaveLength(1);
+  });
+});
+
+describe("swapped artist/title (bg83)", () => {
+  const strategy = new FuzzyMatchStrategy({
+    autoAcceptThreshold: 0.9, reviewThreshold: 0.7, context: "lexicon", artistRejectThreshold: 0.3,
+  });
+  const blur = { artist: "Blur", title: "Charmless Man" };
+
+  it("offers the swap only when both fields cross over", () => {
+    expect(swappedInterpretation(blur, { artist: "Charmless man", title: "Blur" }))
+      .toEqual({ artist: "Blur", title: "Charmless man" });
+    expect(swappedInterpretation(blur, { artist: "Oasis", title: "Supersonic" })).toBeNull();
+    expect(swappedInterpretation(blur, { artist: "Various", title: "Blur" })).toBeNull();
+  });
+
+  it("matches an inverted tag and marks the reading", () => {
+    const tag = { artist: "Charmless man", title: "Blur" };
+    const [r] = strategy.match(blur, [tag]);
+    expect(r.candidate).toBe(tag);
+    expect(r.score).toBeGreaterThanOrEqual(0.7);
+    expect(r.breakdown?.interpretation).toBe("swapped");
+  });
+
+  it("ignores a swap that only half matches", () => {
+    // artist side crosses over, title side is a different song by the same band
+    const tag = { artist: "Charmless", title: "Blur Live At Wembley" };
+    const res = strategy.match(blur, [tag]);
+    expect(res.every((r) => r.breakdown?.interpretation !== "swapped")).toBe(true);
   });
 });
