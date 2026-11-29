@@ -5,6 +5,7 @@ import { mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as schema from "./schema.js";
+import { setArtistAliases } from "../matching/normalize.js";
 
 const DEFAULT_DB_PATH = "./data/crate-sync.db";
 
@@ -36,6 +37,9 @@ export function getDb(dbPath?: string): ReturnType<typeof drizzle<typeof schema>
   const migrationsFolder = resolve(currentDir, "migrations");
 
   migrate(db, { migrationsFolder });
+
+  // bg84: the matcher's artist alias table lives in the DB
+  setArtistAliases(db.select().from(schema.artistAliases).all());
 
   return db;
 }

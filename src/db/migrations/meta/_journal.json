@@ -148,6 +148,13 @@
       "when": 1785714329350,
       "tag": "0020_flawless_stature",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1795976810813,
+      "tag": "0021_premium_exodus",
+      "breakpoints": true
     }
   ]
 }

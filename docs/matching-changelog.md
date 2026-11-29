@@ -19,6 +19,24 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-11-29 — Artist alias table (bg84)
+
+- **Change**: `artist_aliases` table (migration 0021, seeded with 9 aliases from
+  the Vado legacy tags), loaded by `getDb()` into `setArtistAliases()` in
+  `src/matching/normalize.ts`. `normalizeArtist` rewrites a normalized alias to
+  its canonical name (whole word, so collab credits work); `artistTokens`
+  inherits it. CLI `crate-sync aliases list|add|remove`. matcher-eval reads the
+  DB table in every mode and `--pin` / `--export-fixture` snapshot it as
+  `artistAliases`, which the vitest invariants replay.
+- **Motivation**: Vado corpus losses on renames/abbreviations (`OMD`, `Cansei
+  De Ser Sexy`, `Terence Trent D'Arby`, `A3`, `Carter USM`).
+- **Expected**: those recovered; no other movement.
+- **Observed (eval)**: Vado good 625 → 634 of 646, fooled 5 → 5, newly bad 0.
+  DB corpus fooled 3345 → 3343, good 929/943 unchanged, newly bad 0.
+- **Status**: active.
+
+---
+
 ## 2026-11-29 — Library-tag readings: artist in title, ID3v1 truncation, studio over live (bg89)
 
 - **Change** (`src/matching/tag-candidates.ts`, `fuzzy.ts`):

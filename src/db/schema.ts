@@ -164,6 +164,22 @@ export const matchLabels = sqliteTable("match_labels", {
 });
 
 // ---------------------------------------------------------------------------
+// artist_aliases — renames/abbreviations the matcher treats as one artist (bg84)
+//
+// Loaded into src/matching/normalize.ts by getDb(); edit with
+// `crate-sync aliases add|remove|list`.
+// ---------------------------------------------------------------------------
+export const artistAliases = sqliteTable("artist_aliases", {
+  id,
+  /** Name as found in tags ("OMD", "Cansei De Ser Sexy"). Unique. */
+  alias: text("alias").notNull().unique(),
+  /** Name the matcher should treat it as ("Orchestral Manoeuvres In The Dark"). */
+  canonical: text("canonical").notNull(),
+  note: text("note"),
+  createdAt,
+});
+
+// ---------------------------------------------------------------------------
 // downloads
 // ---------------------------------------------------------------------------
 export const downloads = sqliteTable("downloads", {
@@ -309,6 +325,7 @@ export type Match = InferSelectModel<typeof matches>;
 export type NewMatch = InferInsertModel<typeof matches>;
 
 export type MatchLabel = InferSelectModel<typeof matchLabels>;
+export type ArtistAliasRow = InferSelectModel<typeof artistAliases>;
 export type NewMatchLabel = InferInsertModel<typeof matchLabels>;
 
 export type Download = InferSelectModel<typeof downloads>;

@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { evalCorpus, type EvalLabel } from "../eval.js";
+import { setArtistAliases, type ArtistAlias } from "../normalize.js";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const FIXTURE = resolve(currentDir, "fixtures/labels.json");
@@ -104,6 +105,8 @@ interface Fixture {
   labels: EvalLabel[];
   pinnedFalsePositiveIds: string[];
   pinnedConfirmedGoodIds: string[];
+  /** Alias table in force when the pins were taken (bg84). */
+  artistAliases?: ArtistAlias[];
 }
 
 for (const [name, path] of [["labels.json", FIXTURE], ["vado-labels.json", VADO_FIXTURE]] as const) {
@@ -111,7 +114,9 @@ describe.skipIf(!existsSync(path))(`matcher eval fixture invariants (${name})`, 
   const fixture: Fixture = existsSync(path)
     ? JSON.parse(readFileSync(path, "utf8"))
     : { labels: [], pinnedFalsePositiveIds: [], pinnedConfirmedGoodIds: [] };
+  setArtistAliases(fixture.artistAliases ?? []);
   const report = evalCorpus(fixture.labels);
+  setArtistAliases([]);
   const outcomeById = new Map(report.outcomes.map((o) => [o.id, o]));
 
   it("pinned false positives stay rejected by the current matcher", () => {

@@ -15,12 +15,15 @@
  *   pnpm exec tsx scripts/matcher-eval.ts --fixture <file.json> [--pin]
  *     Eval a standalone fixture (e.g. fixtures/vado-labels.json, bg87) instead of the DB;
  *     --pin rewrites that fixture's pinned ids to the labels that are healthy now.
+ *   Artist aliases (bg84) always come from the DB's artist_aliases table; fixture
+ *   writes snapshot them as `artistAliases` so the vitest invariants replay the same table.
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { resolve, dirname, basename } from "node:path";
 import { getDb } from "../src/db/client.js";
 import * as schema from "../src/db/schema.js";
 import { evalCorpus, type EvalLabel } from "../src/matching/eval.js";
+import { getArtistAliases } from "../src/matching/normalize.js";
 
 const fixtureArgIdx = process.argv.indexOf("--fixture");
 const fixtureArg = fixtureArgIdx >= 0 ? process.argv[fixtureArgIdx + 1] : undefined;
@@ -35,9 +38,9 @@ const dbPath = dbArgIdx >= 0 ? process.argv[dbArgIdx + 1] : undefined;
 const exportFixture = process.argv.includes("--export-fixture");
 
 const fixtureFile = fixtureArg ? JSON.parse(readFileSync(fixtureArg, "utf8")) : undefined;
-const labels: EvalLabel[] = fixtureFile
-  ? fixtureFile.labels
-  : getDb(dbPath).select().from(schema.matchLabels).all();
+const db = getDb(dbPath); // also loads artist aliases into the matcher (bg84)
+const labels: EvalLabel[] = fixtureFile ? fixtureFile.labels : db.select().from(schema.matchLabels).all();
+const artistAliases = getArtistAliases();
 
 if (labels.length === 0) {
   console.log("No labels in match_labels — run `mise run labels:backfill` or review some matches first.");
@@ -60,7 +63,7 @@ function pinnedIds() {
 
 if (fixtureArg && pinFixture) {
   const pins = pinnedIds();
-  writeFileSync(fixtureArg, JSON.stringify({ ...fixtureFile, ...pins }, null, 1));
+  writeFileSync(fixtureArg, JSON.stringify({ ...fixtureFile, ...pins, artistAliases }, null, 1));
   console.log(
     `Pinned in ${fixtureArg}: ${pins.pinnedFalsePositiveIds.length} false positives, ` +
       `${pins.pinnedConfirmedGoodIds.length} confirmed-good (of ${labels.length} labels).`,
@@ -87,6 +90,7 @@ if (exportFixture && !fixtureArg) {
     })),
     pinnedFalsePositiveIds,
     pinnedConfirmedGoodIds,
+    artistAliases,
   };
 
   mkdirSync(dirname(resolve(FIXTURE_PATH)), { recursive: true });

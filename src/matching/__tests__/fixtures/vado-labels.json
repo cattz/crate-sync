@@ -6088,6 +6088,7 @@
   "vado-78",
   "vado-109",
   "vado-112",
+  "vado-114",
   "vado-125",
   "vado-131",
   "vado-132",
@@ -6125,6 +6126,7 @@
   "vado-285",
   "vado-288",
   "vado-307",
+  "vado-309",
   "vado-311",
   "vado-312",
   "vado-318",
@@ -6172,6 +6174,7 @@
   "vado-479",
   "vado-480",
   "vado-481",
+  "vado-486",
   "vado-492",
   "vado-504",
   "vado-505",
@@ -6239,6 +6242,7 @@
   "vado-682",
   "vado-685",
   "vado-686",
+  "vado-689",
   "vado-690",
   "vado-693",
   "vado-694",
@@ -6287,6 +6291,8 @@
   "vado-796",
   "vado-797",
   "vado-800",
+  "vado-807",
+  "vado-808",
   "vado-812",
   "vado-825",
   "vado-830",
@@ -6307,6 +6313,7 @@
   "vado-906",
   "vado-910",
   "vado-911",
+  "vado-914",
   "vado-915",
   "vado-921",
   "vado-924",
@@ -6397,6 +6404,7 @@
   "vado-1266",
   "vado-1269",
   "vado-1270",
+  "vado-1273",
   "vado-1274",
   "vado-1276",
   "vado-1277",
@@ -6437,6 +6445,7 @@
   "vado-1330",
   "vado-1331",
   "vado-1333",
+  "vado-1335",
   "vado-1336",
   "vado-1338",
   "vado-1340",
@@ -6710,5 +6719,43 @@
   "vado-1810",
   "vado-1811",
   "vado-1812"
+ ],
+ "artistAliases": [
+  {
+   "alias": "omd",
+   "canonical": "orchestral manoeuvres in the dark"
+  },
+  {
+   "alias": "cansei de ser sexy",
+   "canonical": "css"
+  },
+  {
+   "alias": "terence trent darby",
+   "canonical": "sananda maitreya"
+  },
+  {
+   "alias": "santogold",
+   "canonical": "santigold"
+  },
+  {
+   "alias": "a3",
+   "canonical": "alabama 3"
+  },
+  {
+   "alias": "carter usm",
+   "canonical": "carter the unstoppable sex machine"
+  },
+  {
+   "alias": "jackson five",
+   "canonical": "jackson 5"
+  },
+  {
+   "alias": "katerine",
+   "canonical": "philippe katerine"
+  },
+  {
+   "alias": "st etienne",
+   "canonical": "saint etienne"
+  }
  ]
 }

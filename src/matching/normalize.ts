@@ -56,12 +56,56 @@ export function normalizeBase(s: string): string {
 /** Like normalizeBase but also strips leading "the ", normalizes "&" to "and",
  *  and collapses single-char sequences (e.g. "A C D C" → "acdc", "E T A" → "eta"). */
 export function normalizeArtist(s: string): string {
+  return applyArtistAliases(normalizeArtistRaw(s));
+}
+
+function normalizeArtistRaw(s: string): string {
   let result = s.replace(/\s*&\s*/g, " and ");
   result = normalizeBase(result);
   result = result.replace(/^the\s+/, "");
   // Collapse sequences of single characters separated by spaces: "a c d c" → "acdc"
   result = result.replace(/\b(\w) (?=\w\b)/g, "$1");
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// Artist aliases (bg84): renames and abbreviations ("OMD" → "Orchestral
+// Manoeuvres In The Dark", "Santogold" → "Santigold"). Rows live in the
+// artist_aliases table; getDb() loads them here, so every matcher instance
+// sees them without plumbing. Applied inside normalizeArtist as a whole-word
+// rewrite of the normalized string, so collab credits ("CSS, Foo") work too.
+// ---------------------------------------------------------------------------
+export interface ArtistAlias {
+  alias: string;
+  canonical: string;
+}
+
+let aliasMap = new Map<string, string>();
+let aliasRe: RegExp | null = null;
+
+/** Replace the active alias table (empty array clears it). */
+export function setArtistAliases(aliases: ArtistAlias[]): void {
+  aliasMap = new Map();
+  for (const { alias, canonical } of aliases) {
+    const k = normalizeArtistRaw(alias);
+    const v = normalizeArtistRaw(canonical);
+    if (k && v && k !== v) aliasMap.set(k, v);
+  }
+  const keys = [...aliasMap.keys()].sort((a, b) => b.length - a.length);
+  aliasRe = keys.length
+    ? new RegExp(`(?<![a-z0-9_])(${keys.map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![a-z0-9_])`, "g")
+    : null;
+}
+
+export function getArtistAliases(): ArtistAlias[] {
+  return [...aliasMap].map(([alias, canonical]) => ({ alias, canonical }));
+}
+
+function applyArtistAliases(normalized: string): string {
+  if (!aliasRe || !normalized) return normalized;
+  const exact = aliasMap.get(normalized);
+  if (exact) return exact;
+  return normalized.replace(aliasRe, (m) => aliasMap.get(m) ?? m);
 }
 
 // Multi-artist separators (bg56, ported from Lexicon — docs/lexicon-matching.md).

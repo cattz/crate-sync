@@ -227,6 +227,18 @@ A second, standalone corpus lives in `src/matching/__tests__/fixtures/vado-label
 pnpm exec tsx scripts/matcher-eval.ts --fixture src/matching/__tests__/fixtures/vado-labels.json [--pin]
 ```
 
+### Artist aliases
+
+Renamed or abbreviated artists (`OMD` = Orchestral Manoeuvres In The Dark, `Santogold` = Santigold, `Terence Trent D'Arby` = Sananda Maitreya) live in the `artist_aliases` table and apply to every match, collab credits included (bg84). The table ships with 9 aliases seen in old tags.
+
+```bash
+crate-sync aliases list
+crate-sync aliases add "Cansei De Ser Sexy" "CSS" --note "renamed 2004"
+crate-sync aliases remove "Cansei De Ser Sexy"
+```
+
+A running `serve` picks up changes on restart. Run `matcher:eval` after adding aliases; `--pin` snapshots the table into the fixture.
+
 ### Backtesting a strategy on past data
 
 `matcher:eval` scores one pair at a time. To see what a change would have *downloaded*, replay it over a frozen snapshot of real searches:

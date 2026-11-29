@@ -1,10 +1,10 @@
 ---
 # crate-sync-bg84
 title: "Artist aliases (renames, abbreviations)"
-status: todo
+status: done
 priority: normal
 created_at: 2026-11-27T00:00:00Z
-updated_at: 2026-11-27T00:00:00Z
+updated_at: 2026-11-29T00:00:00Z
 type: feature
 ---
 
@@ -18,5 +18,11 @@ Found while hand-reviewing 851 Spotify matches for the Vado Permanente playlists
 
 ## Work
 
-- [ ] Small editable alias table (config or DB), applied in `normalizeArtist` / `artistTokens`
-- [ ] Optional: learn aliases from confirmed matches (same Spotify artist id, different tag)
+- [x] DB table `artist_aliases` (Xabier chose DB over a config file), applied in `normalizeArtist` / `artistTokens`;
+      CLI `aliases list|add|remove`; seeded with 9
+- [ ] Optional (not done): learn aliases from confirmed matches (same Spotify artist id, different tag)
+- [ ] Not done: web UI / API for editing (CLI only for now)
+
+## Result (2026-11-29)
+
+Vado good 625 → 634/646; DB corpus fooled 3345 → 3343, nothing lost.
