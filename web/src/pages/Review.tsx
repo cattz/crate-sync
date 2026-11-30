@@ -186,6 +186,20 @@ function AudioBadge({ fingerprint }: { fingerprint: NonNullable<PendingReviewIte
       </span>
     );
   }
+  if (fingerprint.status === "confirmed") {
+    return (
+      <span className="badge badge-green" style={{ fontSize: "0.7rem" }} title={fingerprint.detail ?? "Audio identifies as the same recording"}>
+        audio ✓
+      </span>
+    );
+  }
+  if (fingerprint.status === "version") {
+    return (
+      <span className="badge badge-yellow" style={badgeEllipsis} title={fingerprint.detail ?? "Audio identifies as the same song in another version"}>
+        audio ≈ other version
+      </span>
+    );
+  }
   const rec = fingerprint.recording;
   if (rec) {
     // Ambiguous identification — close enough to name a recording, not close
@@ -386,8 +400,10 @@ type ReviewSortKey = "newest" | "oldest" | "score-asc" | "score-desc" | "audio";
 
 function audioRank(item: PendingReviewItem): number {
   if (item.fingerprint?.status === "contradicted") return 0;
-  if (item.fingerprint?.status === "inconclusive") return 1;
-  return 2;
+  if (item.fingerprint?.status === "version") return 1;
+  if (item.fingerprint?.status === "inconclusive") return 2;
+  if (item.fingerprint?.status === "confirmed") return 4;
+  return 3;
 }
 
 const sortComparators: Record<ReviewSortKey, (a: PendingReviewItem, b: PendingReviewItem) => number> = {
@@ -438,8 +454,11 @@ export function Review() {
       if (typeFilter === "sync" && (i.targetType === "soulseek" || isNearMiss(i))) return false;
       if (typeFilter === "near-miss" && !isNearMiss(i)) return false;
       if (typeFilter === "placed" && i.targetType !== "soulseek") return false;
-      if (audioFilter === "contradicted" && i.fingerprint?.status !== "contradicted") return false;
-      if (audioFilter === "inconclusive" && i.fingerprint?.status !== "inconclusive") return false;
+      if (
+        ["confirmed", "version", "contradicted", "inconclusive"].includes(audioFilter) &&
+        i.fingerprint?.status !== audioFilter
+      )
+        return false;
       if (audioFilter === "none" && i.fingerprint) return false;
       return true;
     })
@@ -522,7 +541,9 @@ export function Review() {
           </select>
           <select value={audioFilter} onChange={(e) => setParam("audio", e.target.value, "")} title="Filter by audio fingerprint verdict">
             <option value="">Audio: any</option>
-            <option value="contradicted">Audio: contradicted</option>
+            <option value="confirmed">Audio: matched</option>
+            <option value="version">Audio: other version</option>
+            <option value="contradicted">Audio: unmatched</option>
             <option value="inconclusive">Audio: inconclusive</option>
             <option value="none">Audio: no fingerprint</option>
           </select>

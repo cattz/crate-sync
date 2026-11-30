@@ -1,10 +1,14 @@
 /**
  * Audio check of the pending Lexicon review proposals (bg88): fingerprint the
  * Lexicon file behind each proposal and compare what AcoustID identifies with
- * the Spotify track. Reads only: the app DB, the Lexicon API and the audio
- * files. Writes its own cache and a CSV under data/backtest/, nothing else.
+ * the Spotify track. By default reads only (app DB, Lexicon API, audio files)
+ * and writes its own cache and a CSV under data/backtest/.
  *
- *   pnpm exec tsx scripts/review-audio.ts [--limit N] [--no-network]
+ *   pnpm exec tsx scripts/review-audio.ts [--limit N] [--no-network] [--execute]
+ *
+ * --execute also stores the audio verdict on each pending proposal
+ * (target_meta.fingerprint) so the Review page can badge and filter by it.
+ * It never confirms or rejects anything.
  *
  * Resumable: evidence is appended to data/backtest/review-files.jsonl and
  * files already there (same path, size, mtime) are skipped.
@@ -69,6 +73,9 @@ const csv = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 const lines = ["verdict,kind,score,spotify_artist,spotify_title,lexicon_artist,lexicon_title,duration_diff_s,audio_says,detail,match_id,lexicon_path"];
 const counts: Record<string, number> = {};
 const bump = (k: string) => (counts[k] = (counts[k] ?? 0) + 1);
+/** Same recording only when the lengths agree; otherwise it is another version. */
+const SAME_LENGTH_S = 10;
+const verdicts = new Map<string, { status: string; recording?: { artist: string; title: string }; detail?: string }>();
 let collected = 0;
 let failedLookups = 0;
 
@@ -81,6 +88,29 @@ for (const p of pending) {
       ? recordingsOf(ev).slice(0, 2).map((r) => `${r.artists?.map((a) => a.name).join(", ") ?? "?"} - ${r.title ?? "?"}`).join(" | ")
       : "";
     const diff = ev?.durationMs != null ? ((ev.durationMs - p.durationMs) / 1000).toFixed(0) : "";
+    if (ev) {
+      const top = recordingsOf(ev)[0];
+      const recording = top ? { artist: top.artists?.map((a) => a.name).join(", ") ?? "", title: top.title ?? "" } : undefined;
+      const off = ev.durationMs != null ? Math.round((ev.durationMs - p.durationMs) / 1000) : undefined;
+      if (verdict === "good") {
+        const same = off != null && Math.abs(off) <= SAME_LENGTH_S;
+        verdicts.set(p.matchId, {
+          status: same ? "confirmed" : "version",
+          recording,
+          detail: same
+            ? `Audio identifies as the same recording${kind === "audio:isrc" ? " (ISRC match)" : ""}`
+            : `Audio identifies as the same song, but the file is ${off == null ? "of unknown length" : `${Math.abs(off)} s ${off > 0 ? "longer" : "shorter"}`}${says ? `: ${says}` : ""}`,
+        });
+      } else if (verdict === "bad") {
+        verdicts.set(p.matchId, {
+          status: "contradicted",
+          recording,
+          detail: `${detail || "Audio identifies another recording"}${kind === "audio:other-artist" ? " (same title, other artist: may be an alias)" : ""}`,
+        });
+      } else if (ev.readable) {
+        verdicts.set(p.matchId, { status: "inconclusive", recording });
+      }
+    }
     lines.push(
       [verdict, kind, p.score.toFixed(3), p.artist, p.title, lex?.artist ?? meta.artist, lex?.title ?? meta.title, diff, says, detail, p.matchId, lex?.filePath]
         .map(csv)
@@ -115,6 +145,24 @@ for (const p of pending) {
 
 writeFileSync(isrcCachePath, JSON.stringify(isrcCache));
 writeFileSync(csvPath, lines.join("\n") + "\n");
+if (process.argv.includes("--execute")) {
+  const rw = new Database(resolve(arg("--db") ?? "data/crate-sync.db"), { fileMustExist: true });
+  rw.pragma("busy_timeout = 20000");
+  const read = rw.prepare(`SELECT target_meta AS m FROM matches WHERE id = ? AND status = 'pending'`);
+  const write = rw.prepare(`UPDATE matches SET target_meta = ? WHERE id = ? AND status = 'pending'`);
+  let stored = 0;
+  rw.transaction(() => {
+    for (const [matchId, fingerprint] of verdicts) {
+      const row = read.get(matchId) as { m: string | null } | undefined;
+      if (!row) continue;
+      write.run(JSON.stringify({ ...(row.m ? JSON.parse(row.m) : {}), fingerprint }), matchId);
+      stored++;
+    }
+  })();
+  rw.close();
+  console.log(`Stored the audio verdict on ${stored} pending proposals.`);
+}
+
 console.log(`\n${pending.length} pending proposals; ${collected} newly fingerprinted, ${failedLookups} lookups failed (re-run to retry).`);
 console.table(counts);
 console.log(`→ ${csvPath}`);

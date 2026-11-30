@@ -347,7 +347,8 @@ export interface PendingReviewItem {
   note?: string;
   /** Audio fingerprint outcome for placed-file reviews, when it ran. */
   fingerprint?: {
-    status: "contradicted" | "inconclusive";
+    /** confirmed = same recording; version = same song, other length. */
+    status: "contradicted" | "inconclusive" | "confirmed" | "version";
     recording?: { artist: string; title: string };
     detail?: string;
   };

@@ -260,7 +260,7 @@ mise run backtest:evidence
 mise run matcher:backtest -- --audit                      # pipeline verdicts vs what the audio says
 mise run matcher:backtest -- --tiers gold                 # judge on human + audio-proof truth only
 pnpm exec tsx scripts/backtest-audit-to-review.ts         # dry run: placed files the audio contradicts → Review page (--execute to write)
-pnpm exec tsx scripts/review-audio.ts                    # read-only: fingerprint the Lexicon file behind each pending proposal → data/backtest/review-audio.csv
+pnpm exec tsx scripts/review-audio.ts                    # fingerprint the Lexicon file behind each pending proposal → data/backtest/review-audio.csv (--execute stores the verdict for the Review audio filter)
 ```
 
 Once a snapshot has `files.jsonl`, its audio verdicts are merged into the truth automatically (`--no-audio` to leave them out).
