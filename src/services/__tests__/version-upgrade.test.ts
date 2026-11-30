@@ -16,6 +16,7 @@ import {
   detectArrivals,
   moveArrivedMatches,
   scheduleUpgradeSearches,
+  hasUpgradeWork,
 } from "../version-upgrade.js";
 import { findReusableDownloadRow } from "../../jobs/handlers/search.js";
 
@@ -257,5 +258,22 @@ describe("stand-in lifecycle", () => {
     moveArrivedMatches(db, []);
 
     expect(dl(standIn).upgrade).toBe("searching");
+  });
+
+  it("asks for a wishlist run when a stand-in search is due or an arrival waits", async () => {
+    const pl = seedPlaylist();
+    const track = seedTrack("Aftermath");
+    const standIn = seedDone(track, pl, "Aftermath (Extended Mix)", "Pryda - Aftermath.mp3", 1);
+    expect(hasUpgradeWork(db, 0)).toBe(false);
+
+    await markStandIns(db, cfg, { now: 0, random: () => 0.5, readIsrc: async () => [] });
+    expect(hasUpgradeWork(db, WEEK / 4)).toBe(false);
+    expect(hasUpgradeWork(db, WEEK)).toBe(true);
+
+    db.update(schema.downloads).set({ upgrade: "arrived" }).where(eq(schema.downloads.id, standIn)).run();
+    expect(hasUpgradeWork(db, 0)).toBe(true);
+
+    db.update(schema.downloads).set({ upgrade: "replaced" }).where(eq(schema.downloads.id, standIn)).run();
+    expect(hasUpgradeWork(db, WEEK)).toBe(false);
   });
 });

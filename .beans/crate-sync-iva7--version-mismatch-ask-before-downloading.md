@@ -40,3 +40,5 @@ User decisions: keep both files (CQ.5); search weekly for ~3 months (CQ.6); appl
 Dry run on a DB copy, after fixing 3 bugs it surfaced (filename-only evidence, basename collisions across playlists, creating a match past Review):
 - 144 searching, 5 skipped (ISRC), 1 match moved (Supalung "Shadow": hive vip → plain), 1 arrived awaiting a confirmed match.
 - First searches spread across 7 days, about 20 a day.
+
+**Follow-up 2026-11-30:** first live run marked 148 stand-ins (144 searching, 5 ISRC-skipped, 1 replaced, 3 arrived). Fixed: the hourly scheduler now also queues `wishlist_run` for due stand-in searches or pending arrivals (`hasUpgradeWork`), so upgrades don't stall on an empty wishlist.

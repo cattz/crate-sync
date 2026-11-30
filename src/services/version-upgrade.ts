@@ -311,6 +311,24 @@ export function moveArrivedMatches(db: Db, lexiconTracks: { id: string; filePath
   return moved;
 }
 
+/**
+ * True when stand-ins need a wishlist run on their own: a strict search is
+ * due, or an arrival waits for Lexicon. The hourly scheduler otherwise only
+ * fires on due wishlist rows, so an empty wishlist would stall upgrades.
+ */
+export function hasUpgradeWork(db: Db, now = Date.now()): boolean {
+  const row = db
+    .select({ id: schema.downloads.id })
+    .from(schema.downloads)
+    .where(
+      sql`(${schema.downloads.upgrade} = 'searching' AND ${schema.downloads.upgradeNextAt} <= ${now})
+        OR ${schema.downloads.upgrade} = 'arrived'`,
+    )
+    .limit(1)
+    .get();
+  return row !== undefined;
+}
+
 /** Queue version-strict searches for due stand-ins; give up after maxRetries. */
 export function scheduleUpgradeSearches(
   db: Db,

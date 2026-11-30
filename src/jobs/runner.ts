@@ -12,6 +12,7 @@ import { handleDownloadScan } from "./handlers/download-scan.js";
 import { handleValidate } from "./handlers/validate.js";
 import { handleLexiconTag } from "./handlers/lexicon-tag.js";
 import { handleWishlistRun } from "./handlers/wishlist-run.js";
+import { hasUpgradeWork } from "../services/version-upgrade.js";
 import { handleOrphanRescue } from "./handlers/orphan-rescue.js";
 import { handleLibraryVerify } from "./handlers/library-verify.js";
 import {
@@ -426,14 +427,15 @@ export function startJobRunner(config: Config): void {
       .where(sql`${schema.jobs.type} = 'wishlist_run' AND ${schema.jobs.status} IN ('queued', 'running')`)
       .get();
     if (!existing) {
-      // Only create if there are wishlisted downloads ready for retry
+      // Only create if wishlisted downloads are ready for retry, or stand-ins need work
       const ready = db
         .select({ id: schema.downloads.id })
         .from(schema.downloads)
         .where(sql`${schema.downloads.status} = 'wishlisted' AND ${schema.downloads.nextRetryAt} <= ${Date.now()}`)
         .limit(1)
         .get();
-      if (ready) {
+      // Version stand-ins ride on wishlist_run too (iva7)
+      if (ready || hasUpgradeWork(db)) {
         createJob({ type: "wishlist_run", status: "queued", priority: 20 });
         log.info("Scheduled automatic wishlist run");
       }
