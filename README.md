@@ -259,6 +259,7 @@ mise run matcher:backtest -- --policy                     # retry budgets over r
 mise run backtest:evidence
 mise run matcher:backtest -- --audit                      # pipeline verdicts vs what the audio says
 mise run matcher:backtest -- --tiers gold                 # judge on human + audio-proof truth only
+pnpm exec tsx scripts/backtest-audit-to-review.ts         # dry run: placed files the audio contradicts → Review page (--execute to write)
 ```
 
 Once a snapshot has `files.jsonl`, its audio verdicts are merged into the truth automatically (`--no-audio` to leave them out).
