@@ -52,8 +52,9 @@ const KINDS: [VersionKind, RegExp][] = [
   ["karaoke", /\b(karaoke|in the style of|tribute|made famous|cover version)\b/i],
   ["remix", /\b(remix|rmx|re-?mix|bootleg|re-?work|refix|flip|vip|re-?edit|edit by)\b/i],
   ["dub", /\bdub\b/i],
-  ["extended", /\b(extended|club mix|12"?( inch)?( version| mix)?|long version|full length)\b/i],
-  ["radio", /\b(radio( edit| mix| version)?|short (edit|version)|7"?( inch)?|single edit|edit)\b/i],
+  // A bare "12"/"7" is a number ("7 Days, 7 Weeks"); the format needs " or inch/version/mix.
+  ["extended", /\b(extended|club mix|long version|full length)\b|\b12("|''|in\b|\s?(inch|version|mix)\b)/i],
+  ["radio", /\b(radio( edit| mix| version)?|short (edit|version)|single edit|edit)\b|\b7("|''|in\b|\s?(inch|version|mix)\b)/i],
   ["live", /\b(live|in concert|unplugged|session)\b/i],
   ["acoustic", /\b(acoustic|stripped)\b/i],
   ["instrumental", /\b(instrumental|inst\.?)\b/i],
@@ -67,7 +68,8 @@ const REMIXER_KINDS = new Set<VersionKind>(["remix", "dub", "extended", "mix"]);
 
 const FEAT = /[[(]?\s*\b(feat\.?|ft\.?|featuring|with)\s+([^)\]]+)[)\]]?/gi;
 const BRACKETS = /[[({]([^\])}]*)[\])}]/g;
-const DASH_SUFFIX = /\s+[-–—]\s+([^-–—]+)$/;
+// The suffix may hold an unspaced hyphen ("Radio-Edit"), never a spaced dash.
+const DASH_SUFFIX = /\s+[-–—]\s+((?:(?!\s[-–—]\s).)+)$/;
 // DJ-pool / filename junk after the title: BPM, Camelot key, site, clean/dirty
 const JUNK_TAIL =
   /(\s+\d{2,3}(\s*bpm)?|\s+\d{1,2}[ab]|\s*-?\s*www\.\S+|\s+-\s*$|\s+(clean|dirty|explicit|quick hit))+$/i;

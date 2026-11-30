@@ -167,8 +167,11 @@ gold+silver, `--split holdout`):
   original, studio for acoustic/live, extended for plain). The factor avoids
   only 9 of them: most of these tracks had only the wrong version in the
   results, so a reordering still downloads it. Stopping them means *not*
-  downloading, which is a per-track call (park for review?), not a score
-  tweak.
+  downloading, which is a per-track call, not a score tweak. Chosen instead
+  (iva7): download it as a **stand-in** and keep searching weekly, version
+  strict, for the requested one; when that arrives the playlist match moves
+  to it and both files stay. Live DB at rollout: 144 stand-ins searching, 5
+  skipped (ISRC says same recording), 1 already resolved.
 - **The good labels are not hiding wrong versions.** 599 of 600 good labels
   come from automatic tag validation (same version-blind normalisation), but
   only 16 name another version, and almost all of those are confirmed by ISRC

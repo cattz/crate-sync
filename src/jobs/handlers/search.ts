@@ -13,6 +13,7 @@ import { buildSources } from "../../sources/registry.js";
 import { completeJob, failJob, createJob } from "../runner.js";
 import { generateSearchQueries } from "../../search/query-builder.js";
 import { createLogger } from "../../utils/logger.js";
+import { isRequestedVersion } from "../../services/version-upgrade.js";
 
 const log = createLogger("search-handler");
 
@@ -53,10 +54,16 @@ export function findReusableDownloadRow(
     eq(schema.downloads.playlistId, playlistId),
   );
 
+  // Version stand-ins (iva7) are never reused or converged away: they stay
+  // next to the requested version once it arrives.
   const existingRows = db
     .select()
     .from(schema.downloads)
-    .where(opts.includeDone ? pairMatch : and(pairMatch, ne(schema.downloads.status, "done")))
+    .where(
+      opts.includeDone
+        ? and(pairMatch, sql`${schema.downloads.upgrade} IS NULL`)
+        : and(pairMatch, ne(schema.downloads.status, "done")),
+    )
     .orderBy(desc(schema.downloads.createdAt))
     .all();
 
@@ -75,6 +82,19 @@ interface SearchPayload {
   album?: string;
   durationMs?: number;
   queryIndex: number;
+  /**
+   * Version-strict search for a stand-in download (iva7): only candidates
+   * naming the requested version count, a confirmed Lexicon match (the
+   * stand-in's) doesn't block, and a miss doesn't touch the wishlist.
+   */
+  upgradeOf?: string;
+}
+
+/** Name a candidate goes by, for version parsing: its file name. */
+function candidateTitle(c: RankedCandidate["candidate"]): string {
+  const meta = c.meta as { filename?: unknown } | undefined;
+  const path = typeof meta?.filename === "string" ? meta.filename : c.localPath;
+  return path ? (path.split(/[\\/]/).pop() ?? path).replace(/\.[a-z0-9]{2,4}$/i, "") : c.trackInfo.title;
 }
 
 /**
@@ -113,18 +133,20 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
   // The match may have been confirmed after this job was queued (review UI,
   // library growth). Rejected matches don't block ("Reject & Download").
   // -------------------------------------------------------------------------
-  const confirmedMatch = db
-    .select({ id: schema.matches.id })
-    .from(schema.matches)
-    .where(
-      and(
-        eq(schema.matches.sourceId, payload.trackId),
-        eq(schema.matches.targetType, "lexicon"),
-        eq(schema.matches.status, "confirmed"),
-      ),
-    )
-    .limit(1)
-    .get();
+  const confirmedMatch = payload.upgradeOf
+    ? undefined
+    : db
+        .select({ id: schema.matches.id })
+        .from(schema.matches)
+        .where(
+          and(
+            eq(schema.matches.sourceId, payload.trackId),
+            eq(schema.matches.targetType, "lexicon"),
+            eq(schema.matches.status, "confirmed"),
+          ),
+        )
+        .limit(1)
+        .get();
 
   if (confirmedMatch) {
     // Clean up any active download rows for this track+playlist
@@ -188,7 +210,11 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
     const info = source.lastSearchInfo;
 
     const viable =
-      result?.candidates.filter((r) => r.score >= MIN_VIABLE_SCORE) ?? [];
+      result?.candidates.filter(
+        (r) =>
+          r.score >= MIN_VIABLE_SCORE &&
+          (!payload.upgradeOf || isRequestedVersion(payload.title, candidateTitle(r.candidate))),
+      ) ?? [];
     if (viable.length === 0) {
       const strategies = info?.strategyLog?.map((s) => s.label).join(", ");
       sourceNotes.push(
@@ -231,6 +257,13 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
   }
 
   const diagnostics = sourceNotes.length > 0 ? sourceNotes.join("; ") : "no sources configured";
+
+  // A stand-in's strict search just waits for its next weekly turn.
+  if (payload.upgradeOf) {
+    completeJob(job.id, { upgradeOf: payload.upgradeOf, found: false, diagnostics });
+    return;
+  }
+
   addToWishlist(db, payload, diagnostics, config);
 
   failJob(
@@ -300,7 +333,10 @@ async function placeSyncMatch(
     completedAt: Date.now(),
     ...verdictColumns(placed.verdict),
   };
-  const reusable = findReusableDownloadRow(db, payload.trackId, payload.playlistId, { includeDone: true });
+  // A version upgrade gets its own row: the stand-in's stays (iva7).
+  const reusable = payload.upgradeOf
+    ? undefined
+    : findReusableDownloadRow(db, payload.trackId, payload.playlistId, { includeDone: true });
   if (reusable) {
     db.update(schema.downloads)
       .set(doneFields)
@@ -354,6 +390,7 @@ function enqueueDownloadJob(
       file: candidates[0],
       score: viable[0].score,
       strategy,
+      ...(payload.upgradeOf && { upgradeOf: payload.upgradeOf }),
     }),
     parentJobId: job.id,
   });

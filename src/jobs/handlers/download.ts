@@ -37,6 +37,8 @@ interface DownloadPayload {
   file?: StoredCandidate;
   score?: number;
   strategy?: string;
+  /** Version-strict search for a stand-in (iva7). */
+  upgradeOf?: string;
 }
 
 /** Rebuild the SourceCandidate for a stored (slim) Soulseek candidate. */

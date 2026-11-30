@@ -1392,6 +1392,72 @@ describe("Handler Details", () => {
       expect(testDb.select().from(schema.downloads).all().length).toBe(0);
     });
 
+    it("version-strict search (iva7): ignores the confirmed match, keeps only the requested version", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [{ title: "Aftermath", artist: "Pryda" }]);
+      testDb.insert(schema.matches).values({
+        id: crypto.randomUUID(),
+        sourceType: "spotify",
+        sourceId: trackIds[0],
+        targetType: "lexicon",
+        targetId: "lex-standin",
+        score: 1.0,
+        confidence: "high",
+        method: "placed",
+        status: "confirmed",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      }).run();
+      const ranked = (username: string, name: string, score: number) => ({
+        file: { filename: `@@${username}\\music\\${name}.mp3`, size: 1000, username, bitRate: 320 },
+        score,
+      });
+      mockSearchAndRank.mockResolvedValue({
+        ranked: [
+          ranked("u1", "Pryda - Aftermath (Extended Mix)", 0.95),
+          ranked("u2", "Pryda - Aftermath", 0.9),
+        ],
+        diagnostics: "",
+        strategy: "full",
+        strategyLog: [],
+      });
+
+      const payload = { trackId: trackIds[0], playlistId, title: "Aftermath", artist: "Pryda", queryIndex: 0, upgradeOf: "dl-standin" };
+      await handleSearch(makeJob({ type: "search", payload: JSON.stringify(payload) }), TEST_CONFIG);
+
+      const dlPayload = JSON.parse(
+        testDb.select().from(schema.jobs).where(eq(schema.jobs.type, "download")).get()!.payload!,
+      );
+      expect(dlPayload.candidates.map((c: any) => c.username)).toEqual(["u2"]);
+      expect(dlPayload.upgradeOf).toBe("dl-standin");
+    });
+
+    it("version-strict search with no requested version completes without touching the wishlist", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [{ title: "Aftermath", artist: "Pryda" }]);
+      mockSearchAndRank.mockResolvedValue({
+        ranked: [
+          {
+            file: { filename: "@@u1\\music\\Pryda - Aftermath (Extended Mix).mp3", size: 1000, username: "u1", bitRate: 320 },
+            score: 0.95,
+          },
+        ],
+        diagnostics: "",
+        strategy: "full",
+        strategyLog: [],
+      });
+
+      const job = makeJob({
+        type: "search",
+        payload: JSON.stringify({ trackId: trackIds[0], playlistId, title: "Aftermath", artist: "Pryda", queryIndex: 0, upgradeOf: "dl-standin" }),
+      });
+      await handleSearch(job, TEST_CONFIG);
+
+      const done = testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!;
+      expect(done.status).toBe("done");
+      expect(JSON.parse(done.result!)).toMatchObject({ upgradeOf: "dl-standin", found: false });
+      expect(testDb.select().from(schema.downloads).all()).toHaveLength(0);
+      expect(testDb.select().from(schema.jobs).where(eq(schema.jobs.type, "download")).all()).toHaveLength(0);
+    });
+
     it("a rejected match does NOT block the search (Reject & Download flow)", async () => {
       const { trackIds, playlistId } = seedPlaylist("TestPL", [
         { title: "Title", artist: "Artist" },

@@ -7,6 +7,13 @@ import { completeJob, createJob } from "../runner.js";
 import { createLogger } from "../../utils/logger.js";
 import { LexiconService } from "../../services/lexicon-service.js";
 import { reconcilePlaylistDownloads } from "../../services/match-health.js";
+import {
+  DEFAULT_UPGRADE_CONFIG,
+  detectArrivals,
+  markStandIns,
+  moveArrivedMatches,
+  scheduleUpgradeSearches,
+} from "../../services/version-upgrade.js";
 
 const log = createLogger("wishlist");
 
@@ -19,6 +26,9 @@ const log = createLogger("wishlist");
  *    logic playlist Re-scan already runs on demand, just running here on
  *    the existing hourly cadence so drift doesn't silently accumulate
  *    between manual Re-scans.
+ * 4. Version stand-ins (iva7): flag done downloads that are another version
+ *    than the playlist asks, move the playlist match once the requested
+ *    version is in Lexicon, and queue weekly version-strict searches.
  */
 export async function handleWishlistRun(job: Job, config: Config): Promise<void> {
   const db = getDb();
@@ -185,15 +195,27 @@ export async function handleWishlistRun(job: Job, config: Config): Promise<void>
   // 3. Library-wide reconcile sweep (bg68) — best-effort, Lexicon being
   // unreachable just means the sweep runs again next hour.
   let reconciled = { requeued: 0, awaitingImport: 0 };
+  let lexiconTracks: { id: string; filePath: string }[] | undefined;
   try {
     const lexicon = new LexiconService(config.lexicon);
-    const liveLexiconIds = new Set((await lexicon.getTracks()).map((t) => String(t.id)));
+    lexiconTracks = await lexicon.getTracks();
+    const liveLexiconIds = new Set(lexiconTracks.map((t) => String(t.id)));
     reconciled = reconcilePlaylistDownloads(db, undefined, liveLexiconIds);
   } catch (err) {
     log.warn(`Library-wide reconcile sweep skipped`, {
       error: err instanceof Error ? err.message : String(err),
     });
   }
+
+  // 4. Version stand-ins (iva7). Moving matches needs Lexicon; the rest doesn't.
+  const upgradeCfg = {
+    intervalHours: config.wishlist?.upgradeIntervalHours ?? DEFAULT_UPGRADE_CONFIG.intervalHours,
+    maxRetries: config.wishlist?.upgradeMaxRetries ?? DEFAULT_UPGRADE_CONFIG.maxRetries,
+  };
+  const standIns = await markStandIns(db, upgradeCfg);
+  const arrived = detectArrivals(db);
+  const matchesMoved = lexiconTracks ? moveArrivedMatches(db, lexiconTracks) : 0;
+  const upgrades = scheduleUpgradeSearches(db, upgradeCfg);
 
   log.info(`Wishlist run complete`, {
     readyForRetry: readyForRetry.length,
@@ -204,6 +226,11 @@ export async function handleWishlistRun(job: Job, config: Config): Promise<void>
     failedRequeued: requeued,
     reconcileRequeued: reconciled.requeued,
     reconcileAwaitingImport: reconciled.awaitingImport,
+    standIns,
+    upgradeArrived: arrived,
+    upgradeMatchesMoved: matchesMoved,
+    upgradeSearches: upgrades.searches,
+    upgradeGaveUp: upgrades.gaveUp,
   });
   completeJob(job.id, {
     wishlistProcessed: readyForRetry.length,
@@ -214,5 +241,10 @@ export async function handleWishlistRun(job: Job, config: Config): Promise<void>
     failedRequeued: requeued,
     reconcileRequeued: reconciled.requeued,
     reconcileAwaitingImport: reconciled.awaitingImport,
+    standIns,
+    upgradeArrived: arrived,
+    upgradeMatchesMoved: matchesMoved,
+    upgradeSearches: upgrades.searches,
+    upgradeGaveUp: upgrades.gaveUp,
   });
 }

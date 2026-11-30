@@ -396,6 +396,12 @@ export interface DownloadWithTrack {
   verifyMethod: "tags" | "path" | "fingerprint" | "manual" | null;
   verifyDetail: string | null;
   verifiedAt: number | null;
+  /** Version stand-in state (iva7); null when the file is the requested version. */
+  upgrade: "searching" | "arrived" | "replaced" | "gave_up" | "skipped" | null;
+  upgradeRetries: number | null;
+  upgradeNextAt: number | null;
+  /** JSON: { expected, found, foundTitle, factor, arrivedId?, lexiconId? } */
+  upgradeDetail: string | null;
   startedAt: number | null;
   completedAt: number | null;
   createdAt: number;

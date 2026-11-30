@@ -97,6 +97,45 @@ function useDownloadProgress() {
 }
 
 /** Human tooltip for a verify badge: score + reason from the stored verdict. */
+const VERSION_LABEL: Record<string, string> = {
+  "": "original",
+  radio: "radio edit",
+  extended: "extended",
+};
+
+/**
+ * Version stand-in (iva7): the placed file is another version than the
+ * playlist asks; a weekly version-strict search keeps looking.
+ */
+function StandInBadge({ d }: { d: DownloadWithTrack }) {
+  if (!d.upgrade || d.upgrade === "skipped") return null;
+  let detail: { expected?: string; found?: string; foundTitle?: string } = {};
+  try {
+    detail = d.upgradeDetail ? JSON.parse(d.upgradeDetail) : {};
+  } catch {
+    /* badge without detail */
+  }
+  const name = (k?: string) => VERSION_LABEL[k ?? ""] ?? k ?? "?";
+  const label =
+    d.upgrade === "searching"
+      ? `stand-in: ${name(detail.found)} · looking for ${name(detail.expected)}`
+      : d.upgrade === "arrived"
+        ? `${name(detail.expected)} downloaded · awaiting Lexicon`
+        : d.upgrade === "replaced"
+          ? `stand-in · playlist moved to ${name(detail.expected)}`
+          : `stand-in: ${name(detail.found)} · gave up`;
+  const next = d.upgradeNextAt ? `\nNext search: ${new Date(d.upgradeNextAt).toLocaleDateString()}` : "";
+  return (
+    <span
+      className={`badge ${d.upgrade === "searching" || d.upgrade === "gave_up" ? "badge-yellow" : "badge-gray"}`}
+      style={{ marginLeft: 4, fontSize: "0.7rem" }}
+      title={`File: ${detail.foundTitle ?? "?"}\nSearches: ${d.upgradeRetries ?? 0}${next}`}
+    >
+      {label}
+    </span>
+  );
+}
+
 function verifyTooltip(d: DownloadWithTrack): string {
   const parts: string[] = [];
   if (d.verifyScore != null) parts.push(`score ${(d.verifyScore * 100).toFixed(0)}%`);
@@ -169,6 +208,7 @@ function DownloadRow({
             {d.verifyStatus === "failed" ? "verify failed" : "suspect"}
           </span>
         )}
+        <StandInBadge d={d} />
         {progress && (
           <div style={{ marginTop: 4 }}>
             <div className="progress-bar" style={{ width: "100%" }}>
@@ -245,6 +285,7 @@ export function Downloads() {
     const filtered = (downloads ?? []).filter((d) => {
       if (!verifyFilter) return true;
       if (verifyFilter === "unverified") return d.status === "done" && !d.verifyStatus;
+      if (verifyFilter === "stand-in") return d.upgrade != null && d.upgrade !== "skipped";
       return d.verifyStatus === verifyFilter;
     });
 
@@ -289,6 +330,7 @@ export function Downloads() {
             <option value="failed">Verify: failed</option>
             <option value="passed">Verify: passed</option>
             <option value="unverified">Verify: none yet</option>
+            <option value="stand-in">Version stand-ins</option>
           </select>
           <button
             onClick={() => clearDownloads.mutate("done")}

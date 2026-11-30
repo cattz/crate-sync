@@ -382,7 +382,9 @@ Tracks the full lifecycle of a track acquisition from any source
 
 (Verification columns `verify_status`/`verify_score`/`verify_method`/
 `verify_detail`/`verified_at` and wishlist columns `wishlist_retries`/
-`next_retry_at` were added later — see CHANGELOG bg57/bg29. The legacy
+`next_retry_at` were added later — see CHANGELOG bg57/bg29; version
+stand-in columns `upgrade`/`upgrade_retries`/`upgrade_next_at`/
+`upgrade_detail` in migration 0022 (iva7). The legacy
 `soulseek_path`/`slskd_username`/`slskd_filename` columns were folded into
 `source_meta` in migrations 0019/0020.)
 

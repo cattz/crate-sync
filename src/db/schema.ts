@@ -225,6 +225,19 @@ export const downloads = sqliteTable("downloads", {
   completedAt: integer("completed_at"),
   wishlistRetries: integer("wishlist_retries").default(0),
   nextRetryAt: integer("next_retry_at"),
+  /**
+   * Version stand-in (iva7): this done file is another version than the
+   * playlist asks (remix for original, live for studio…). It stays, and a
+   * version-strict search keeps looking for the requested one.
+   * searching → arrived (right version downloaded) → replaced (playlist
+   * match moved to it; both files kept) | gave_up | skipped (ISRC says it
+   * is the same recording).
+   */
+  upgrade: text("upgrade", { enum: ["searching", "arrived", "replaced", "gave_up", "skipped"] }),
+  upgradeRetries: integer("upgrade_retries").default(0),
+  upgradeNextAt: integer("upgrade_next_at"),
+  /** JSON: { expected, found } version kinds and the found title. */
+  upgradeDetail: text("upgrade_detail"),
   createdAt,
 });
 

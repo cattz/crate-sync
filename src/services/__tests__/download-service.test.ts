@@ -1553,6 +1553,37 @@ describe("DownloadService", () => {
       expect(result).not.toContain("*");
     });
 
+    it("never overwrites a different file already placed under the name (iva7)", () => {
+      const service = makeService();
+      const taken = "/tmp/test-downloads/PL/Pryda - Aftermath.mp3";
+      vi.mocked(existsSync).mockImplementation((p) => p === taken);
+      vi.mocked(statSync).mockImplementation(
+        (p) => ({ mtimeMs: 0, size: p === taken ? 900 : 1000 }) as any,
+      );
+      vi.mocked(renameSync).mockImplementation(() => undefined);
+
+      const result = service.moveToPlaylistFolder("/tmp/staging/new.mp3", "PL", {
+        title: "Aftermath",
+        artist: "Pryda",
+      });
+
+      expect(result).toBe("/tmp/test-downloads/PL/Pryda - Aftermath (2).mp3");
+    });
+
+    it("re-placing the same file (same size) still overwrites (bg75)", () => {
+      const service = makeService();
+      vi.mocked(existsSync).mockReturnValue(true);
+      vi.mocked(statSync).mockReturnValue({ mtimeMs: 0, size: 1000 } as any);
+      vi.mocked(renameSync).mockImplementation(() => undefined);
+
+      const result = service.moveToPlaylistFolder("/tmp/staging/new.mp3", "PL", {
+        title: "Aftermath",
+        artist: "Pryda",
+      });
+
+      expect(result).toBe("/tmp/test-downloads/PL/Pryda - Aftermath.mp3");
+    });
+
     it("falls back to copy+delete when rename fails (cross-device)", () => {
       const service = makeService();
 

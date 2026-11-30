@@ -101,6 +101,10 @@ export interface WishlistConfig {
   retryIntervalHours: number;
   /** Max retry attempts before giving up. Default: 5 */
   maxRetries: number;
+  /** Version stand-ins (iva7): hours between version-strict searches. Default: 168 (weekly) */
+  upgradeIntervalHours: number;
+  /** Version stand-ins: searches before giving up. Default: 13 (~3 months) */
+  upgradeMaxRetries: number;
 }
 
 export interface JobRunnerConfig {
@@ -200,6 +204,8 @@ const defaults: Config = {
   wishlist: {
     retryIntervalHours: 24,
     maxRetries: 5,
+    upgradeIntervalHours: 168,
+    upgradeMaxRetries: 13,
   },
   logging: {
     level: "info",

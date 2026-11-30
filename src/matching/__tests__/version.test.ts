@@ -21,6 +21,14 @@ describe("parseVersion", () => {
     ["Playtime Club Mix", "extended", ""],
     ["Mr. Brightside (In The Style Of The Killers)", "karaoke", ""],
     ["Changes", "", ""],
+    ["Dance On - Radio-Edit", "radio", ""],
+    ["Hip-Hop Hooray - Pete Rock-Remix", "remix", "pete rock"],
+    ["7 Days, 7 Weeks", "", ""],
+    ["dEUS - 7 Days, 7 Weeks", "", ""],
+    ["12 Days of Christmas", "", ""],
+    ['Flux (12" Version)', "extended", ""],
+    ["Blue Monday (12 Inch Version)", "extended", ""],
+    ['Ceremony - 7" Version', "radio", ""],
   ])("%s → %s %s", (title, kind, remixer) => {
     expect(parseVersion(title)).toEqual({ kind, remixer });
   });

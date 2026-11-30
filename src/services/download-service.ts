@@ -142,6 +142,15 @@ function sanitize(name: string): string {
 export { trackInfoCandidatesFromFilename };
 
 /** Get the file extension (lowercase, without dot) from a filename. */
+/** True when both exist with different sizes; false when either can't be read. */
+function isDifferentFile(a: string, b: string): boolean {
+  try {
+    return statSync(a).size !== statSync(b).size;
+  } catch {
+    return false;
+  }
+}
+
 function getExtension(filename: string): string {
   const ext = extname(filename).toLowerCase();
   return ext.startsWith(".") ? ext.slice(1) : ext;
@@ -696,7 +705,14 @@ export class DownloadService {
     const ext = getExtension(tempPath);
     const safeName = `${sanitize(track.artist)} - ${sanitize(track.title)}`;
     const destDir = join(this.downloadRoot, sanitize(playlistName));
-    const destPath = join(destDir, `${safeName}.${ext}`);
+    // Never overwrite a different file already placed under this name: it
+    // may be imported in Lexicon (cues, tags), e.g. a version stand-in
+    // whose requested version just arrived (iva7). Same size = same file,
+    // re-placed (bg75), so that one still overwrites.
+    let destPath = join(destDir, `${safeName}.${ext}`);
+    for (let n = 2; n < 100 && existsSync(destPath) && isDifferentFile(tempPath, destPath); n++) {
+      destPath = join(destDir, `${safeName} (${n}).${ext}`);
+    }
 
     // Create directory if needed
     if (!existsSync(destDir)) {

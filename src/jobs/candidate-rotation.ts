@@ -21,6 +21,8 @@ export interface TrackPayloadInfo {
   artist: string;
   album?: string | null;
   durationMs?: number | null;
+  /** Version-strict search for a stand-in (iva7); carried through rotation. */
+  upgradeOf?: string;
 }
 
 /** Parse the downloads.candidates JSON column (null/invalid → []). */
@@ -83,6 +85,7 @@ export function createNextAttemptJob(
         durationMs: track.durationMs,
         candidates: remaining,
         file: remaining[0],
+        ...(track.upgradeOf && { upgradeOf: track.upgradeOf }),
       }),
     });
     return "download";
@@ -104,6 +107,7 @@ export function createNextAttemptJob(
       album: track.album,
       durationMs: track.durationMs,
       queryIndex: 0,
+      ...(track.upgradeOf && { upgradeOf: track.upgradeOf }),
     }),
   });
   return "search";
