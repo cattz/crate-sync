@@ -1,0 +1,22 @@
+[project]
+name = "match-bench"
+version = "0.1.0"
+description = "Stage-1 benchmark: Artist-Title matching on Soulseek paths (bean crate-sync-tq7s)"
+requires-python = ">=3.12"
+dependencies = [
+  "rapidfuzz>=3.14",
+  "anyascii>=0.3.3",
+  "jellyfish>=1.3",
+  "lb-matching-tools>=2024.1.30",
+  "numpy>=2.0",
+  "unidecode>=1.4",
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

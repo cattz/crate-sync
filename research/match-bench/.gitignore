@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.pytest_cache/
+# results: only summary.md is committed (others hold Soulseek share paths / are large)
+results/*
+!results/summary.md
