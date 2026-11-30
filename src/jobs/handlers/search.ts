@@ -1,4 +1,4 @@
-import { eq, and, ne, desc, sql } from "drizzle-orm";
+import { eq, and, ne, desc, sql, isNull } from "drizzle-orm";
 import type { Config } from "../../config.js";
 import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
@@ -43,16 +43,24 @@ const AVAILABILITY_WAIT_MS = 60_000;
  * confirmed) refreshes the one row instead of inserting a new `done` row
  * every time (bg75 — one track accumulated 14 rows over 2 playlists).
  */
+/**
+ * Rows of this playlist, or with no playlist when there is none. `eq` with
+ * null never matches in SQL, so playlist-less rows (liked songs no longer in
+ * any playlist) piled up one per search cycle.
+ */
+export function samePlaylist(playlistId: string | null | undefined) {
+  return playlistId == null
+    ? isNull(schema.downloads.playlistId)
+    : eq(schema.downloads.playlistId, playlistId);
+}
+
 export function findReusableDownloadRow(
   db: ReturnType<typeof getDb>,
   trackId: string,
-  playlistId: string,
+  playlistId: string | null,
   opts: { includeDone?: boolean } = {},
 ): schema.Download | undefined {
-  const pairMatch = and(
-    eq(schema.downloads.trackId, trackId),
-    eq(schema.downloads.playlistId, playlistId),
-  );
+  const pairMatch = and(eq(schema.downloads.trackId, trackId), samePlaylist(playlistId));
 
   // Version stand-ins (iva7) are never reused or converged away: they stay
   // next to the requested version once it arrives.
@@ -155,7 +163,7 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
       .where(
         and(
           eq(schema.downloads.trackId, payload.trackId),
-          eq(schema.downloads.playlistId, payload.playlistId),
+          samePlaylist(payload.playlistId),
           sql`${schema.downloads.status} IN ('wishlisted','pending','searching')`,
         ),
       )

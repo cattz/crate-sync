@@ -44,7 +44,7 @@ function seedPlaylist() {
 
 function seedDownload(
   trackId: string,
-  playlistId: string,
+  playlistId: string | null,
   status: schema.Download["status"],
   createdAt: number,
 ) {
@@ -65,6 +65,21 @@ describe("findReusableDownloadRow (bg67)", () => {
 
   afterEach(() => {
     sqlite.close();
+  });
+
+  it("converges rows with no playlist too (eq with NULL never matched)", () => {
+    const trackId = seedTrack();
+    const now = Date.now();
+    seedDownload(trackId, null, "failed", now - 2000);
+    seedDownload(trackId, null, "wishlisted", now - 1000);
+    const newest = seedDownload(trackId, null, "wishlisted", now);
+    const other = seedDownload(trackId, seedPlaylist(), "wishlisted", now);
+
+    const result = findReusableDownloadRow(db, trackId, null);
+
+    expect(result?.id).toBe(newest);
+    const left = db.select().from(schema.downloads).all().map((r) => r.id).sort();
+    expect(left).toEqual([newest, other].sort());
   });
 
   it("returns undefined when there is no existing row", () => {

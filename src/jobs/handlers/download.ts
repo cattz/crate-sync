@@ -1,4 +1,5 @@
 import { eq, and, ne, desc } from "drizzle-orm";
+import { samePlaylist } from "./search.js";
 import type { Config } from "../../config.js";
 import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
@@ -170,7 +171,7 @@ export async function handleDownload(job: Job, config: Config): Promise<void> {
     .where(
       and(
         eq(schema.downloads.trackId, payload.trackId),
-        eq(schema.downloads.playlistId, payload.playlistId),
+        samePlaylist(payload.playlistId),
         ne(schema.downloads.status, "done"),
       ),
     )
