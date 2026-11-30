@@ -28,6 +28,7 @@ import {
   stripVersionDescriptors,
   artistTokens,
 } from "./normalize.js";
+import { parseVersion, versionFactor } from "./version.js";
 
 const MIN_THRESHOLD = 0.3;
 const MIN_TITLE_THRESHOLD = 0.3;
@@ -279,6 +280,7 @@ export class FuzzyMatchStrategy implements MatchStrategy {
     const srcArtist = normalizeArtist(source.artist);
     const srcArtistTokens = artistTokens(source.artist);
     const srcAlbum = source.album ? normalizeBase(source.album) : undefined;
+    const srcVersion = this.config.versionAware ? parseVersion(source.title) : undefined;
 
     for (const candidate of candidates) {
       // bg85: never offer a karaoke/tribute version for a real recording. The
@@ -407,6 +409,14 @@ export class FuzzyMatchStrategy implements MatchStrategy {
         score = boostedScore;
       }
 
+      // 9vp2: after the boost, so "Jazzmin (Extended Mix)" no longer ties
+      // "Jazzmin" at the top when the playlist asks for the plain cut.
+      let versionScore: number | undefined;
+      if (srcVersion) {
+        versionScore = versionFactor(srcVersion, parseVersion(candidate.title));
+        score *= versionScore;
+      }
+
       if (score >= MIN_THRESHOLD) {
         results.push({
           candidate,
@@ -422,6 +432,7 @@ export class FuzzyMatchStrategy implements MatchStrategy {
             titleFallback,
             artistUnknown,
             boosted,
+            ...(versionScore != null && { version: versionScore }),
           },
         });
       }

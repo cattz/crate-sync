@@ -77,7 +77,7 @@ describe("rankSearchFiles", () => {
       { ...options, rejectedKeys: new Set(["f:Music\\SAARLOOS - Changes.flac"]) },
     );
     expect(ranked.map((r) => r.file.username)).toEqual(["a"]);
-    expect(counts).toEqual({ total: 5, rejection: 1, format: 1, bitrate: 1, duration: 0, artist: 1 });
+    expect(counts).toEqual({ total: 5, rejection: 1, format: 1, bitrate: 1, duration: 0, artist: 1, score: 0 });
   });
 
   it("keeps a duration-conflicting file by default and drops it with the gate", () => {

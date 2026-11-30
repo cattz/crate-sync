@@ -23,4 +23,9 @@ export interface FuzzyMatchConfig extends MatchOptions {
   context?: MatchContext;
   weights?: WeightProfile;
   artistRejectThreshold?: number;
+  /**
+   * Scale the score by how well the requested and offered versions agree
+   * (remix / extended / radio edit / live…, 9vp2). Off by default.
+   */
+  versionAware?: boolean;
 }

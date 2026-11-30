@@ -136,16 +136,52 @@ give the same file).
 
 1. **Keep `src/matching/`** as the engine. Don't adopt a fuzzy library in TS for
    accuracy.
-2. **New bean: version-aware title in crate-sync.** Keep stripping the
-   descriptor for title similarity, but parse `version` + `remixer` on both
-   sides and apply a mismatch factor (`research/match-bench/djparse.py`:
-   `parse_title`, `version_factor`). Validate it with `matcher:backtest`
-   (pipeline, with duration) before shipping.
+2. ~~Version-aware title (9vp2)~~: **measured in the pipeline, not
+   enabled.** See section 4b.
 3. **Small bean: path reader** that also splits `Artist-Title` with `_`/`-`
    when there's no `" - "`.
 4. **DJ-Permanente scripts**: the ~9 copies of normalisation (`difflib`,
    `norm`, `flat`…) should either call crate-sync (as the Vado `.mts` scripts
    already do) or share one module (`djparse.py` + rapidfuzz). Not both.
+
+## 4b. Pipeline check: `matcher:backtest` (9vp2)
+
+The version factor is ported to TS (`src/matching/version.ts`, opt-in
+`versionAware`) and replayed as a backtest strategy (snapshot 20261127,
+gold+silver, `--split holdout`):
+
+| Strategy | History: wrong downloads | History: solved | Full responses: wrong | Full: solved |
+|---|---|---|---|---|
+| baseline | 184 | 287/291 | 17 | 15/16 |
+| version-aware | 184 | 287/291 | 17 | 15/16 |
+| min-score-0.65 | **36** | 279/291 | **11** | 15/16 |
+
+- **As a reordering, the version factor changes nothing in the pipeline.**
+  Production has no minimum score: it downloads every match ≥ 0.3, in rank
+  order, until one passes validation. A penalty only helps when it puts a bad
+  cut behind a good one in the same search response, which is rare (17 of
+  1,478 episodes change). The stage-1 AP measured separation against one
+  global threshold, a decision production never makes.
+- **The version still matters: 160 of 639 wrong downloads** in the history
+  episodes are another version than the one asked for (remix for the
+  original, studio for acoustic/live, extended for plain). The factor avoids
+  only 9 of them: most of these tracks had only the wrong version in the
+  results, so a reordering still downloads it. Stopping them means *not*
+  downloading, which is a per-track call (park for review?), not a score
+  tweak.
+- **The good labels are not hiding wrong versions.** 599 of 600 good labels
+  come from automatic tag validation (same version-blind normalisation), but
+  only 16 name another version, and almost all of those are confirmed by ISRC
+  or a duration within a few seconds (Spotify titles that omit "Daft Punk
+  remix", a DJ-pool "Clean Radio Edit"). A version gate would lose them.
+- **That threshold is the real lever.** A minimum score of 0.65 cuts wrong
+  downloads by 80% on the holdout history, at the cost of 8 of 291 solved
+  tracks. With the gate in place the version factor still doesn't help:
+  baseline at 0.65 beats version-aware at any threshold for the same number
+  of solved tracks. On the tune half the full responses lose 7 of 32 solved
+  tracks, so check that before shipping (bean 4zls).
+- The `versionAware` option and the strategies stay so this is reproducible.
+  Revisit at stage 2, when the version can also come from the tag title.
 
 ## 5. Next stages (not measured)
 

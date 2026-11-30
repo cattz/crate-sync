@@ -26,6 +26,8 @@ export interface MatchBreakdown {
   boosted: boolean;
   /** Set when the score came from a re-reading of the candidate tag (bg82, bg83, bg89). */
   interpretation?: "parsed-title" | "swapped" | "artist-in-title" | "truncated";
+  /** Version-agreement factor applied to the score (9vp2, `versionAware`); absent when off. */
+  version?: number;
 }
 
 export interface MatchResult {

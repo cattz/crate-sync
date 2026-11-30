@@ -33,6 +33,11 @@ export interface RankOptions {
   maxDurationDiffMs?: number;
   /** bg79 artist-evidence rule for artist-unknown candidates. Default true. */
   requireArtistEvidence?: boolean;
+  /**
+   * Drop a file whose best match scores below this (9vp2 experiment). Off when
+   * undefined: production tries every match the matcher returns, in order.
+   */
+  minScore?: number;
 }
 
 export interface RankCounts {
@@ -42,6 +47,8 @@ export interface RankCounts {
   bitrate: number;
   duration: number;
   artist: number;
+  /** Below `minScore` (only when that option is set). */
+  score: number;
 }
 
 export interface RankOutcome {
@@ -74,6 +81,7 @@ export function rankSearchFiles(
     bitrate: 0,
     duration: 0,
     artist: 0,
+    score: 0,
   };
 
   // Album is deliberately not passed: the path rarely carries a reliable one.
@@ -122,6 +130,10 @@ export function rankSearchFiles(
       requireArtistEvidence: options.requireArtistEvidence,
     });
     if (matches.length > 0) {
+      if (options.minScore != null && matches[0].score < options.minScore) {
+        counts.score++;
+        continue;
+      }
       ranked.push({ file, score: matches[0].score });
     } else {
       counts.artist++;

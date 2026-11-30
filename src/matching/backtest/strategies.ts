@@ -51,6 +51,25 @@ export function buildStrategies(
     },
     {
       ...baseline,
+      name: "version-aware",
+      description: "Scale the score by requested-vs-offered version agreement (remix/extended/edit/live, 9vp2)",
+      matcher: { ...matcher, versionAware: true },
+    },
+    {
+      ...baseline,
+      name: "version-aware+duration-gate-10s",
+      description: "version-aware plus the 10 s duration gate: does duration already cover it?",
+      matcher: { ...matcher, versionAware: true },
+      rank: { ...rank, maxDurationDiffMs: 10_000 },
+    },
+    {
+      ...baseline,
+      name: "min-score-0.65",
+      description: "Never download a file whose best match scores below 0.65 (production tries every match)",
+      rank: { ...rank, minScore: 0.65 },
+    },
+    {
+      ...baseline,
       name: "retry-budget-10",
       description: "Baseline, shelving a track after 10 wrong downloads",
       retryBudget: 10,
