@@ -717,7 +717,7 @@ describe("Handler Details", () => {
   // download handler
   // =========================================================================
   describe("handleDownload", () => {
-    function downloadPayload(trackId: string, playlistId: string, username = "uploader1") {
+    function downloadPayload(trackId: string, playlistId: string | null, username = "uploader1") {
       return JSON.stringify({
         trackId,
         playlistId,
@@ -785,6 +785,24 @@ describe("Handler Details", () => {
       const rows = testDb.select().from(schema.downloads).all();
       expect(rows.length).toBe(1);
       expect(rows[0].status).toBe("downloading");
+    });
+
+    it("converges rows with no playlist too (e5pl)", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Song A", artist: "Artist A" },
+      ]);
+      seedDownload({ trackId: trackIds[0], playlistId: null, status: "failed", createdAt: Date.now() - 2000 });
+      seedDownload({ trackId: trackIds[0], playlistId: null, status: "wishlisted", createdAt: Date.now() - 1000 });
+      const other = seedDownload({ trackId: trackIds[0], playlistId, status: "wishlisted" });
+      mockFindDownloadedFile.mockReturnValue(null);
+
+      const job = makeJob({ type: "download", payload: downloadPayload(trackIds[0], null) });
+      await handleDownload(job, TEST_CONFIG);
+
+      const rows = testDb.select().from(schema.downloads).all();
+      expect(rows.length).toBe(2);
+      expect(rows.find((r) => r.playlistId === null)!.status).toBe("downloading");
+      expect(rows.find((r) => r.playlistId === playlistId)!.id).toBe(other);
     });
 
     it("does not touch done rows", async () => {
@@ -1390,6 +1408,41 @@ describe("Handler Details", () => {
       expect(result.skipped).toBe("already_matched");
       expect(result.rowsCleaned).toBe(1);
       expect(testDb.select().from(schema.downloads).all().length).toBe(0);
+    });
+
+    it("cleans rows with no playlist when the track has a confirmed Lexicon match (e5pl)", async () => {
+      const { trackIds, playlistId } = seedPlaylist("TestPL", [
+        { title: "Lou's Tune", artist: "DARGZ" },
+      ]);
+      testDb.insert(schema.matches).values({
+        id: crypto.randomUUID(),
+        sourceType: "spotify",
+        sourceId: trackIds[0],
+        targetType: "lexicon",
+        targetId: "lex-1",
+        score: 1.0,
+        confidence: "high",
+        method: "fuzzy",
+        status: "confirmed",
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+      }).run();
+      seedDownload({ trackId: trackIds[0], playlistId: null, status: "wishlisted" });
+      const other = seedDownload({ trackId: trackIds[0], playlistId, status: "wishlisted" });
+
+      const job = makeJob({
+        type: "search",
+        payload: JSON.stringify({
+          trackId: trackIds[0], playlistId: null, title: "Lou's Tune", artist: "DARGZ", queryIndex: 0,
+        }),
+      });
+      await handleSearch(job, TEST_CONFIG);
+
+      const result = JSON.parse(
+        testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!.result!,
+      );
+      expect(result.rowsCleaned).toBe(1);
+      expect(testDb.select().from(schema.downloads).all().map((r) => r.id)).toEqual([other]);
     });
 
     it("version-strict search (iva7): ignores the confirmed match, keeps only the requested version", async () => {
