@@ -56,9 +56,17 @@ export type VerifyMethod = "tags" | "path" | "fingerprint" | "manual";
  */
 export const SUSPECT_MARGIN = 0.1;
 
+export const NO_TAGS_REASON =
+  "File has no embedded title/artist tags — matched on filename only; Lexicon would have no metadata to display";
+
+/** The one weak path-only pass that is still placed: no tags, artist known from the path. */
+function isUntaggedWithKnownArtist(reason: string | undefined, artistUnknown: boolean | undefined): boolean {
+  return reason === NO_TAGS_REASON && !artistUnknown;
+}
+
 /**
  * Outcome of validating a downloaded file against its expected track.
- * `valid` gates placement (true for passed AND suspect — behavior unchanged);
+ * `valid` gates placement (true for passed and for the suspects still placed, see bg92);
  * the rest is evidence persisted on the download row (bg57).
  */
 export interface ValidationVerdict {
@@ -552,13 +560,26 @@ export class DownloadService {
         reason = `Passed within ${SUSPECT_MARGIN} of threshold (score ${bestScore.toFixed(2)}, threshold ${threshold.toFixed(2)})`;
       } else if (!hasTags) {
         status = "suspect";
-        reason = "File has no embedded title/artist tags — matched on filename only; Lexicon would have no metadata to display";
+        reason = NO_TAGS_REASON;
       } else if (method === "path" && tagScore < threshold) {
         status = "suspect";
         reason = `Filename matches but embedded tags disagree (tags: "${tagTrack.artist} - ${tagTrack.title}", score ${tagScore.toFixed(2)}) — Lexicon reads the tags`;
       } else if (breakdown?.artistUnknown) {
         status = "suspect";
         reason = "Winning candidate has unknown artist — matched on title/duration only";
+      }
+
+      // Weak path-only passes are not placed (bg92). Audio fingerprints of
+      // 69 such placements said 54 were another recording; the one group
+      // that held up (0 wrong of 7) is an untagged file whose PATH names the
+      // artist, so that group is still placed as suspect. The rest fail,
+      // which records a rejection and lets the next candidate be tried.
+      if (
+        status === "suspect" &&
+        method === "path" &&
+        !isUntaggedWithKnownArtist(reason, breakdown?.artistUnknown)
+      ) {
+        return fail(`Weak evidence, not placed: ${reason}`, bestScore, failDetail);
       }
 
       log.debug(`Validation ${status} (${strictness})`, { score: bestScore, source: method });

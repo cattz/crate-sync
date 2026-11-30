@@ -1012,8 +1012,9 @@ describe("DownloadService", () => {
         expect(verdict.detail.reason).toContain("threshold");
       });
 
-      it("untagged file passing on path evidence is flagged suspect (no embedded tags)", async () => {
-        const service = makeService();
+      it("untagged file whose path does not name the artist is not placed (bg92)", async () => {
+        const db = mockDb();
+        const service = makeService(db);
 
         // No tags at all; directories match nothing, so the winning candidate
         // is the unknown-artist fallback (title + duration only).
@@ -1033,17 +1034,43 @@ describe("DownloadService", () => {
           file,
         );
 
+        expect(verdict.valid).toBe(false);
+        expect(verdict.status).toBe("failed");
+        expect(verdict.detail.reason).toContain("Weak evidence");
+        expect(verdict.detail.reason).toContain("no embedded");
+        expect(db.insert).toHaveBeenCalled(); // rejection recorded → next candidate
+      });
+
+      it("untagged file whose path names the artist is still placed as suspect (bg92)", async () => {
+        const service = makeService();
+
+        vi.mocked(parseFile).mockResolvedValueOnce({
+          common: { title: "", artist: "" },
+          format: { duration: 240, codec: "FLAC" },
+        } as any);
+
+        const file = makeFile({
+          filename: "@@user1\\Music\\Daft Punk\\Discovery\\01 One More Time.flac",
+        });
+
+        const verdict = await service.verifyDownload(
+          "/tmp/01 One More Time.flac",
+          { title: "One More Time", artist: "Daft Punk", durationMs: 240_000 },
+          "track-1",
+          file,
+        );
+
         expect(verdict.valid).toBe(true);
         expect(verdict.status).toBe("suspect");
         expect(verdict.method).toBe("path");
         expect(verdict.detail.reason).toContain("no embedded");
       });
 
-      it("filename matches but embedded tags disagree (same artist, wrong title) → suspect", async () => {
+      it("filename matches but embedded tags disagree (same artist, wrong title) → not placed (bg92)", async () => {
         const service = makeService();
 
-        // Same artist, different title: tags don't corroborate but don't name
-        // a *different* artist, so it's a suspect flag, not a veto.
+        // Same artist, different title: not the tag-contradiction veto, but a
+        // path-only pass the tags do not back up, which is no longer placed.
         vi.mocked(parseFile).mockResolvedValueOnce({
           common: { title: "Around the World", artist: "Daft Punk", album: "Discovery" },
           format: { duration: 240, codec: "FLAC" },
@@ -1060,9 +1087,9 @@ describe("DownloadService", () => {
           file,
         );
 
-        expect(verdict.valid).toBe(true);
-        expect(verdict.status).toBe("suspect");
-        expect(verdict.method).toBe("path");
+        expect(verdict.valid).toBe(false);
+        expect(verdict.status).toBe("failed");
+        expect(verdict.detail.reason).toContain("Weak evidence");
         expect(verdict.detail.reason).toContain("tags disagree");
       });
 
@@ -1122,7 +1149,8 @@ describe("DownloadService", () => {
 
         // Generic filename → unknown-artist path candidate wins; compilation
         // placeholder tag is not a *different* artist, just an absent one →
-        // falls through to the unknown-artist suspect path, not a veto.
+        // no veto. It is still a path-only pass with no artist anywhere, so
+        // it is not placed (bg92).
         vi.mocked(parseFile).mockResolvedValueOnce({
           common: { title: "One More Time", artist: "Various Artists", album: "Ministry of Sound" },
           format: { duration: 240, codec: "FLAC" },
@@ -1137,8 +1165,9 @@ describe("DownloadService", () => {
           file,
         );
 
-        expect(verdict.valid).toBe(true);
-        expect(verdict.status).not.toBe("failed");
+        expect(verdict.valid).toBe(false);
+        expect(verdict.detail.reason).not.toContain("Tag contradiction");
+        expect(verdict.detail.reason).toContain("Weak evidence");
       });
 
       it("tags that agree with the expected track pass cleanly (no false suspect)", async () => {

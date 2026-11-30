@@ -19,6 +19,26 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-11-30 — Weak path-only passes are not placed (bg92)
+
+- **Change**: `verifyDownload` fails a pass that would be `suspect` with method
+  `path` (near threshold, tags disagree, artist unknown, or no tags without
+  the artist in the path) instead of placing it. Still placed as suspect:
+  untagged files whose path names the artist. Soulseek only; local sources
+  unchanged.
+- **Motivation**: bg88 audio audit of the 2026-11-27 snapshot: of 69
+  `suspect:path` placements with an audio verdict, 54 were another recording
+  (e.g. "Jasno Swarez - 360" placed from Charli xcx's `01 360.flac`).
+- **Expected**: on the audited set 54 wrong placements avoided, 8 right files
+  lost (those tracks rotate to the next candidate). Bar agreed 2026-11-30:
+  library-only rules need >= 1 wrong avoided per right file lost; other rules
+  >= 3 per right file lost and <= 2% fewer tracks resolved.
+- **Eval**: `matcher:eval` before and after identical (false positives 15255,
+  fixed 11912; good 944, kept 930), as expected: it scores pairs, not
+  validation verdicts. Evidence is `matcher:backtest -- --audit`.
+- **Observed**: pending the next snapshot.
+- **Status**: active.
+
 ## 2026-11-29 — Artist alias table (bg84)
 
 - **Change**: `artist_aliases` table (migration 0021, seeded with 9 aliases from

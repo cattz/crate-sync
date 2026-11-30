@@ -152,7 +152,7 @@ pnpm dev serve
 
 ## Match verification
 
-Every accepted download stores a verification verdict (`passed`, `suspect`, or `failed`) with the match score and the evidence it was based on (audio tags vs. file path). Passes that barely cleared the threshold, or that matched on title alone because the file had no artist tag, are flagged `suspect` instead of silently accepted.
+Every accepted download stores a verification verdict (`passed`, `suspect`, or `failed`) with the match score and the evidence it was based on (audio tags vs. file path). A pass that rests only on the remote path and is weak (barely over the threshold, tags that disagree, no artist anywhere) is rejected and the next candidate is tried; the remaining weak passes (an untagged file whose path names the artist, a tag match barely over the threshold) are placed and flagged `suspect`.
 
 ### Verify the library
 
