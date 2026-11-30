@@ -17,9 +17,8 @@
  */
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { extname, join, resolve } from "node:path";
-import { parseFile } from "music-metadata";
 import { loadConfig } from "../src/config.js";
-import { FingerprintService, type AcoustidResult } from "../src/services/fingerprint-service.js";
+import { createEvidenceCollector } from "../src/matching/backtest/collect.js";
 import { readJsonl } from "../src/matching/backtest/corpus.js";
 import type { FileEvidence } from "../src/matching/backtest/evidence.js";
 
@@ -68,45 +67,13 @@ const isrcCache: Record<string, string[]> = existsSync(isrcCachePath)
   ? JSON.parse(readFileSync(isrcCachePath, "utf8"))
   : {};
 
-// Fingerprinting here ignores `verification.enabled`: the cache is built on
-// request, the toggle only governs the live pipeline.
-const fingerprints = new FingerprintService({
-  enabled: true,
+const collector = createEvidenceCollector({
   acoustidApiKey: config.verification?.acoustidApiKey ?? "",
   fpcalcPath: config.verification?.fpcalcPath ?? "fpcalc",
+  network: !noNetwork,
+  isrcCache,
 });
-const canLookup = !noNetwork && Boolean(config.verification?.acoustidApiKey);
-if (!canLookup) console.log("AcoustID lookups disabled (no API key or --no-network): tags and fingerprints only.");
-
-/**
- * AcoustID lookup that tells "no match" ([]) from "request failed" (null).
- * FingerprintService.lookupAcoustid returns [] for both, which is right for
- * the live pipeline (never a false contradiction) but would poison a cache.
- */
-async function lookupWithRetry(fp: { fingerprint: string; duration: number }): Promise<AcoustidResult[] | null> {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    await new Promise((r) => setTimeout(r, 350 + attempt * 2000));
-    try {
-      const res = await fetch("https://api.acoustid.org/v2/lookup", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          client: config.verification?.acoustidApiKey ?? "",
-          meta: "recordings",
-          duration: String(Math.round(fp.duration)),
-          fingerprint: fp.fingerprint,
-        }).toString(),
-        signal: AbortSignal.timeout(20_000),
-      });
-      if (!res.ok) continue;
-      const body = (await res.json()) as { status: string; results?: AcoustidResult[] };
-      if (body.status === "ok") return body.results ?? [];
-    } catch {
-      // retry
-    }
-  }
-  return null;
-}
+if (!collector.canLookup) console.log("AcoustID lookups disabled (no API key or --no-network): tags and fingerprints only.");
 
 let processed = 0;
 let failedLookups = 0;
@@ -123,64 +90,12 @@ for (const root of roots) {
       continue;
     }
 
-    const row: FileEvidence = { path, root: root.kind, size: stat.size, mtimeMs: stat.mtimeMs, readable: false };
-    try {
-      const meta = await parseFile(path);
-      row.readable = true;
-      row.durationMs = meta.format.duration ? Math.round(meta.format.duration * 1000) : undefined;
-      row.codec = meta.format.codec;
-      row.bitrate = meta.format.bitrate ? Math.round(meta.format.bitrate / 1000) : undefined;
-      row.lossless = meta.format.lossless;
-      const c = meta.common;
-      if (c.title || c.artist) {
-        row.tags = {
-          title: c.title ?? "",
-          artist: c.artist ?? "",
-          album: c.album,
-          albumArtist: c.albumartist,
-          artists: c.artists,
-          isrc: c.isrc,
-        };
-      }
-    } catch {
-      // unreadable: recorded as such
+    const { row, identified: hit } = await collector.collect(path, root.kind, stat);
+    if (!row) {
+      failedLookups++;
+      continue;
     }
-
-    if (row.readable) {
-      const fp = await fingerprints.fingerprintFile(path);
-      if (fp) {
-        row.fingerprint = fp.fingerprint;
-        row.fingerprintDurationS = fp.duration;
-        if (canLookup) {
-          const results = await lookupWithRetry(fp);
-          if (!results) {
-            // Not cached: a failed lookup must not read as "not identified".
-            failedLookups++;
-            continue;
-          }
-          row.acoustid = results.map((r) => ({
-            score: r.score,
-            recordings: (r.recordings ?? []).map((rec) => ({
-              id: rec.id,
-              title: rec.title,
-              artists: rec.artists?.map((a) => a.name),
-            })),
-          }));
-          // Same selection as FingerprintService.verify: confident results, top 5 recordings.
-          const recordings = results
-            .filter((r) => r.score >= 0.7 && (r.recordings?.length ?? 0) > 0)
-            .sort((a, b) => b.score - a.score)
-            .flatMap((r) => r.recordings ?? [])
-            .slice(0, 5);
-          if (recordings.length > 0) identified++;
-          row.isrcs = {};
-          for (const rec of recordings) {
-            if (!(rec.id in isrcCache)) isrcCache[rec.id] = await fingerprints.fetchIsrcs(rec.id);
-            row.isrcs[rec.id] = isrcCache[rec.id];
-          }
-        }
-      }
-    }
+    if (hit) identified++;
 
     appendFileSync(outPath, JSON.stringify(row) + "\n");
     processed++;

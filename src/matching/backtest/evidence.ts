@@ -11,8 +11,8 @@ import type { CorpusTrack, TruthRow } from "./corpus.js";
 
 export interface FileEvidence {
   path: string;
-  /** "library" = placed under the Lexicon download root; "slskd" = still in slskd's download dir. */
-  root: "library" | "slskd";
+  /** "library" = placed under the Lexicon download root; "slskd" = still in slskd's download dir; "lexicon" = a Lexicon library file behind a review proposal. */
+  root: "library" | "slskd" | "lexicon";
   size: number;
   mtimeMs: number;
   readable: boolean;
