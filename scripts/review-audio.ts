@@ -21,6 +21,7 @@ import { LexiconService } from "../src/services/lexicon-service.js";
 import { readJsonl, type CorpusTrack } from "../src/matching/backtest/corpus.js";
 import { createEvidenceCollector } from "../src/matching/backtest/collect.js";
 import { audioTruth, recordingsOf, type FileEvidence } from "../src/matching/backtest/evidence.js";
+import { parseVersion, versionFactor } from "../src/matching/version.js";
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(name);
@@ -93,13 +94,25 @@ for (const p of pending) {
       const recording = top ? { artist: top.artists?.map((a) => a.name).join(", ") ?? "", title: top.title ?? "" } : undefined;
       const off = ev.durationMs != null ? Math.round((ev.durationMs - p.durationMs) / 1000) : undefined;
       if (verdict === "good") {
-        const same = off != null && Math.abs(off) <= SAME_LENGTH_S;
+        const sameLength = off != null && Math.abs(off) <= SAME_LENGTH_S;
+        // Title strings agree once remix/live/edit descriptors are stripped;
+        // without an ISRC match the version named in the title must agree too
+        // ("My Girl (Wyclef Acoustic Remix)" is not the audio of "My Girl").
+        const wanted = parseVersion(p.title);
+        const sameVersion =
+          kind === "audio:isrc" ||
+          recordingsOf(ev).some((r) => r.title && versionFactor(wanted, parseVersion(r.title)) >= 0.95);
+        const same = sameLength && sameVersion;
+        const why = !sameVersion
+          ? `no identified recording is the ${wanted.kind || "plain"} version`
+          : `the file is ${off == null ? "of unknown length" : `${Math.abs(off)} s ${off > 0 ? "longer" : "shorter"}`}`;
+        if (!same) verdict = "version";
         verdicts.set(p.matchId, {
           status: same ? "confirmed" : "version",
           recording,
           detail: same
             ? `Audio identifies as the same recording${kind === "audio:isrc" ? " (ISRC match)" : ""}`
-            : `Audio identifies as the same song, but the file is ${off == null ? "of unknown length" : `${Math.abs(off)} s ${off > 0 ? "longer" : "shorter"}`}${says ? `: ${says}` : ""}`,
+            : `Audio identifies as the same song, but ${why}${says ? `: ${says}` : ""}`,
         });
       } else if (verdict === "bad") {
         verdicts.set(p.matchId, {
