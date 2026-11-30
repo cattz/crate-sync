@@ -156,6 +156,9 @@ if (evidenceFiles.length > 0 && !process.argv.includes("--no-audio")) {
     const before = new Map(truth.map((r) => [`${r.trackId}\u0000${r.fileKey}`, r]));
     const table = new Map<string, number>();
     const disagreements: string[] = [];
+    const localPath = new Map(links.map((l) => [`${l.trackId}\u0000${l.fileKey}`, l.evidence.path]));
+    const csv = ["pipeline,audio,artist,title,audio_says,local_path,on_disk,remote_file"];
+    const cell = (v: string) => `"${v.replace(/"/g, '""')}"`;
     for (const a of audio) {
       const b = before.get(`${a.trackId}\u0000${a.fileKey}`);
       const was = b ? `${b.verdict} (${b.kind})` : "unjudged";
@@ -164,12 +167,22 @@ if (evidenceFiles.length > 0 && !process.argv.includes("--no-audio")) {
       if (b && b.verdict !== a.verdict) {
         const t = trackIndex.get(a.trackId)!;
         disagreements.push(`  ${b.verdict} (${b.kind}) → ${a.verdict} (${a.kind})  ${t.artist} - ${t.title}  ←  ${a.fileKey}${a.reason ? `  [${a.reason}]` : ""}`);
+        const path = localPath.get(`${a.trackId}\u0000${a.fileKey}`) ?? "";
+        csv.push(
+          [`${b.verdict} (${b.kind})`, `${a.verdict} (${a.kind})`, t.artist, t.title, a.reason ?? "", path, existsSync(path) ? "yes" : "no", a.fileKey]
+            .map(cell)
+            .join(","),
+        );
       }
     }
     console.log(`\n=== Audio audit — ${evidenceFiles.length} files cached, ${links.length} linked to a judged (track, file), ${audio.length} with an audio verdict ===\n`);
     for (const [k, n] of [...table].sort((x, y) => y[1] - x[1])) console.log(`${String(n).padStart(6)}  ${k}`);
     console.log(`\nDisagreements (${disagreements.length}):`);
     for (const d of disagreements.slice(0, 40)) console.log(d);
+    const out = join(dir, "runs", "audit-disagreements.csv");
+    mkdirSync(join(dir, "runs"), { recursive: true });
+    writeFileSync(out, csv.join("\n") + "\n");
+    console.log(`\nAll ${disagreements.length} written to ${out}`);
     console.log();
     process.exit(0);
   }
