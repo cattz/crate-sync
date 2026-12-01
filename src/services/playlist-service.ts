@@ -264,8 +264,30 @@ export class PlaylistService {
     return composeDescription(playlist.notes ?? null, playlist.tags ?? null);
   }
 
-  /** Remove a playlist and its playlist_tracks entries. */
+  /**
+   * Remove a playlist, its playlist_tracks entries and its pending
+   * search/download jobs, all or nothing: the playlist delete throws when
+   * downloads rows still point at it, and the junction rows must survive that.
+   */
   removePlaylist(playlistId: string): void {
+    this.db.transaction(() => this.deletePlaylistRows(playlistId));
+  }
+
+  /**
+   * Delete a playlist with its junction rows and pending jobs. Callers wrap it
+   * in a transaction. Queued/failed search and download jobs for a playlist
+   * that no longer exists fetched the file and then failed on the downloads
+   * foreign key, re-queued every hour (v5af). A running job is left to the
+   * handlers' own check.
+   */
+  private deletePlaylistRows(playlistId: string): void {
+    this.db
+      .delete(jobs)
+      .where(
+        sql`${jobs.type} IN ('search', 'download') AND ${jobs.status} IN ('queued', 'failed')
+          AND json_extract(${jobs.payload}, '$.playlistId') = ${playlistId}`,
+      )
+      .run();
     this.playlistTracks.removeByPlaylistId(playlistId);
     this.playlists.remove(playlistId);
   }
@@ -467,18 +489,19 @@ export class PlaylistService {
       return { added, duplicates, sourcesDeleted: opts.deleteSources ? sourceIds.length : 0 };
     }
 
-    // Update target's playlist_tracks with the merged list
-    this.playlistTracks.setTracks(targetId, mergedTrackIds);
-
-    // If deleteSources, remove source playlists
+    // Update the target and remove the sources together, so a failed source
+    // delete leaves nothing half-merged
     let sourcesDeleted = 0;
-    if (opts?.deleteSources) {
-      for (const sourceId of sourceIds) {
-        this.playlistTracks.removeByPlaylistId(sourceId);
-        this.playlists.remove(sourceId);
-        sourcesDeleted++;
+    this.db.transaction(() => {
+      this.playlistTracks.setTracks(targetId, mergedTrackIds);
+
+      if (opts?.deleteSources) {
+        for (const sourceId of sourceIds) {
+          this.deletePlaylistRows(sourceId);
+          sourcesDeleted++;
+        }
       }
-    }
+    });
 
     return { added, duplicates, sourcesDeleted };
   }

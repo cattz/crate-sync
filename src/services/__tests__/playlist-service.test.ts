@@ -387,6 +387,92 @@ describe("PlaylistService", () => {
     });
   });
 
+  // v5af: jobs for a removed playlist fetched the file from Soulseek and then
+  // failed on the downloads foreign key, re-queued every hour.
+  describe("removePlaylist pending jobs and atomicity (v5af)", () => {
+    function seedPlJob(
+      playlistId: string,
+      type: "search" | "download",
+      status: "queued" | "running" | "done" | "failed",
+    ): string {
+      const id = crypto.randomUUID();
+      db.insert(schema.jobs)
+        .values({
+          id,
+          type,
+          status,
+          priority: 0,
+          payload: JSON.stringify({ trackId: "t1", playlistId }),
+          createdAt: Date.now(),
+        })
+        .run();
+      return id;
+    }
+    const jobIds = () => db.select().from(schema.jobs).all().map((j) => j.id).sort();
+
+    it("deletes its queued and failed search/download jobs, keeps the rest", () => {
+      const pl = svc.upsertPlaylist({ spotifyId: "sp-jobs", name: "Gone" });
+      const other = svc.upsertPlaylist({ spotifyId: "sp-other", name: "Other" });
+      seedPlJob(pl.id, "search", "queued");
+      seedPlJob(pl.id, "download", "failed");
+      const running = seedPlJob(pl.id, "download", "running");
+      const done = seedPlJob(pl.id, "search", "done");
+      const othersQueued = seedPlJob(other.id, "download", "queued");
+
+      svc.removePlaylist(pl.id);
+
+      expect(jobIds()).toEqual([running, done, othersQueued].sort());
+    });
+
+    it("changes nothing when the delete fails because downloads rows point at it", () => {
+      const pl = svc.upsertPlaylist({ spotifyId: "sp-fk", name: "Has downloads" });
+      const t1 = insertTrack(db, { title: "T", artist: "A" });
+      svc.setPlaylistTracks(pl.id, [t1]);
+      db.insert(schema.downloads)
+        .values({ id: crypto.randomUUID(), trackId: t1, playlistId: pl.id, status: "done", origin: "not_found", createdAt: Date.now() })
+        .run();
+      const queued = seedPlJob(pl.id, "search", "queued");
+
+      expect(() => svc.removePlaylist(pl.id)).toThrow(/FOREIGN KEY/);
+
+      // Before: playlist_tracks were already gone, leaving an empty playlist
+      expect(svc.getPlaylist(pl.id)).not.toBeNull();
+      expect(svc.getPlaylistTracks(pl.id)).toHaveLength(1);
+      expect(jobIds()).toEqual([queued]);
+    });
+
+    it("merge with deleteSources drops the sources' pending jobs", () => {
+      const target = svc.upsertPlaylist({ spotifyId: "sp-mt", name: "Target" });
+      const source = svc.upsertPlaylist({ spotifyId: "sp-ms", name: "Source" });
+      const t1 = insertTrack(db, { title: "T1", artist: "A" });
+      svc.setPlaylistTracks(source.id, [t1]);
+      seedPlJob(source.id, "download", "failed");
+      const targetJob = seedPlJob(target.id, "search", "queued");
+
+      svc.mergePlaylists(target.id, [source.id], { deleteSources: true });
+
+      expect(jobIds()).toEqual([targetJob]);
+      expect(svc.getPlaylistTracks(target.id)).toHaveLength(1);
+    });
+
+    it("merge leaves the target untouched when a source can't be deleted", () => {
+      const target = svc.upsertPlaylist({ spotifyId: "sp-mt2", name: "Target" });
+      const source = svc.upsertPlaylist({ spotifyId: "sp-ms2", name: "Source" });
+      const t1 = insertTrack(db, { title: "T1", artist: "A" });
+      const t2 = insertTrack(db, { title: "T2", artist: "B" });
+      svc.setPlaylistTracks(target.id, [t1]);
+      svc.setPlaylistTracks(source.id, [t2]);
+      db.insert(schema.downloads)
+        .values({ id: crypto.randomUUID(), trackId: t2, playlistId: source.id, status: "done", origin: "not_found", createdAt: Date.now() })
+        .run();
+
+      expect(() => svc.mergePlaylists(target.id, [source.id], { deleteSources: true })).toThrow(/FOREIGN KEY/);
+
+      expect(svc.getPlaylistTracks(target.id)).toHaveLength(1);
+      expect(svc.getPlaylistTracks(source.id)).toHaveLength(1);
+    });
+  });
+
   // -------------------------------------------------------------------------
   // renamePlaylist
   // -------------------------------------------------------------------------

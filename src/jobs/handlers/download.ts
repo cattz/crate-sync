@@ -1,5 +1,5 @@
 import { eq, and, ne, desc } from "drizzle-orm";
-import { samePlaylist } from "./search.js";
+import { samePlaylist, playlistGone } from "./search.js";
 import type { Config } from "../../config.js";
 import type { Job } from "../../db/schema.js";
 import { getDb } from "../../db/client.js";
@@ -65,6 +65,13 @@ function toSourceCandidate(sourceId: string, c: StoredCandidate): SourceCandidat
 export async function handleDownload(job: Job, config: Config): Promise<void> {
   const payload: DownloadPayload = JSON.parse(job.payload ?? "{}");
   const db = getDb();
+
+  // Before any transfer starts: the downloads row couldn't be written (v5af)
+  if (playlistGone(db, payload.playlistId)) {
+    log.info(`Download skipped: its playlist no longer exists`, { trackId: payload.trackId, playlistId: payload.playlistId });
+    completeJob(job.id, { trackId: payload.trackId, status: "playlist_gone" });
+    return;
+  }
 
   const sourceId = payload.sourceId ?? "soulseek";
   const source = getSourceById(config, sourceId);

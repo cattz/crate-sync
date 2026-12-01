@@ -223,6 +223,7 @@ import { handleSpotifySync } from "../handlers/spotify-sync.js";
 import { handleOrphanRescue } from "../handlers/orphan-rescue.js";
 import { handleTransferCompleted, handleTransferFailed } from "../handlers/transfer-event.js";
 import { handleValidate } from "../handlers/validate.js";
+import { getSourceById } from "../../sources/registry.js";
 import { handleLibraryVerify } from "../handlers/library-verify.js";
 import { handleWishlistRun } from "../handlers/wishlist-run.js";
 import { existsSync, readdirSync } from "node:fs";
@@ -746,6 +747,36 @@ describe("Handler Details", () => {
       expect(rows[0].status).toBe("downloading");
       expect(JSON.parse(rows[0].sourceMeta!).username).toBe("uploader1");
       expect(rows[0].sourceId).toBe("soulseek");
+    });
+
+    // v5af: a playlist deleted while its jobs waited. The downloads row can't
+    // be written (foreign key), so the job used to fetch the file from
+    // Soulseek and then fail, every hour.
+    it("skips before contacting any source when the playlist no longer exists (v5af)", async () => {
+      const { trackIds } = seedPlaylist("TestPL", [{ title: "Song A", artist: "Artist A" }]);
+      vi.mocked(getSourceById).mockClear();
+
+      const job = makeJob({ type: "download", payload: downloadPayload(trackIds[0], crypto.randomUUID()) });
+      await handleDownload(job, TEST_CONFIG);
+
+      const updated = testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!;
+      expect(updated.status).toBe("done");
+      expect(JSON.parse(updated.result!).status).toBe("playlist_gone");
+      expect(getSourceById).not.toHaveBeenCalled();
+      expect(testDb.select().from(schema.downloads).all()).toHaveLength(0);
+    });
+
+    it("still downloads a track with no playlist (v5af)", async () => {
+      const { trackIds } = seedPlaylist("TestPL", [{ title: "Song A", artist: "Artist A" }]);
+      mockFindDownloadedFile.mockReturnValue(null);
+
+      const job = makeJob({ type: "download", payload: downloadPayload(trackIds[0], null) });
+      await handleDownload(job, TEST_CONFIG);
+
+      const rows = testDb.select().from(schema.downloads).all();
+      expect(rows).toHaveLength(1);
+      expect(rows[0].status).toBe("downloading");
+      expect(rows[0].playlistId).toBeNull();
     });
 
     it("reuses an existing wishlisted row instead of inserting a duplicate", async () => {
@@ -1288,11 +1319,12 @@ describe("Handler Details", () => {
         strategyLog: [{ label: "full", query: "Artist Title", resultCount: 3 }],
       });
 
+      const { playlistId } = seedPlaylist("PL", []);
       const job = makeJob({
         type: "search",
         payload: JSON.stringify({
           trackId: "t1",
-          playlistId: "p1",
+          playlistId,
           title: "Title",
           artist: "Artist",
           durationMs: 200_000,
@@ -1328,6 +1360,25 @@ describe("Handler Details", () => {
       expect(dlPayload.file.username).toBe("user1");
     });
 
+    it("skips without searching when the playlist no longer exists (v5af)", async () => {
+      mockSearchAndRank.mockClear();
+      const job = makeJob({
+        type: "search",
+        payload: JSON.stringify({
+          trackId: "t1", playlistId: crypto.randomUUID(), title: "Title", artist: "Artist", queryIndex: 0,
+        }),
+      });
+
+      await handleSearch(job, TEST_CONFIG);
+
+      const updated = testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!;
+      expect(updated.status).toBe("done");
+      expect(JSON.parse(updated.result!).status).toBe("playlist_gone");
+      expect(mockSearchAndRank).not.toHaveBeenCalled();
+      expect(testDb.select().from(schema.downloads).all()).toHaveLength(0);
+      expect(testDb.select().from(schema.jobs).where(eq(schema.jobs.type, "download")).all()).toHaveLength(0);
+    });
+
     it("passes top candidates (max 5) to the download job for rotation", async () => {
       const makeRanked = (username: string, score: number) => ({
         file: {
@@ -1353,10 +1404,11 @@ describe("Handler Details", () => {
         strategyLog: [],
       });
 
+      const { playlistId } = seedPlaylist("PL", []);
       const job = makeJob({
         type: "search",
         payload: JSON.stringify({
-          trackId: "t1", playlistId: "p1", title: "Title", artist: "Artist", queryIndex: 0,
+          trackId: "t1", playlistId, title: "Title", artist: "Artist", queryIndex: 0,
         }),
       });
       await handleSearch(job, TEST_CONFIG);

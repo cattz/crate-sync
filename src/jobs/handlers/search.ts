@@ -61,6 +61,23 @@ export function samePlaylist(playlistId: string | null | undefined) {
     : eq(schema.downloads.playlistId, playlistId);
 }
 
+/**
+ * True when the job names a playlist that has since been deleted or merged
+ * away. Its downloads row can't be written (foreign key), so the job used to
+ * fetch the file from Soulseek and then fail, once an hour (v5af).
+ */
+export function playlistGone(
+  db: ReturnType<typeof getDb>,
+  playlistId: string | null | undefined,
+): boolean {
+  if (playlistId == null) return false;
+  return !db
+    .select({ id: schema.playlists.id })
+    .from(schema.playlists)
+    .where(eq(schema.playlists.id, playlistId))
+    .get();
+}
+
 export function findReusableDownloadRow(
   db: ReturnType<typeof getDb>,
   trackId: string,
@@ -141,6 +158,12 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
   }
 
   const db = getDb();
+
+  if (playlistGone(db, payload.playlistId)) {
+    log.info(`Search skipped: its playlist no longer exists`, { trackId: payload.trackId, playlistId: payload.playlistId });
+    completeJob(job.id, { trackId: payload.trackId, status: "playlist_gone" });
+    return;
+  }
 
   // -------------------------------------------------------------------------
   // Phase 0: Skip tracks that already have a CONFIRMED Lexicon match — the

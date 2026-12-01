@@ -40,7 +40,7 @@ Manage Spotify playlists from the CLI, operating on local data and pushing chang
 - **F2.6** Detect duplicates across playlists
 - **F2.7** Remove duplicates (interactive confirmation)
 - **F2.8** Repair playlist — fix broken/unplayable tracks by re-matching
-- **F2.9** Delete playlist
+- **F2.9** Delete playlist (all-or-nothing; also drops its queued/failed search and download jobs)
 - **F2.10** Push local changes back to Spotify
 
 ### 3. Song Matching Engine
