@@ -15,3 +15,5 @@ Fix options:
 - When a playlist is deleted or merged, cancel or delete its queued/failed jobs.
 - Cap the hourly re-queue for download jobs (attempt < max_attempts): no slskd-outage concern like for search, but check the deferral path (download.ts ~L147) first.
 - One-off cleanup: delete the failed jobs for the missing playlist (backup first), and check slskd downloads/Unknown for orphan files from these retries.
+
+2026-12-01 interim cleanup: the 18 failed download jobs for the missing playlist were deleted to stop the hourly re-downloads (backup data/crate-sync.pre-v5af-jobs.db). The code fix and the slskd downloads/Unknown check are still open; new jobs for a deleted playlist will loop again until then.
