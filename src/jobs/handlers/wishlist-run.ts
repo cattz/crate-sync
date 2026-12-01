@@ -7,6 +7,7 @@ import { completeJob, createJob } from "../runner.js";
 import { createLogger } from "../../utils/logger.js";
 import { LexiconService } from "../../services/lexicon-service.js";
 import { reconcilePlaylistDownloads } from "../../services/match-health.js";
+import { WISHLISTED_MISS } from "./search.js";
 import {
   DEFAULT_UPGRADE_CONFIG,
   detectArrivals,
@@ -20,7 +21,8 @@ const log = createLogger("wishlist");
 /**
  * Process the wishlist:
  * 1. Re-queue wishlisted downloads whose nextRetryAt has passed
- * 2. Optionally re-queue failed search/download jobs (manual trigger)
+ * 2. Re-queue failed search/download jobs, except searches whose miss went
+ *    to the wishlist (step 1 owns those, rt1u)
  * 3. Library-wide reconcile sweep (bg68): every "done" download whose track
  *    no longer has a live confirmed Lexicon match gets re-checked — same
  *    logic playlist Re-scan already runs on demand, just running here on
@@ -174,17 +176,39 @@ export async function handleWishlistRun(job: Job, config: Config): Promise<void>
     });
   }
 
-  // 2. Also re-queue any orphaned failed search jobs (manual cleanup)
+  // 2. Re-queue failed search/download jobs (e.g. slskd was offline). Not a
+  // search whose miss went to the wishlist: step 1 schedules its next try,
+  // and re-queueing it searched the track again every hour, forever (rt1u).
+  // Nor a search whose track already has one queued or running.
   const failedJobs = db
     .select()
     .from(schema.jobs)
     .where(
-      sql`${schema.jobs.status} = 'failed' AND ${schema.jobs.type} IN ('search', 'download')`,
+      and(
+        sql`${schema.jobs.status} = 'failed' AND ${schema.jobs.type} IN ('search', 'download')`,
+        sql`NOT (${schema.jobs.type} = 'search' AND coalesce(${schema.jobs.error}, '') LIKE ${"%" + WISHLISTED_MISS})`,
+      ),
     )
     .all();
 
   let requeued = 0;
   for (const failedJob of failedJobs) {
+    if (failedJob.type === "search") {
+      const trackId = failedJob.payload ? JSON.parse(failedJob.payload).trackId : undefined;
+      const pending = db
+        .select({ id: schema.jobs.id })
+        .from(schema.jobs)
+        .where(
+          and(
+            eq(schema.jobs.type, "search"),
+            sql`${schema.jobs.status} IN ('queued', 'running')`,
+            sql`json_extract(${schema.jobs.payload}, '$.trackId') = ${trackId}`,
+          ),
+        )
+        .limit(1)
+        .get();
+      if (pending) continue;
+    }
     db.update(schema.jobs)
       .set({ status: "queued", error: null })
       .where(eq(schema.jobs.id, failedJob.id))

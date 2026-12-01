@@ -312,6 +312,53 @@ describe("Job Handlers", () => {
       expect(wishlistResult.failedRequeued).toBe(2);
     });
 
+    // rt1u: a miss adds the track to the wishlist and then fails its job.
+    // Re-queueing that job searched the track every hour forever, bypassing
+    // the wishlist's own retry, and piled up wishlisted rows.
+    function failedSearch(trackId: string, error: string) {
+      const job = makeJob({ type: "search", payload: JSON.stringify({ trackId, playlistId: null }) });
+      testDb.update(schema.jobs)
+        .set({ status: "failed", error, attempt: 1, completedAt: Date.now() - 1000 })
+        .where(eq(schema.jobs.id, job.id))
+        .run();
+      return job.id;
+    }
+    const statusOf = (id: string) =>
+      testDb.select().from(schema.jobs).where(eq(schema.jobs.id, id)).get()!.status;
+
+    it("leaves a search whose miss went to the wishlist failed (rt1u)", async () => {
+      const id = failedSearch(
+        "t1",
+        "No viable results: soulseek: no viable candidates. Added to wishlist.",
+      );
+
+      const wishlistJob = makeJob({ type: "wishlist_run" });
+      await handleWishlistRun(wishlistJob, TEST_CONFIG);
+
+      expect(statusOf(id)).toBe("failed");
+      const result = JSON.parse(
+        testDb.select().from(schema.jobs).where(eq(schema.jobs.id, wishlistJob.id)).get()!.result!,
+      );
+      expect(result.failedRequeued).toBe(0);
+    });
+
+    it("still re-queues a search that failed because slskd was offline (rt1u)", async () => {
+      const id = failedSearch("t1", "slskd not connected to Soulseek network (timed out after 60s)");
+
+      await handleWishlistRun(makeJob({ type: "wishlist_run" }), TEST_CONFIG);
+
+      expect(statusOf(id)).toBe("queued");
+    });
+
+    it("does not re-queue a failed search when its track already has one queued (rt1u)", async () => {
+      const first = failedSearch("t1", "slskd not connected to Soulseek network (timed out after 60s)");
+      const second = failedSearch("t1", "slskd not connected to Soulseek network (timed out after 60s)");
+
+      await handleWishlistRun(makeJob({ type: "wishlist_run" }), TEST_CONFIG);
+
+      expect([statusOf(first), statusOf(second)].sort()).toEqual(["failed", "queued"]);
+    });
+
     it("completes with requeued: 0 when no eligible jobs", async () => {
       const wishlistJob = makeJob({ type: "wishlist_run" });
       await handleWishlistRun(wishlistJob, TEST_CONFIG);

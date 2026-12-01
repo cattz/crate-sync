@@ -27,6 +27,13 @@ const MIN_VIABLE_SCORE = 0.3;
 const AVAILABILITY_WAIT_MS = 60_000;
 
 /**
+ * Ends the error of a search job whose miss went to the wishlist. The
+ * wishlist schedules the next search, so `wishlist_run` must not re-queue
+ * such a job (rt1u).
+ */
+export const WISHLISTED_MISS = "Added to wishlist.";
+
+/**
  * Find the (at most one) reusable downloads row for this track+playlist,
  * deleting any surplus duplicates beyond the newest along the way (bg67) —
  * mirrors `download.ts`'s converge pattern. Every insert site in this file
@@ -274,10 +281,7 @@ export async function handleSearch(job: Job, config: Config): Promise<void> {
 
   addToWishlist(db, payload, diagnostics, config);
 
-  failJob(
-    job.id,
-    `No viable results: ${diagnostics}. Added to wishlist.`,
-  );
+  failJob(job.id, `No viable results: ${diagnostics}. ${WISHLISTED_MISS}`);
 }
 
 // ---------------------------------------------------------------------------

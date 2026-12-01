@@ -229,7 +229,7 @@ The sync pipeline is decomposed into independent jobs stored in a `jobs` table (
 spotify_sync → match → search → download → (validate) → lexicon_sync
 ```
 
-Failed jobs are retried with exponential backoff (1h → 6h → 24h → 7d). A periodic wishlist scanner re-queues failed searches past their cooldown.
+Failed jobs are retried with exponential backoff (1h → 6h → 24h → 7d). A periodic wishlist scanner re-searches wishlisted tracks past their cooldown. It also re-queues failed search/download jobs, except searches whose miss went to the wishlist (the wishlist owns their retry) and searches whose track already has one queued (rt1u).
 
 Designed so migration to a message broker (BullMQ/Redis) is ~2-3 days: replace `db.insert(jobs)` with `queue.add()`, replace polling with `worker.process()`, keep all handlers identical.
 
