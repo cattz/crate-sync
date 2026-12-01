@@ -1,18 +1,57 @@
 ---
 services:
+  # Owns the network that slskd runs in and rate-limits new outbound TCP
+  # connections. One popular search makes slskd dial about 5,700 peers within a
+  # second, which stalls the home router (Comtrend) for the whole house; at 40 a
+  # second the search still gets its results. The excess is refused locally.
+  # Measured on 2026-11-30 (bead a-xesteira-qcs in infra/a-xesteira).
+  slskd-net:
+    build:
+      dockerfile_inline: |
+        FROM alpine:3.20
+        RUN apk add --no-cache iptables
+    container_name: slskd-net
+    init: true
+    cap_add:
+      - NET_ADMIN
+    command:
+      - sh
+      - -c
+      - |
+        iptables -F OUTPUT
+        iptables -A OUTPUT -o lo -j ACCEPT
+        # 0.0.0.0/8: OrbStack's host.docker.internal (crate-sync webhook).
+        iptables -A OUTPUT -p tcp --syn -d 0.0.0.0/8 -j ACCEPT
+        iptables -A OUTPUT -p tcp --syn -d 10.0.0.0/8 -j ACCEPT
+        iptables -A OUTPUT -p tcp --syn -d 172.16.0.0/12 -j ACCEPT
+        iptables -A OUTPUT -p tcp --syn -d 192.168.0.0/16 -j ACCEPT
+        iptables -A OUTPUT -p tcp --syn -m limit --limit 40/second --limit-burst 80 -j ACCEPT
+        iptables -A OUTPUT -p tcp --syn -j REJECT --reject-with tcp-reset
+        exec sleep infinity
+    healthcheck:
+      test: ["CMD", "iptables", "-C", "OUTPUT", "-p", "tcp", "--syn", "-j", "REJECT", "--reject-with", "tcp-reset"]
+      interval: 5s
+      retries: 6
+    ports:
+      - "5030:5030"
+      - "5031:5031"
+      - "50300:50300"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: always
+
   slskd:
     build:
       context: ../../slskd
       dockerfile: Dockerfile
     container_name: slskd
-    ports:
-      - "5030:5030"
-      - "5031:5031"
-      - "50300:50300"
+    # Ports and extra hosts live on slskd-net, whose network this shares.
+    network_mode: "service:slskd-net"
+    depends_on:
+      slskd-net:
+        condition: service_healthy
     env_file:
       - .env
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     volumes:
       - ./data:/app
       - ./scripts:/app/scripts
