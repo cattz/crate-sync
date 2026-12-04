@@ -245,28 +245,22 @@ playlistRoutes.post("/merge", async (c) => {
     return c.json({ error: "sourceIds is required and must not be empty" }, 400);
   }
 
-  // Resolve or create the target playlist
-  let resolvedTargetId: string;
-  if (targetId === "new") {
+  // Validate the target; a "new" one is created with the merge itself
+  const createNew = targetId === "new";
+  if (createNew) {
     if (dryRun) {
       return c.json({ error: "Cannot create a new playlist in dry-run mode" }, 400);
     }
     if (!targetName?.trim()) {
       return c.json({ error: "targetName is required when creating a new playlist" }, 400);
     }
-    const newPlaylist = svc.createLocalPlaylist(targetName.trim());
-    resolvedTargetId = newPlaylist.id;
-  } else {
-    const target = svc.getPlaylist(targetId);
-    if (!target) {
-      return c.json({ error: "Target playlist not found" }, 404);
-    }
-    resolvedTargetId = target.id;
+  } else if (!svc.getPlaylist(targetId)) {
+    return c.json({ error: "Target playlist not found" }, 404);
   }
 
   // Validate source playlists
   for (const sid of sourceIds) {
-    if (sid === resolvedTargetId) {
+    if (!createNew && sid === targetId) {
       return c.json({ error: "Cannot merge a playlist into itself" }, 400);
     }
     const source = svc.getPlaylist(sid);
@@ -276,11 +270,13 @@ playlistRoutes.post("/merge", async (c) => {
   }
 
   try {
-    const result = svc.mergePlaylists(resolvedTargetId, sourceIds, { deleteSources, dryRun });
+    const result = createNew
+      ? svc.mergeIntoNewPlaylist(targetName!.trim(), sourceIds, { deleteSources })
+      : { targetId, ...svc.mergePlaylists(targetId, sourceIds, { deleteSources, dryRun }) };
 
     return c.json({
       ok: true,
-      targetId: resolvedTargetId,
+      targetId: result.targetId,
       added: result.added,
       duplicates: result.duplicates,
       sourcesDeleted: result.sourcesDeleted,

@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import Database from "better-sqlite3";
+import { eq } from "drizzle-orm";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
@@ -76,6 +77,20 @@ describe("PlaylistService", () => {
   afterEach(() => {
     sqlite.close();
   });
+
+  function seedDownload(
+    trackId: string,
+    playlistId: string,
+    status: "pending" | "downloading" | "done" | "failed" | "wishlisted",
+  ): string {
+    const id = crypto.randomUUID();
+    db.insert(schema.downloads)
+      .values({ id, trackId, playlistId, status, origin: "not_found", createdAt: Date.now() })
+      .run();
+    return id;
+  }
+  const downloadOf = (id: string) =>
+    db.select().from(schema.downloads).where(eq(schema.downloads.id, id)).get();
 
   // -------------------------------------------------------------------------
   // getPlaylists
@@ -424,21 +439,27 @@ describe("PlaylistService", () => {
       expect(jobIds()).toEqual([running, done, othersQueued].sort());
     });
 
-    it("changes nothing when the delete fails because downloads rows point at it", () => {
+    // Forces the playlist delete to fail, to check nothing else is applied
+    function failPlaylistDeletes() {
+      sqlite.exec(
+        "CREATE TRIGGER fail_pl_delete BEFORE DELETE ON playlists BEGIN SELECT RAISE(ABORT, 'forced failure'); END;",
+      );
+    }
+
+    it("changes nothing when the playlist delete fails", () => {
       const pl = svc.upsertPlaylist({ spotifyId: "sp-fk", name: "Has downloads" });
       const t1 = insertTrack(db, { title: "T", artist: "A" });
       svc.setPlaylistTracks(pl.id, [t1]);
-      db.insert(schema.downloads)
-        .values({ id: crypto.randomUUID(), trackId: t1, playlistId: pl.id, status: "done", origin: "not_found", createdAt: Date.now() })
-        .run();
+      const dl = seedDownload(t1, pl.id, "wishlisted");
       const queued = seedPlJob(pl.id, "search", "queued");
+      failPlaylistDeletes();
 
-      expect(() => svc.removePlaylist(pl.id)).toThrow(/FOREIGN KEY/);
+      expect(() => svc.removePlaylist(pl.id)).toThrow(/forced failure/);
 
-      // Before: playlist_tracks were already gone, leaving an empty playlist
       expect(svc.getPlaylist(pl.id)).not.toBeNull();
       expect(svc.getPlaylistTracks(pl.id)).toHaveLength(1);
       expect(jobIds()).toEqual([queued]);
+      expect(downloadOf(dl)).toMatchObject({ playlistId: pl.id, status: "wishlisted" });
     });
 
     it("merge with deleteSources drops the sources' pending jobs", () => {
@@ -462,14 +483,119 @@ describe("PlaylistService", () => {
       const t2 = insertTrack(db, { title: "T2", artist: "B" });
       svc.setPlaylistTracks(target.id, [t1]);
       svc.setPlaylistTracks(source.id, [t2]);
-      db.insert(schema.downloads)
-        .values({ id: crypto.randomUUID(), trackId: t2, playlistId: source.id, status: "done", origin: "not_found", createdAt: Date.now() })
-        .run();
+      const dl = seedDownload(t2, source.id, "wishlisted");
+      failPlaylistDeletes();
 
-      expect(() => svc.mergePlaylists(target.id, [source.id], { deleteSources: true })).toThrow(/FOREIGN KEY/);
+      expect(() => svc.mergePlaylists(target.id, [source.id], { deleteSources: true })).toThrow(/forced failure/);
 
       expect(svc.getPlaylistTracks(target.id)).toHaveLength(1);
       expect(svc.getPlaylistTracks(source.id)).toHaveLength(1);
+      expect(downloadOf(dl)).toMatchObject({ playlistId: source.id });
+    });
+
+    it("a failed merge into a new playlist leaves no playlist behind", () => {
+      const source = svc.upsertPlaylist({ spotifyId: "sp-ms3", name: "Source" });
+      const t1 = insertTrack(db, { title: "T1", artist: "A" });
+      svc.setPlaylistTracks(source.id, [t1]);
+      failPlaylistDeletes();
+
+      expect(() => svc.mergeIntoNewPlaylist("Merged", [source.id], { deleteSources: true })).toThrow(/forced failure/);
+
+      const names = db.select().from(schema.playlists).all().map((p) => p.name);
+      expect(names).toEqual(["Source"]);
+    });
+  });
+
+  // iis4: downloads and sync_log rows reference playlists.id without ON
+  // DELETE, so deleting a playlist they pointed at failed on the foreign key.
+  describe("deleting a playlist with downloads and sync_log rows (iis4)", () => {
+    function setup() {
+      const pl = svc.upsertPlaylist({ spotifyId: "sp-del", name: "Gone" });
+      const t = ["T1", "T2", "T3", "T4", "T5"].map((title) => insertTrack(db, { title, artist: "A" }));
+      svc.setPlaylistTracks(pl.id, t);
+      return { pl, t };
+    }
+
+    it("removePlaylist keeps done and in-flight downloads, detached", () => {
+      const { pl, t } = setup();
+      const done = seedDownload(t[0], pl.id, "done");
+      const inFlight = seedDownload(t[1], pl.id, "downloading");
+      db.insert(schema.syncLog).values({ id: crypto.randomUUID(), playlistId: pl.id, action: "sync", createdAt: Date.now() }).run();
+
+      svc.removePlaylist(pl.id);
+
+      expect(svc.getPlaylist(pl.id)).toBeNull();
+      expect(downloadOf(done)).toMatchObject({ status: "done", playlistId: null });
+      expect(downloadOf(inFlight)).toMatchObject({ status: "downloading", playlistId: null });
+      expect(db.select().from(schema.syncLog).all()).toEqual([expect.objectContaining({ playlistId: null })]);
+    });
+
+    it("removePlaylist drops downloads not yet acquired, so they stop retrying", () => {
+      const { pl, t } = setup();
+      const other = svc.upsertPlaylist({ spotifyId: "sp-keep", name: "Other" });
+      const wishlisted = seedDownload(t[0], pl.id, "wishlisted");
+      const failed = seedDownload(t[1], pl.id, "failed");
+      const pending = seedDownload(t[2], pl.id, "pending");
+      const othersWishlisted = seedDownload(t[0], other.id, "wishlisted");
+
+      svc.removePlaylist(pl.id);
+
+      expect(downloadOf(wishlisted)).toBeUndefined();
+      expect(downloadOf(failed)).toBeUndefined();
+      expect(downloadOf(pending)).toBeUndefined();
+      expect(downloadOf(othersWishlisted)).toMatchObject({ playlistId: other.id, status: "wishlisted" });
+    });
+
+    it("merge moves the sources' pending downloads to the target", () => {
+      const { pl: source, t } = setup();
+      const target = svc.upsertPlaylist({ spotifyId: "sp-tgt", name: "Target" });
+      const wishlisted = seedDownload(t[0], source.id, "wishlisted");
+      const failed = seedDownload(t[1], source.id, "failed");
+      const done = seedDownload(t[2], source.id, "done");
+
+      svc.mergePlaylists(target.id, [source.id], { deleteSources: true });
+
+      expect(svc.getPlaylist(source.id)).toBeNull();
+      expect(svc.getPlaylistTracks(target.id)).toHaveLength(5);
+      expect(downloadOf(wishlisted)).toMatchObject({ playlistId: target.id, status: "wishlisted" });
+      expect(downloadOf(failed)).toMatchObject({ playlistId: target.id, status: "failed" });
+      expect(downloadOf(done)).toMatchObject({ playlistId: null, status: "done" });
+    });
+
+    it("merge drops a source download when the target already has one for that track", () => {
+      const { pl: source, t } = setup();
+      const target = svc.upsertPlaylist({ spotifyId: "sp-tgt2", name: "Target" });
+      const targetDone = seedDownload(t[0], target.id, "done");
+      const sourceWishlisted = seedDownload(t[0], source.id, "wishlisted");
+
+      svc.mergePlaylists(target.id, [source.id], { deleteSources: true });
+
+      expect(downloadOf(sourceWishlisted)).toBeUndefined();
+      expect(downloadOf(targetDone)).toMatchObject({ playlistId: target.id, status: "done" });
+      const targetRows = db.select().from(schema.downloads).all().filter((d) => d.playlistId === target.id);
+      expect(targetRows).toHaveLength(1);
+    });
+
+    it("merge without deleteSources leaves the sources' downloads alone", () => {
+      const { pl: source, t } = setup();
+      const target = svc.upsertPlaylist({ spotifyId: "sp-tgt3", name: "Target" });
+      const wishlisted = seedDownload(t[0], source.id, "wishlisted");
+
+      svc.mergePlaylists(target.id, [source.id]);
+
+      expect(downloadOf(wishlisted)).toMatchObject({ playlistId: source.id });
+    });
+
+    it("mergeIntoNewPlaylist creates the target and moves pending downloads to it", () => {
+      const { pl: source, t } = setup();
+      const wishlisted = seedDownload(t[0], source.id, "wishlisted");
+
+      const result = svc.mergeIntoNewPlaylist("Merged", [source.id], { deleteSources: true });
+
+      expect(result).toMatchObject({ added: 5, duplicates: 0, sourcesDeleted: 1 });
+      expect(svc.getPlaylist(result.targetId)).toMatchObject({ name: "Merged", source: "local" });
+      expect(svc.getPlaylistTracks(result.targetId)).toHaveLength(5);
+      expect(downloadOf(wishlisted)).toMatchObject({ playlistId: result.targetId });
     });
   });
 

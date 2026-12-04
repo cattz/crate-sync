@@ -1,8 +1,9 @@
-import { eq, and, sql, desc } from "drizzle-orm";
+import { eq, and, sql, desc, inArray, notInArray } from "drizzle-orm";
 import {
   matches,
   downloads,
   jobs,
+  syncLog,
   playlists as playlistsTable,
   type Playlist,
   type Track,
@@ -266,8 +267,8 @@ export class PlaylistService {
 
   /**
    * Remove a playlist, its playlist_tracks entries and its pending
-   * search/download jobs, all or nothing: the playlist delete throws when
-   * downloads rows still point at it, and the junction rows must survive that.
+   * search/download jobs, all or nothing. Downloads and sync_log rows that
+   * point at it are detached or dropped first (iis4), see deletePlaylistRows.
    */
   removePlaylist(playlistId: string): void {
     this.db.transaction(() => this.deletePlaylistRows(playlistId));
@@ -279,8 +280,18 @@ export class PlaylistService {
    * that no longer exists fetched the file and then failed on the downloads
    * foreign key, re-queued every hour (v5af). A running job is left to the
    * handlers' own check.
+   *
+   * Downloads and sync_log rows reference playlists.id without ON DELETE, so
+   * the playlist delete failed while any pointed at it (iis4):
+   * - Not-yet-acquired downloads (pending, failed, wishlisted) are only
+   *   wanted for this playlist. On a merge they move to `mergeTargetId`
+   *   unless the target already has a row for that track; otherwise they are
+   *   deleted. Detaching them instead would keep them retrying: the wishlist
+   *   retries playlist-less rows (liked songs).
+   * - Done and in-flight downloads keep their history with playlist_id NULL.
+   * - sync_log rows keep their history with playlist_id NULL.
    */
-  private deletePlaylistRows(playlistId: string): void {
+  private deletePlaylistRows(playlistId: string, mergeTargetId?: string): void {
     this.db
       .delete(jobs)
       .where(
@@ -288,6 +299,31 @@ export class PlaylistService {
           AND json_extract(${jobs.payload}, '$.playlistId') = ${playlistId}`,
       )
       .run();
+
+    const notAcquired = ["pending", "failed", "wishlisted"] as const;
+    const ofPlaylist = eq(downloads.playlistId, playlistId);
+
+    if (mergeTargetId) {
+      const targetTrackIds = this.db
+        .select({ trackId: downloads.trackId })
+        .from(downloads)
+        .where(eq(downloads.playlistId, mergeTargetId))
+        .all()
+        .map((r) => r.trackId);
+      const movable = and(ofPlaylist, inArray(downloads.status, [...notAcquired]));
+      this.db
+        .update(downloads)
+        .set({ playlistId: mergeTargetId })
+        .where(targetTrackIds.length > 0 ? and(movable, notInArray(downloads.trackId, targetTrackIds)) : movable)
+        .run();
+    }
+    this.db
+      .delete(downloads)
+      .where(and(ofPlaylist, inArray(downloads.status, [...notAcquired])))
+      .run();
+    this.db.update(downloads).set({ playlistId: null }).where(ofPlaylist).run();
+    this.db.update(syncLog).set({ playlistId: null }).where(eq(syncLog.playlistId, playlistId)).run();
+
     this.playlistTracks.removeByPlaylistId(playlistId);
     this.playlists.remove(playlistId);
   }
@@ -455,6 +491,32 @@ export class PlaylistService {
     sourceIds: string[],
     opts?: { deleteSources?: boolean; dryRun?: boolean },
   ): { added: number; duplicates: number; sourcesDeleted: number } {
+    if (opts?.dryRun) return this.applyMerge(targetId, sourceIds, opts);
+    return this.db.transaction(() => this.applyMerge(targetId, sourceIds, opts));
+  }
+
+  /**
+   * Merge sources into a new local playlist. The playlist is created in the
+   * same transaction as the merge, so a failed merge leaves no empty
+   * playlist behind (iis4).
+   */
+  mergeIntoNewPlaylist(
+    name: string,
+    sourceIds: string[],
+    opts?: { deleteSources?: boolean },
+  ): { targetId: string; added: number; duplicates: number; sourcesDeleted: number } {
+    return this.db.transaction(() => {
+      const target = this.createLocalPlaylist(name);
+      return { targetId: target.id, ...this.applyMerge(target.id, sourceIds, opts) };
+    });
+  }
+
+  /** Merge body; callers provide the transaction (none needed for a dry run). */
+  private applyMerge(
+    targetId: string,
+    sourceIds: string[],
+    opts?: { deleteSources?: boolean; dryRun?: boolean },
+  ): { added: number; duplicates: number; sourcesDeleted: number } {
     // Validate: source cannot be the same as target
     for (const sourceId of sourceIds) {
       if (sourceId === targetId) {
@@ -489,19 +551,17 @@ export class PlaylistService {
       return { added, duplicates, sourcesDeleted: opts.deleteSources ? sourceIds.length : 0 };
     }
 
-    // Update the target and remove the sources together, so a failed source
-    // delete leaves nothing half-merged
+    // Runs inside the caller's transaction, so a failed source delete leaves
+    // nothing half-merged
     let sourcesDeleted = 0;
-    this.db.transaction(() => {
-      this.playlistTracks.setTracks(targetId, mergedTrackIds);
+    this.playlistTracks.setTracks(targetId, mergedTrackIds);
 
-      if (opts?.deleteSources) {
-        for (const sourceId of sourceIds) {
-          this.deletePlaylistRows(sourceId);
-          sourcesDeleted++;
-        }
+    if (opts?.deleteSources) {
+      for (const sourceId of sourceIds) {
+        this.deletePlaylistRows(sourceId, targetId);
+        sourcesDeleted++;
       }
-    });
+    }
 
     return { added, duplicates, sourcesDeleted };
   }

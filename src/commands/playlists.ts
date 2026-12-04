@@ -303,11 +303,7 @@ export function registerPlaylistCommands(program: Command): void {
         }
 
         if (opts.push) {
-          if (!targetPlaylist.spotifyId) {
-            console.log(chalk.yellow("No Spotify ID for target playlist — skipping push."));
-            return;
-          }
-
+          // A target without a Spotify ID is created there by the push (bg47)
           const config = loadConfig();
           const spotify = new SpotifyService(config.spotify);
 
@@ -316,8 +312,15 @@ export function registerPlaylistCommands(program: Command): void {
             return;
           }
 
-          const summary = await pushPlaylist(targetPlaylist.id, spotify, service);
-          console.log(chalk.green(`Pushed to Spotify: +${summary.tracksAdded} -${summary.tracksRemoved}`));
+          const summary = await pushPlaylist(targetPlaylist.id, spotify, service, {
+            autoAcceptThreshold: config.matching.autoAcceptThreshold,
+            reviewThreshold: config.matching.reviewThreshold,
+          });
+          if (summary.requiresConfirmation) {
+            console.log(chalk.yellow(`Not pushed: ${summary.confirmationMessage} Confirm it from the playlist page in the web UI.`));
+          } else {
+            console.log(chalk.green(`${summary.created ? "Created on" : "Pushed to"} Spotify: +${summary.tracksAdded} -${summary.tracksRemoved}`));
+          }
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
