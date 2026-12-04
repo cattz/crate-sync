@@ -97,9 +97,15 @@ export function useImportPlaylist() {
 }
 
 export function usePushPlaylist() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (params: { id: string; confirmed?: boolean }) =>
       api.pushPlaylist(params.id, { confirmed: params.confirmed }),
+    // A first push links the playlist to a new Spotify ID
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["playlists"] });
+      qc.invalidateQueries({ queryKey: ["playlist"] });
+    },
   });
 }
 

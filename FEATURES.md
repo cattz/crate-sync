@@ -35,7 +35,7 @@ Manage Spotify playlists from the CLI, operating on local data and pushing chang
 - **F2.1** List playlists (with search/filter)
 - **F2.2** Rename playlist (single)
 - **F2.3** Bulk rename playlists (pattern-based)
-- **F2.4** Merge two or more playlists
+- **F2.4** Merge two or more playlists (optionally delete the sources and push the result to Spotify)
 - **F2.5** Detect duplicates within a playlist
 - **F2.6** Detect duplicates across playlists
 - **F2.7** Remove duplicates (interactive confirmation)

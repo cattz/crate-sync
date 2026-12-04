@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from "react";
 import { Link, useSearchParams } from "react-router";
-import { usePlaylists, useRenamePlaylist, useDeletePlaylist, useSyncPlaylists, useBulkRename, useBulkSync, useBulkUpdateTags, useMergePlaylists, useImportPlaylist } from "../api/hooks.js";
+import { usePlaylists, useRenamePlaylist, useDeletePlaylist, useSyncPlaylists, useBulkRename, useBulkSync, useBulkUpdateTags, useMergePlaylists, useImportPlaylist, usePushPlaylist } from "../api/hooks.js";
 import type { Playlist, BulkRenamePreview } from "../api/client.js";
 import { useMultiSelect } from "../hooks/useMultiSelect.js";
 import { BulkToolbar } from "../components/BulkToolbar.js";
@@ -495,7 +495,9 @@ function MergeModal({
   const [targetId, setTargetId] = useState<string>("new");
   const [newPlaylistName, setNewPlaylistName] = useState("");
   const [deleteSources, setDeleteSources] = useState(false);
+  const [pushToSpotify, setPushToSpotify] = useState(false);
   const merge = useMergePlaylists();
+  const push = usePushPlaylist();
   const [result, setResult] = useState<{ added: number; duplicates: number } | null>(null);
 
   const selectedIds = new Set(selectedPlaylists.map((p) => p.id));
@@ -507,13 +509,21 @@ function MergeModal({
 
   const handleMerge = async () => {
     const sourceIds = selectedPlaylists.map((p) => p.id);
-    const data = await merge.mutateAsync({
-      targetId,
-      targetName: targetId === "new" ? newPlaylistName.trim() : undefined,
-      sourceIds,
-      deleteSources,
-    });
+    let data;
+    try {
+      data = await merge.mutateAsync({
+        targetId,
+        targetName: targetId === "new" ? newPlaylistName.trim() : undefined,
+        sourceIds,
+        deleteSources,
+      });
+    } catch {
+      return; // shown inline via merge.isError
+    }
     setResult({ added: data.added, duplicates: data.duplicates });
+    // Never pass confirmed: a push that would remove tracks stops here and
+    // the user confirms it from the playlist page.
+    if (pushToSpotify) push.mutate({ id: data.targetId });
   };
 
   return (
@@ -546,14 +556,24 @@ function MergeModal({
           )}
         </div>
 
-        <div style={{ marginBottom: "0.75rem" }}>
+        <div style={{ marginBottom: "0.75rem", display: "flex", gap: "1.5rem", flexWrap: "wrap" }}>
           <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", cursor: "pointer" }}>
             <input
               type="checkbox"
               checked={deleteSources}
               onChange={(e) => setDeleteSources(e.target.checked)}
+              disabled={!!result}
             />
             <span className="text-sm">Delete source playlists after merge</span>
+          </label>
+          <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={pushToSpotify}
+              onChange={(e) => setPushToSpotify(e.target.checked)}
+              disabled={!!result}
+            />
+            <span className="text-sm">Push to Spotify</span>
           </label>
         </div>
 
@@ -572,13 +592,36 @@ function MergeModal({
           </p>
         )}
 
+        {push.isPending && (
+          <p className="text-sm text-muted" style={{ marginBottom: "0.5rem" }}>Pushing to Spotify...</p>
+        )}
+        {push.isSuccess && push.data.requiresConfirmation && (
+          <p className="text-sm" style={{ color: "var(--danger)", marginBottom: "0.5rem" }}>
+            Not pushed: {push.data.confirmationMessage} Push from the playlist page to confirm.
+          </p>
+        )}
+        {push.isSuccess && !push.data.requiresConfirmation && (
+          <p className="text-sm" style={{ color: "var(--accent)", marginBottom: "0.5rem" }}>
+            {push.data.created ? "Created on Spotify: " : "Pushed to Spotify: "}
+            {push.data.tracksAdded} added, {push.data.tracksRemoved} removed
+            {push.data.unmatched && push.data.unmatched.length > 0 && (
+              <> — {push.data.unmatched.length} skipped (no Spotify match)</>
+            )}
+          </p>
+        )}
+        {push.isError && (
+          <p className="text-sm" style={{ color: "var(--danger)", marginBottom: "0.5rem" }}>
+            Merged, but the push failed: {push.error.message}
+          </p>
+        )}
+
         {merge.isError && (
           <p style={{ color: "var(--danger)", marginBottom: "0.5rem" }}>{merge.error.message}</p>
         )}
 
         <div className="flex gap-1" style={{ justifyContent: "flex-end" }}>
           {result ? (
-            <button className="primary" onClick={onClose}>Close</button>
+            <button className="primary" onClick={onClose} disabled={push.isPending}>Close</button>
           ) : (
             <>
               <button onClick={onClose}>Cancel</button>
