@@ -1,44 +1,66 @@
 /**
- * Phase 3 executor for the Lexicon tidy-up (bean bg74): playlist cleanup.
+ * Runner for the Lexicon playlist reorganisation (bean bg94).
  *
- *   1. delete every EMPTY plain playlist (re-derived live, so the list is
- *      always current — matches the audited set of 36)
- *   2. delete stale utility playlists by id, with name verification:
- *      "Duplicate Tracks 2026-03-04" (149), "Duplicate Tracks 2026-04-04" (236),
- *      test smartlist "Prueba" (217), duplicate root "Missing" smartlist (270)
- *   3. delete the Lexicon/Mobile folder (98) once all its children are gone
- *   4. move root-level strays into the Spotify folder (30):
- *      "8. 80's" (278), "XDF/26/Como electricista na auga" (269)
+ * Reads the live tree (read-only from Lexicon's main.db: ids, names, types,
+ * parents, track counts, smartlist rules) and crate-sync's linked ids, builds
+ * the actions from playlist-spec.ts, plans them with playlist-plan.ts and
+ * prints a preview: refusals, operations, and the tree before and after.
  *
- * DRY-RUN by default; --execute to apply. Take a Lexicon backup first.
+ * DRY-RUN by default. --execute applies through the Lexicon API, re-checking
+ * each delete live and each smartlist's rules after every move; it stops at
+ * the first surprise. Refuses to run without the 2026-12-04 snapshot.
  *
- * Usage: npx tsx scripts/lexicon-tidy/playlists.ts [--execute]
+ * Usage: npx tsx scripts/lexicon-tidy/playlists.ts [--execute] [--tree]
  */
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import Database from "better-sqlite3";
+import { duplicateNames, plan, render, type NodeType, type Op, type PNode } from "./playlist-plan.ts";
+import { buildActions } from "./playlist-spec.ts";
 
 const LEX = "http://localhost:48624/v1";
+const LEXICON_DB = join(homedir(), "Library/Application Support/lexicon/main.db");
+const CRATE_DB = "data/crate-sync.db";
+const SNAPSHOT = "data/tmp/lexicon-audit-20261204/playlist-tree.json";
 const EXECUTE = process.argv.includes("--execute");
+const SHOW_TREE = process.argv.includes("--tree") || !EXECUTE;
 
-/** id → expected name; deletion is skipped if the live name differs. */
-const DELETE_BY_ID: Record<number, string> = {
-  149: "Duplicate Tracks 2026-03-04",
-  236: "Duplicate Tracks 2026-04-04",
-  217: "Prueba",
-  270: "Missing",
-};
+interface LiveNode extends PNode {
+  smartlist: string | null;
+}
 
-const MOVE_TO_SPOTIFY: Record<number, string> = {
-  278: "8. 80's",
-  269: "XDF/26/Como electricista na auga",
-};
-const SPOTIFY_FOLDER_ID = 30;
-const MOBILE_FOLDER_ID = 98;
+function readLive(): LiveNode[] {
+  const db = new Database(LEXICON_DB, { readonly: true, fileMustExist: true });
+  try {
+    const rows = db
+      .prepare(
+        `SELECT p.id, p.name, p.type, p.parentId, p.smartlist,
+                (SELECT count(*) FROM LinkTrackPlaylist l WHERE l.playlistId = p.id) AS tracks
+           FROM Playlist p`,
+      )
+      .all() as Array<{ id: number; name: string; type: string; parentId: number | null; smartlist: string | null; tracks: number }>;
+    return rows.map((r) => ({
+      id: String(r.id),
+      name: r.name,
+      type: String(r.type) as NodeType,
+      parentId: r.parentId === null ? null : String(r.parentId),
+      trackCount: String(r.type) === "2" ? r.tracks : null,
+      smartlist: r.smartlist,
+    }));
+  } finally {
+    db.close();
+  }
+}
 
-interface PlaylistNode {
-  id: number;
-  name: string;
-  type: string;
-  parentId: number | null;
-  playlists?: PlaylistNode[];
+function readLinked(): Set<string> {
+  const db = new Database(CRATE_DB, { readonly: true, fileMustExist: true });
+  try {
+    const rows = db.prepare("SELECT lexicon_playlist_id AS id FROM playlists WHERE lexicon_playlist_id IS NOT NULL").all() as Array<{ id: string }>;
+    return new Set(rows.map((r) => r.id));
+  } finally {
+    db.close();
+  }
 }
 
 async function api(method: string, path: string, body?: unknown): Promise<any> {
@@ -47,106 +69,120 @@ async function api(method: string, path: string, body?: unknown): Promise<any> {
     headers: { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${await res.text()}`);
   const text = await res.text();
+  if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${text}`);
   return text ? JSON.parse(text) : {};
 }
 
-function flatten(nodes: PlaylistNode[], path = ""): Array<PlaylistNode & { path: string }> {
-  const out: Array<PlaylistNode & { path: string }> = [];
-  for (const n of nodes) {
-    const p = `${path}/${n.name}`;
-    out.push({ ...n, path: p });
-    out.push(...flatten(n.playlists ?? [], p));
-  }
-  return out;
-}
-
-async function trackCount(id: number): Promise<number | null> {
-  try {
-    const d = await api("GET", `/playlist?id=${id}`);
-    const pl = d.data?.playlist ?? d.data ?? d;
-    return (pl.trackIds ?? []).length;
-  } catch {
-    return null; // smartlists 400 here
+function describe(op: Op): string {
+  switch (op.op) {
+    case "create-folder":
+      return `+ folder  ${op.ref.slice(4)}`;
+    case "move":
+      return `→ move    #${op.id}  ${op.from}  ⇒  ${op.to}`;
+    case "rename":
+      return `✎ rename  #${op.id}  "${op.from}"  ⇒  "${op.name}"`;
+    case "delete": {
+      const what = op.type === "1" ? "folder" : op.type === "3" ? "smartlist" : `${op.trackCount} tracks`;
+      return `✗ delete  #${op.id}  ${op.path}  (${what})`;
+    }
   }
 }
 
-function act(msg: string): void {
-  console.log(`${EXECUTE ? "APPLY " : "DRY   "} ${msg}`);
+async function execute(ops: Op[], before: LiveNode[]): Promise<void> {
+  const refs = new Map<string, string>();
+  const resolve = (id: string) => refs.get(id) ?? id;
+  const rulesBefore = new Map(before.filter((n) => n.type === "3").map((n) => [n.id, n.smartlist]));
+  const checkSmartlists = () => {
+    for (const n of readLive()) {
+      if (n.type !== "3" || !rulesBefore.has(n.id)) continue;
+      if (n.smartlist !== rulesBefore.get(n.id)) throw new Error(`smartlist #${n.id} "${n.name}" rules changed — stopping`);
+    }
+  };
+
+  for (const [i, op] of ops.entries()) {
+    const label = `[${i + 1}/${ops.length}] ${describe(op)}`;
+    switch (op.op) {
+      case "create-folder": {
+        const res = await api("POST", "/playlist", { name: op.name, type: "1", parentId: Number(resolve(op.parent)) });
+        const id = String(res?.data?.id ?? "");
+        if (!id) throw new Error(`${label}: no id returned`);
+        refs.set(op.ref, id);
+        break;
+      }
+      case "move":
+        await api("PATCH", "/playlist", { id: Number(op.id), parentId: Number(resolve(op.parent)) });
+        checkSmartlists();
+        break;
+      case "rename":
+        await api("PATCH", "/playlist", { id: Number(op.id), name: op.name });
+        break;
+      case "delete": {
+        // Re-check live: same name, folder still empty, same track count.
+        const live = readLive();
+        const n = live.find((x) => x.id === op.id);
+        if (!n) throw new Error(`${label}: gone already`);
+        if (n.name !== op.name) throw new Error(`${label}: live name is "${n.name}"`);
+        if (n.type === "1" && live.some((x) => x.parentId === op.id)) throw new Error(`${label}: folder not empty live`);
+        if (n.type === "2" && n.trackCount !== op.trackCount) throw new Error(`${label}: live has ${n.trackCount} tracks`);
+        await api("DELETE", "/playlists", { ids: [Number(op.id)] });
+        break;
+      }
+    }
+    console.log(`  ok ${label}`);
+  }
 }
 
 async function main() {
-  const tree = await api("GET", "/playlists");
-  const roots = (tree.data?.playlists ?? []) as PlaylistNode[];
-  const flat = flatten(roots);
-  const byId = new Map(flat.map((n) => [n.id, n]));
-  const toDelete: number[] = [];
-
-  // 1. live-derived empty plain playlists
-  for (const n of flat) {
-    if (n.type !== "2") continue;
-    const count = await trackCount(n.id);
-    if (count === 0) {
-      act(`delete empty playlist ${n.path} (#${n.id})`);
-      toDelete.push(n.id);
-    }
+  if (!existsSync(SNAPSHOT)) {
+    console.error(`Refusing: snapshot ${SNAPSHOT} missing (restore reference).`);
+    process.exit(1);
+  }
+  const live = readLive();
+  const linked = readLinked();
+  const missingLinks = [...linked].filter((id) => !live.some((n) => n.id === id && n.type === "2"));
+  if (missingLinks.length) {
+    console.error(`Refusing: linked ids not plain playlists in Lexicon: ${missingLinks.join(", ")}`);
+    process.exit(1);
   }
 
-  // 2. stale utility playlists by id (name-verified)
-  for (const [idStr, expectedName] of Object.entries(DELETE_BY_ID)) {
-    const id = Number(idStr);
-    const live = byId.get(id);
-    if (!live) {
-      console.log(`SKIP   #${id} ("${expectedName}") not found — already gone?`);
-      continue;
-    }
-    if (live.name !== expectedName) {
-      console.log(`SKIP   #${id} name mismatch: expected "${expectedName}", live "${live.name}" — not deleting`);
-      continue;
-    }
-    act(`delete ${live.path} (#${id})`);
-    toDelete.push(id);
+  const actions = buildActions(live, linked);
+  const result = plan(live, actions, linked);
+
+  if (SHOW_TREE) {
+    console.log("=== BEFORE ===\n" + render(live, linked) + "\n");
+    console.log("=== AFTER ===\n" + render(result.final, linked) + "\n");
+  }
+  console.log(`=== OPERATIONS (${result.ops.length}) ===`);
+  for (const op of result.ops) console.log("  " + describe(op));
+  const counts = (ns: PNode[]) => ns.filter((n) => n.parentId !== null).length;
+  console.log(`\nNodes: ${counts(live)} → ${counts(result.final)}`);
+  const dups = duplicateNames(result.final);
+  console.log(`Duplicate playlist names after: ${dups.length ? dups.join(", ") : "none"}`);
+  const rootPlain = result.final.filter((n) => n.parentId === "1" && n.type !== "1").map((n) => n.name);
+  console.log(`Non-folders at ROOT after: ${rootPlain.length ? rootPlain.join(", ") : "none"}`);
+
+  if (result.refused.length) {
+    console.log(`\n=== REFUSED (${result.refused.length}) ===`);
+    for (const r of result.refused) console.log(`  ${r.action.kind} ${"id" in r.action ? "#" + r.action.id : ""}: ${r.reason}`);
   }
 
-  // 3. Mobile folder once emptied
-  const mobile = byId.get(MOBILE_FOLDER_ID);
-  if (mobile && mobile.name === "Mobile") {
-    const children = (mobile.playlists ?? []).map((c) => c.id);
-    const leftover = children.filter((c) => !toDelete.includes(c));
-    if (leftover.length === 0) {
-      act(`delete emptied folder ${mobile.path} (#${MOBILE_FOLDER_ID})`);
-      toDelete.push(MOBILE_FOLDER_ID);
-    } else {
-      console.log(`SKIP   Mobile folder keeps ${leftover.length} non-empty child(ren) — not deleting folder`);
-    }
+  if (!EXECUTE) {
+    console.log("\nDry run. Re-run with --execute to apply.");
+    return;
   }
-
-  if (toDelete.length) {
-    act(`DELETE /playlists ids=[${toDelete.join(", ")}] (${toDelete.length} playlists)`);
-    if (EXECUTE) await api("DELETE", "/playlists", { ids: toDelete });
+  if (result.refused.length) {
+    console.error("\nRefusing to execute while actions are refused. Fix the spec first.");
+    process.exit(1);
   }
+  console.log("\nExecuting…");
+  await execute(result.ops, live);
 
-  // 4. move root strays into Spotify folder
-  for (const [idStr, expectedName] of Object.entries(MOVE_TO_SPOTIFY)) {
-    const id = Number(idStr);
-    const live = byId.get(id);
-    if (!live || live.name !== expectedName) {
-      console.log(`SKIP   move #${id}: not found or name mismatch (live: "${live?.name ?? "-"}")`);
-      continue;
-    }
-    if (live.parentId === SPOTIFY_FOLDER_ID) continue;
-    act(`move "${live.name}" (#${id}) → Spotify folder (#${SPOTIFY_FOLDER_ID})`);
-    if (EXECUTE) {
-      try {
-        await api("PATCH", "/playlist", { id, parentId: SPOTIFY_FOLDER_ID });
-      } catch (err) {
-        console.log(`WARN   PATCH /playlist parentId failed for #${id} — move it in the Lexicon UI instead (${err})`);
-      }
-    }
-  }
-
-  console.log(`\n${EXECUTE ? "Applied." : "Dry run only — re-run with --execute after Lexicon backup + sign-off."}`);
+  const after = readLive();
+  const lost = live.filter(
+    (n) => n.type === "2" && after.some((a) => a.id === n.id) && after.find((a) => a.id === n.id)!.trackCount !== n.trackCount,
+  );
+  console.log(lost.length ? `Track counts changed: ${lost.map((n) => "#" + n.id).join(", ")}` : "Track counts unchanged on every surviving playlist.");
 }
 
 main().catch((err) => {
