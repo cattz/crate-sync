@@ -588,4 +588,96 @@ describe("LexiconService", () => {
       expect(body.edits.tags).toEqual([10]);
     });
   });
+  // --- playlists (bg93) ---
+
+  describe("getPlaylist", () => {
+    it("returns null for Lexicon's 400 PlaylistNotExist", async () => {
+      mockFetchError(400, "Bad Request", '{"message":"PlaylistNotExist","errorCode":101}');
+      expect(await svc.getPlaylist("999999")).toBeNull();
+    });
+
+    it("still throws on other 400s", async () => {
+      mockFetchError(400, "Bad Request", '{"message":"Invalid"}');
+      await expect(svc.getPlaylist("1")).rejects.toThrow("400");
+    });
+
+    it("keeps type and parentId", async () => {
+      mockFetch({ data: { playlist: { id: 171, name: "P", type: "2", parentId: 30, trackIds: [1, 2] } } });
+      expect(await svc.getPlaylist("171")).toEqual({
+        id: "171",
+        name: "P",
+        type: "2",
+        parentId: "30",
+        trackIds: ["1", "2"],
+      });
+    });
+  });
+
+  describe("getPlaylistTree", () => {
+    it("flattens the tree with folder paths, leaving out ROOT", async () => {
+      mockFetch({
+        data: {
+          playlists: [
+            {
+              id: 1, name: "ROOT", type: "1", parentId: null,
+              playlists: [
+                {
+                  id: 30, name: "Spotify", type: "1", parentId: 1,
+                  playlists: [{ id: 171, name: "DJP/Liked/2601-Back", type: "2", parentId: 30, playlists: [] }],
+                },
+                { id: 92, name: "Electronica", type: "3", parentId: 1 },
+              ],
+            },
+          ],
+        },
+      });
+      expect(await svc.getPlaylistTree()).toEqual([
+        { id: "30", name: "Spotify", type: "1", parentId: "1", path: [] },
+        { id: "171", name: "DJP/Liked/2601-Back", type: "2", parentId: "30", path: ["Spotify"] },
+        { id: "92", name: "Electronica", type: "3", parentId: "1", path: [] },
+      ]);
+    });
+
+    it("handles an empty tree", async () => {
+      mockFetch({ data: { playlists: [] } });
+      expect(await svc.getPlaylistTree()).toEqual([]);
+    });
+  });
+
+  describe("createPlaylist", () => {
+    it("without parentId only POSTs", async () => {
+      const fetchFn = mockFetch({ data: { playlist: { id: 500, name: "New", type: "2", parentId: 1 } } });
+      const p = await svc.createPlaylist("New");
+      expect(p.id).toBe("500");
+      expect(fetchFn).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toEqual({ name: "New" });
+    });
+
+    it("with parentId PATCHes the new playlist into the folder", async () => {
+      const fetchFn = mockFetch({ data: { playlist: { id: 500, name: "New", type: "2", parentId: 1 } } });
+      const p = await svc.createPlaylist("New", "30");
+      expect(p.movedToParent).toBe(true);
+      expect(p.parentId).toBe("30");
+      const [url, init] = fetchFn.mock.calls[1];
+      expect(url).toContain("/v1/playlist");
+      expect(init.method).toBe("PATCH");
+      expect(JSON.parse(init.body)).toEqual({ id: 500, parentId: 30 });
+    });
+
+    it("reports movedToParent=false when the move is refused", async () => {
+      const ok = {
+        ok: true, status: 200, statusText: "OK",
+        json: () => Promise.resolve({ data: { playlist: { id: 500, name: "New", type: "2", parentId: 1 } } }),
+        text: () => Promise.resolve(""), headers: new Headers(),
+      } as unknown as Response;
+      const bad = {
+        ok: false, status: 400, statusText: "Bad Request",
+        json: () => Promise.resolve({}), text: () => Promise.resolve("nope"), headers: new Headers(),
+      } as unknown as Response;
+      vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(ok).mockResolvedValueOnce(bad));
+      const p = await svc.createPlaylist("New", "30");
+      expect(p.id).toBe("500");
+      expect(p.movedToParent).toBe(false);
+    });
+  });
 });

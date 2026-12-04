@@ -47,6 +47,11 @@ export const playlists = sqliteTable("playlists", {
    */
   lastSyncError: text("last_sync_error"),
   lastSyncErrorAt: integer("last_sync_error_at"),
+  /**
+   * Lexicon playlist this playlist is pushed into (bg93). Resolved by name
+   * once, then followed by id, so the Lexicon copy can be renamed or moved.
+   */
+  lexiconPlaylistId: text("lexicon_playlist_id"),
   createdAt,
   updatedAt,
 });

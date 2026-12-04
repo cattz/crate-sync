@@ -66,7 +66,7 @@ Unidirectional sync: Spotify → Lexicon DJ. Lexicon is the target, not the sour
 - **F4.1** Read Lexicon library (track listing)
 - **F4.2** Match Spotify tracks against Lexicon library
 - **F4.3** Create playlists in Lexicon from Spotify playlists
-- **F4.4** Update existing Lexicon playlists (add/remove tracks)
+- **F4.4** Update existing Lexicon playlists (add/remove tracks). The target is the Lexicon playlist linked by id, so it can be renamed or moved in Lexicon; an ambiguous name is refused, never guessed (bg93)
 - **F4.5** Report: tracks in Spotify but missing from Lexicon
 - **F4.6** Sync status tracking (Spotify → Lexicon)
 

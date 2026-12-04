@@ -1,0 +1,1 @@
+ALTER TABLE `playlists` ADD `lexicon_playlist_id` text;

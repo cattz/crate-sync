@@ -4,6 +4,13 @@ import { getDb } from "../../db/client.js";
 import { PlaylistService } from "../../services/playlist-service.js";
 import { SpotifyService } from "../../services/spotify-service.js";
 import { LexiconService } from "../../services/lexicon-service.js";
+import {
+  resolveAndLink,
+  AmbiguousLexiconPlaylistError,
+  LexiconPlaylistTakenError,
+  SPOTIFY_FOLDER_NAME,
+  type ResolveResult,
+} from "../../services/lexicon-playlist-link.js";
 import { pushPlaylist } from "../../services/spotify-push.js";
 import { repairPlaylist, acceptRepair } from "../../services/repair-service.js";
 import { parseM3U, parseCSV, parseTXT, type ImportFormat } from "../../services/playlist-import.js";
@@ -633,26 +640,49 @@ playlistRoutes.post("/:id/lexicon", async (c) => {
     );
   }
 
-  // Create or update Lexicon playlist
-  const existing = await lexicon.getPlaylistByName(playlist.name);
-  const target = existing ?? (await lexicon.createPlaylist(playlist.name));
+  // Resolve the linked Lexicon playlist (stored id first, unambiguous name
+  // second, else create in the Spotify folder). Never guess between
+  // same-named playlists: setPlaylistTracks replaces the target's tracks.
+  let link: ResolveResult;
+  try {
+    link = await resolveAndLink(lexicon, svc, playlist);
+  } catch (err) {
+    if (err instanceof AmbiguousLexiconPlaylistError) {
+      return c.json({ error: err.message, candidates: err.candidates }, 409);
+    }
+    if (err instanceof LexiconPlaylistTakenError) {
+      return c.json({ error: err.message }, 409);
+    }
+    throw err;
+  }
+  const target = { id: link.lexiconPlaylistId };
   await lexicon.setPlaylistTracks(target.id, validIds);
 
   // Read back — report what actually landed, not what we asked for
   const after = await lexicon.getPlaylist(target.id);
   const added = after?.trackIds.length ?? 0;
 
+  const warnings: string[] = [];
+  if (staleCount > 0) {
+    warnings.push(`${staleCount} matched track(s) no longer exist in Lexicon; their matches were reset for re-matching`);
+  }
+  if (link.staleIdCleared) {
+    warnings.push("the previously linked Lexicon playlist no longer exists; re-linked");
+  }
+  if (link.how === "created" && !link.inSpotifyFolder) {
+    warnings.push(`created at the Lexicon root (no "${SPOTIFY_FOLDER_NAME}" folder, or Lexicon refused the move)`);
+  }
+
   return c.json({
     ok: true,
     name: playlist.name,
+    lexiconPlaylistId: link.lexiconPlaylistId,
+    linkedBy: link.how,
     trackCount: added,
     requested: lexiconTrackIds.length,
     stale: staleCount,
     skipped,
-    warning:
-      staleCount > 0
-        ? `${staleCount} matched track(s) no longer exist in Lexicon; their matches were reset for re-matching`
-        : undefined,
+    warning: warnings.length ? warnings.join("; ") : undefined,
   });
 });
 

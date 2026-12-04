@@ -29,4 +29,17 @@ export interface LexiconPlaylist {
   id: string;
   name: string;
   trackIds: string[];
+  /** "1" = folder, "2" = playlist, "3" = smartlist (absent on old fixtures). */
+  type?: string;
+  parentId?: string | null;
+}
+
+/** A node of the Lexicon playlist tree, flattened, with its folder path. */
+export interface LexiconPlaylistNode {
+  id: string;
+  name: string;
+  type: string;
+  parentId: string | null;
+  /** Names of the ancestor folders, root-most first (excluding ROOT). */
+  path: string[];
 }

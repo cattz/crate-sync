@@ -1,4 +1,10 @@
-import type { LexiconTrack, LexiconPlaylist, LexiconTagCategory, LexiconTag } from "../types/lexicon.js";
+import type {
+  LexiconTrack,
+  LexiconPlaylist,
+  LexiconPlaylistNode,
+  LexiconTagCategory,
+  LexiconTag,
+} from "../types/lexicon.js";
 import type { LexiconConfig } from "../config.js";
 import { withRetry } from "../utils/retry.js";
 
@@ -48,28 +54,22 @@ function normalizeLexiconTrack(raw: Record<string, unknown>): LexiconTrack {
 
 function normalizeLexiconPlaylist(raw: Record<string, unknown>): LexiconPlaylist {
   const rawTrackIds = (raw.trackIds ?? raw.track_ids ?? []) as unknown[];
-  return {
+  const playlist: LexiconPlaylist = {
     id: normalizeId(raw.id),
     name: String(raw.name ?? ""),
     trackIds: Array.isArray(rawTrackIds) ? rawTrackIds.map(normalizeId) : [],
   };
+  if (raw.type != null) playlist.type = String(raw.type);
+  if (raw.parentId !== undefined) playlist.parentId = raw.parentId == null ? null : normalizeId(raw.parentId);
+  return playlist;
 }
 
-function findPlaylistInTree(
-  nodes: Record<string, unknown>[],
-  name: string,
-): Record<string, unknown> | null {
-  for (const node of nodes) {
-    if (node.name === name) return node;
-    if (Array.isArray(node.playlists)) {
-      const found = findPlaylistInTree(
-        node.playlists as Record<string, unknown>[],
-        name,
-      );
-      if (found) return found;
-    }
-  }
-  return null;
+/**
+ * Lexicon answers an unknown playlist id with `400 {"message":"PlaylistNotExist","errorCode":101}`,
+ * not 404 (bg93).
+ */
+function isPlaylistMissingError(err: unknown): boolean {
+  return err instanceof Error && /\b404\b|PlaylistNotExist/.test(err.message);
 }
 
 export class LexiconService {
@@ -190,33 +190,72 @@ export class LexiconService {
     return results;
   }
 
-  /** Find a playlist by name (recursive tree search). */
-  async getPlaylistByName(name: string): Promise<LexiconPlaylist | null> {
+  /**
+   * Every node of the playlist tree (folders, playlists, smartlists),
+   * flattened, each with the names of its ancestor folders. The synthetic
+   * ROOT folder is left out of `path`.
+   */
+  async getPlaylistTree(): Promise<LexiconPlaylistNode[]> {
     const raw = await this.request<unknown>("/playlists");
     const tree = unwrapResponse<Record<string, unknown>[]>(raw, "playlists");
-    const found = findPlaylistInTree(tree, name);
-    if (!found) return null;
-    return normalizeLexiconPlaylist(found);
+    const out: LexiconPlaylistNode[] = [];
+    const walk = (nodes: Record<string, unknown>[], path: string[], parentId: string | null) => {
+      for (const node of nodes) {
+        const id = normalizeId(node.id);
+        const name = String(node.name ?? "");
+        const isRoot = parentId === null && name === "ROOT";
+        if (!isRoot) {
+          out.push({
+            id,
+            name,
+            type: String(node.type ?? ""),
+            parentId: node.parentId == null ? parentId : normalizeId(node.parentId),
+            path,
+          });
+        }
+        if (Array.isArray(node.playlists)) {
+          walk(node.playlists as Record<string, unknown>[], isRoot ? path : [...path, name], id);
+        }
+      }
+    };
+    walk(tree, [], null);
+    return out;
   }
 
-  /** Create a playlist with the given name. Returns the new playlist. */
-  async createPlaylist(name: string): Promise<LexiconPlaylist> {
+  /**
+   * Create a playlist. With `parentId` the playlist is moved into that folder
+   * right after creation; if Lexicon refuses the move the playlist stays at
+   * ROOT (still usable — callers link it by id) and `movedToParent` is false.
+   */
+  async createPlaylist(
+    name: string,
+    parentId?: string,
+  ): Promise<LexiconPlaylist & { movedToParent?: boolean }> {
     const raw = await this.request<unknown>("/playlist", {
       method: "POST",
       body: JSON.stringify({ name }),
     });
-    const playlist = unwrapResponse<Record<string, unknown>>(raw, "playlist");
-    return normalizeLexiconPlaylist(playlist);
+    const playlist = normalizeLexiconPlaylist(unwrapResponse<Record<string, unknown>>(raw, "playlist"));
+    if (parentId == null) return playlist;
+    try {
+      await this.request("/playlist", {
+        method: "PATCH",
+        body: JSON.stringify({ id: Number(playlist.id), parentId: Number(parentId) }),
+      });
+      return { ...playlist, parentId, movedToParent: true };
+    } catch {
+      return { ...playlist, movedToParent: false };
+    }
   }
 
-  /** Get a single playlist by id (with its trackIds). */
+  /** Get a single playlist by id (with its trackIds). Null when it does not exist. */
   async getPlaylist(playlistId: string): Promise<LexiconPlaylist | null> {
     try {
       const raw = await this.request<unknown>(`/playlist?id=${playlistId}`);
       const playlist = unwrapResponse<Record<string, unknown>>(raw, "playlist");
       return normalizeLexiconPlaylist(playlist);
     } catch (err) {
-      if (err instanceof Error && err.message.includes("404")) return null;
+      if (isPlaylistMissingError(err)) return null;
       throw err;
     }
   }

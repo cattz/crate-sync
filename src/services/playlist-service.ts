@@ -211,6 +211,21 @@ export class PlaylistService {
     this.playlistTracks.setTracks(playlistId, trackIds, addedAt);
   }
 
+  /** Store (or clear) the Lexicon playlist this playlist is pushed into (bg93). */
+  setLexiconPlaylistId(playlistId: string, lexiconPlaylistId: string | null): void {
+    this.playlists.updateFields(playlistId, { lexiconPlaylistId });
+  }
+
+  /** Lexicon playlist ids linked to any playlist other than `playlistId`. */
+  lexiconIdsLinkedElsewhere(playlistId: string): Set<string> {
+    return new Set(
+      this.playlists
+        .findAll()
+        .filter((p) => p.id !== playlistId && p.lexiconPlaylistId)
+        .map((p) => p.lexiconPlaylistId as string),
+    );
+  }
+
   /** Rename a playlist in the local DB. */
   renamePlaylist(playlistId: string, newName: string): void {
     this.playlists.updateFields(playlistId, { name: newName });

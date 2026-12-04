@@ -6,6 +6,11 @@ import { LexiconService } from "../services/lexicon-service.js";
 import { PlaylistService } from "../services/playlist-service.js";
 import { SyncPipeline } from "../services/sync-pipeline.js";
 import { checkHealth } from "../utils/health.js";
+import {
+  resolveAndLink,
+  planBackfill,
+  SPOTIFY_FOLDER_NAME,
+} from "../services/lexicon-playlist-link.js";
 
 export function registerLexiconCommands(program: Command): void {
   const lexicon = program
@@ -106,15 +111,20 @@ export function registerLexiconCommands(program: Command): void {
         }
 
         const lexicon = new LexiconService(config.lexicon);
-        const existing = await lexicon.getPlaylistByName(resolved.name);
+        // Throws (and writes nothing) when the name is ambiguous or taken (bg93)
+        const link = await resolveAndLink(lexicon, playlistService, resolved);
+        await lexicon.setPlaylistTracks(link.lexiconPlaylistId, lexiconTrackIds);
 
-        if (existing) {
-          await lexicon.setPlaylistTracks(existing.id, lexiconTrackIds);
-          console.log(chalk.green(`Updated existing Lexicon playlist.`));
+        if (link.how === "created") {
+          console.log(chalk.green(`Created new Lexicon playlist #${link.lexiconPlaylistId}.`));
+          if (!link.inSpotifyFolder) {
+            console.log(chalk.yellow(`  Left at the Lexicon root (could not place it in "${SPOTIFY_FOLDER_NAME}").`));
+          }
         } else {
-          const created = await lexicon.createPlaylist(resolved.name);
-          await lexicon.setPlaylistTracks(created.id, lexiconTrackIds);
-          console.log(chalk.green(`Created new Lexicon playlist.`));
+          console.log(chalk.green(`Updated Lexicon playlist #${link.lexiconPlaylistId} (linked by ${link.how}).`));
+        }
+        if (link.staleIdCleared) {
+          console.log(chalk.yellow("  The previously linked Lexicon playlist no longer exists; re-linked."));
         }
 
         console.log();
@@ -123,6 +133,76 @@ export function registerLexiconCommands(program: Command): void {
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         console.log(chalk.red(`Create playlist failed: ${message}`));
+      }
+    });
+
+  lexicon
+    .command("link [playlist] [lexiconId]")
+    .description(
+      "Link playlists to their Lexicon playlist by id. No arguments: backfill every unlinked " +
+        "playlist whose name matches exactly one Lexicon playlist (dry run unless --execute). " +
+        "With both arguments: link that playlist to that Lexicon playlist id.",
+    )
+    .option("--execute", "write the backfill links (default: dry run)")
+    .action(async (playlist: string | undefined, lexiconId: string | undefined, opts: { execute?: boolean }) => {
+      try {
+        const config = loadConfig();
+        const lexiconSvc = new LexiconService(config.lexicon);
+        const playlistService = PlaylistService.fromDb(getDb());
+
+        if (playlist && lexiconId) {
+          const target = playlistService.getPlaylist(playlist);
+          if (!target) {
+            console.log(chalk.red(`Playlist not found: "${playlist}"`));
+            process.exitCode = 1;
+            return;
+          }
+          const lex = await lexiconSvc.getPlaylist(lexiconId);
+          if (!lex || (lex.type !== undefined && lex.type !== "2")) {
+            console.log(chalk.red(`Lexicon id ${lexiconId} is not an existing plain playlist.`));
+            process.exitCode = 1;
+            return;
+          }
+          if (playlistService.lexiconIdsLinkedElsewhere(target.id).has(lex.id)) {
+            console.log(chalk.red(`Lexicon playlist #${lex.id} is already linked to another playlist.`));
+            process.exitCode = 1;
+            return;
+          }
+          playlistService.setLexiconPlaylistId(target.id, lex.id);
+          console.log(chalk.green(`Linked "${target.name}" → Lexicon #${lex.id} "${lex.name}".`));
+          return;
+        }
+        if (playlist || lexiconId) {
+          console.log(chalk.red("Give both <playlist> and <lexiconId>, or neither for the backfill."));
+          process.exitCode = 1;
+          return;
+        }
+
+        const tree = await lexiconSvc.getPlaylistTree();
+        const plan = planBackfill(playlistService.getPlaylists(), tree);
+
+        console.log(chalk.bold(`Backfill: ${plan.link.length} to link, ${plan.ambiguous.length} ambiguous, ${plan.unmatched} with no Lexicon playlist`));
+        for (const l of plan.link) {
+          console.log(`  link   ${l.name}  →  #${l.lexiconPlaylistId} ${l.path}`);
+        }
+        for (const a of plan.ambiguous) {
+          console.log(chalk.yellow(`  pick   ${a.name} (crate-sync ${a.playlistId})`));
+          for (const c of a.candidates) console.log(chalk.yellow(`           #${c.id} ${c.path}`));
+        }
+        if (plan.ambiguous.length) {
+          console.log(chalk.dim(`Resolve each with: crate-sync lexicon link <crate-sync-id> <lexicon-id>`));
+        }
+
+        if (!opts.execute) {
+          console.log(chalk.dim("Dry run — nothing written. Re-run with --execute."));
+          return;
+        }
+        for (const l of plan.link) playlistService.setLexiconPlaylistId(l.playlistId, l.lexiconPlaylistId);
+        console.log(chalk.green(`Linked ${plan.link.length} playlist(s).`));
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.log(chalk.red(`Link failed: ${message}`));
+        process.exitCode = 1;
       }
     });
 

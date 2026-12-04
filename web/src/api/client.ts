@@ -561,6 +561,10 @@ export interface RescanResult {
 export interface LexiconPlaylistResult {
   ok: boolean;
   name: string;
+  /** Linked Lexicon playlist id (bg93). */
+  lexiconPlaylistId?: string;
+  /** How the target was found: stored link, unambiguous name, or newly created. */
+  linkedBy?: "stored" | "name" | "created";
   /** Tracks that actually landed in the Lexicon playlist (read back). */
   trackCount: number;
   /** Confirmed matches submitted. */

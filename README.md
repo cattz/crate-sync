@@ -93,6 +93,15 @@ pnpm dev playlists dupes [playlist-id]
 # Match a playlist against Lexicon library
 pnpm dev lexicon match <playlist-id>
 
+# Push a playlist's matched tracks into its Lexicon playlist (linked by id;
+# created in the Lexicon "Spotify" folder if missing)
+pnpm dev lexicon create-playlist <playlist-id>
+
+# Link playlists to their Lexicon playlists: backfill unambiguous names
+# (dry run; --execute writes), or link one by hand
+pnpm dev lexicon link [--execute]
+pnpm dev lexicon link <playlist-id> <lexicon-playlist-id>
+
 # Search Soulseek
 pnpm dev download search "artist - title"
 
