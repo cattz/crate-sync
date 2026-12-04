@@ -41,6 +41,21 @@ export function registerDbCommands(program: Command): void {
         console.log(`  Added      ${chalk.green(String(result.added))}`);
         console.log(`  Updated    ${chalk.yellow(String(result.updated))}`);
         console.log(`  Unchanged  ${chalk.dim(String(result.unchanged))}`);
+        if (result.removed.length > 0) {
+          console.log(`  Deleted on Spotify, removed here  ${chalk.red(String(result.removed.length))}`);
+          for (const name of result.removed) console.log(chalk.dim(`    ${name}`));
+        }
+        if (result.unlinked.length > 0) {
+          console.log(`  Deleted on Spotify, local kept  ${chalk.yellow(String(result.unlinked.length))}`);
+          for (const name of result.unlinked) console.log(chalk.dim(`    ${name}`));
+        }
+        if (result.removalRefused > 0) {
+          console.log(
+            chalk.yellow(
+              `  ${result.removalRefused} playlists missing from Spotify, more than looks right: none removed`,
+            ),
+          );
+        }
 
         // Now sync tracks for each playlist
         const allPlaylists = database.select().from(schema.playlists).all();

@@ -1,4 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+const shutdown = vi.hoisted(() => ({ requested: false }));
+vi.mock("../../utils/shutdown.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../utils/shutdown.js")>()),
+  isShutdownRequested: () => shutdown.requested,
+}));
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import Database from "better-sqlite3";
@@ -596,6 +602,168 @@ describe("PlaylistService", () => {
       expect(svc.getPlaylist(result.targetId)).toMatchObject({ name: "Merged", source: "local" });
       expect(svc.getPlaylistTracks(result.targetId)).toHaveLength(5);
       expect(downloadOf(wishlisted)).toMatchObject({ playlistId: result.targetId });
+    });
+
+    // ae52: a track another playlist still has stays wanted there
+    function seedTrackJob(trackId: string, playlistId: string, status: "queued" | "failed" = "queued"): string {
+      const id = crypto.randomUUID();
+      db.insert(schema.jobs)
+        .values({ id, type: "search", status, priority: 0, payload: JSON.stringify({ trackId, playlistId }), createdAt: Date.now() })
+        .run();
+      return id;
+    }
+    const jobOf = (id: string) => db.select().from(schema.jobs).all().find((j) => j.id === id);
+
+    it("removePlaylist moves a pending download and its jobs to another playlist that has the track", () => {
+      const { pl, t } = setup();
+      const other = svc.upsertPlaylist({ spotifyId: "sp-has", name: "Has it" });
+      svc.setPlaylistTracks(other.id, [t[0]]);
+      const wishlisted = seedDownload(t[0], pl.id, "wishlisted");
+      const job = seedTrackJob(t[0], pl.id, "failed");
+      const notElsewhere = seedDownload(t[1], pl.id, "wishlisted");
+      const notElsewhereJob = seedTrackJob(t[1], pl.id);
+
+      svc.removePlaylist(pl.id);
+
+      expect(downloadOf(wishlisted)).toMatchObject({ playlistId: other.id, status: "wishlisted" });
+      expect(JSON.parse(jobOf(job)!.payload!)).toEqual({ trackId: t[0], playlistId: other.id });
+      expect(downloadOf(notElsewhere)).toBeUndefined();
+      expect(jobOf(notElsewhereJob)).toBeUndefined();
+    });
+
+    it("removePlaylist drops a pending download another playlist with the track already has a row for", () => {
+      const { pl, t } = setup();
+      const a = svc.upsertPlaylist({ spotifyId: "sp-a", name: "A" });
+      const b = svc.upsertPlaylist({ spotifyId: "sp-b", name: "B" });
+      svc.setPlaylistTracks(a.id, [t[0]]);
+      svc.setPlaylistTracks(b.id, [t[0]]);
+      const bDone = seedDownload(t[0], b.id, "done");
+      const wishlisted = seedDownload(t[0], pl.id, "wishlisted");
+
+      svc.removePlaylist(pl.id);
+
+      expect(downloadOf(wishlisted)).toBeUndefined();
+      const rows = db.select().from(schema.downloads).all();
+      expect(rows).toEqual([expect.objectContaining({ id: bDone, playlistId: b.id, status: "done" })]);
+    });
+
+    it("removePlaylist picks the first playlist by name when several have the track", () => {
+      const { pl, t } = setup();
+      const zed = svc.upsertPlaylist({ spotifyId: "sp-z", name: "Zed" });
+      const alpha = svc.upsertPlaylist({ spotifyId: "sp-al", name: "Alpha" });
+      svc.setPlaylistTracks(zed.id, [t[0]]);
+      svc.setPlaylistTracks(alpha.id, [t[0]]);
+      const failed = seedDownload(t[0], pl.id, "failed");
+
+      svc.removePlaylist(pl.id);
+
+      expect(downloadOf(failed)).toMatchObject({ playlistId: alpha.id, status: "failed" });
+    });
+
+    it("merge moves a source's queued job along with its pending download", () => {
+      const { pl: source, t } = setup();
+      const target = svc.upsertPlaylist({ spotifyId: "sp-tgt4", name: "Target" });
+      const wishlisted = seedDownload(t[0], source.id, "wishlisted");
+      const job = seedTrackJob(t[0], source.id);
+
+      svc.mergePlaylists(target.id, [source.id], { deleteSources: true });
+
+      expect(downloadOf(wishlisted)).toMatchObject({ playlistId: target.id });
+      expect(JSON.parse(jobOf(job)!.payload!)).toEqual({ trackId: t[0], playlistId: target.id });
+    });
+  });
+
+  // ae52: playlists deleted on Spotify are removed from the full-list sync
+  describe("syncPlaylistsFromApi with playlists deleted on Spotify (ae52)", () => {
+    afterEach(() => {
+      shutdown.requested = false;
+    });
+    const api = (id: string, name = id) => ({
+      id,
+      name,
+      snapshotId: "s1",
+      trackCount: 0,
+      uri: `spotify:playlist:${id}`,
+      ownerId: "me",
+      ownerName: "Me",
+    });
+    /** n linked Spotify playlists, all still on Spotify in `apiList`. */
+    function seedLinked(n: number) {
+      const ids = Array.from({ length: n }, (_, i) => `sp-${i}`);
+      for (const id of ids) svc.upsertPlaylist({ spotifyId: id, name: id });
+      return ids.map((id) => api(id));
+    }
+
+    it("removes a deleted playlist's local copy like a delete, keeping its done downloads", () => {
+      const apiList = seedLinked(10);
+      const gone = svc.upsertPlaylist({ spotifyId: "sp-gone", name: "Gone" });
+      const t1 = insertTrack(db, { title: "T1", artist: "A" });
+      svc.setPlaylistTracks(gone.id, [t1]);
+      const done = seedDownload(t1, gone.id, "done");
+      const wishlisted = seedDownload(insertTrack(db, { title: "T2", artist: "B" }), gone.id, "wishlisted");
+
+      const result = svc.syncPlaylistsFromApi(apiList, "me");
+
+      expect(result).toMatchObject({ removed: ["Gone"], unlinked: [], removalRefused: 0 });
+      expect(svc.getPlaylist(gone.id)).toBeNull();
+      expect(downloadOf(done)).toMatchObject({ status: "done", playlistId: null });
+      expect(downloadOf(wishlisted)).toBeUndefined();
+      expect(svc.getPlaylists()).toHaveLength(10);
+    });
+
+    it("keeps a local playlist pushed to Spotify, dropping only its Spotify link", () => {
+      const apiList = seedLinked(10);
+      const local = svc.createLocalPlaylist("Mine");
+      db.update(schema.playlists).set({ spotifyId: "sp-pushed", snapshotId: "x" }).where(eq(schema.playlists.id, local.id)).run();
+      const t1 = insertTrack(db, { title: "T1", artist: "A" });
+      svc.setPlaylistTracks(local.id, [t1]);
+
+      const result = svc.syncPlaylistsFromApi(apiList, "me");
+
+      expect(result).toMatchObject({ removed: [], unlinked: ["Mine"] });
+      expect(svc.getPlaylist(local.id)).toMatchObject({ name: "Mine", spotifyId: null, snapshotId: null });
+      expect(svc.getPlaylistTracks(local.id)).toHaveLength(1);
+    });
+
+    it("leaves local-only playlists alone", () => {
+      const apiList = seedLinked(10);
+      const local = svc.createLocalPlaylist("Never pushed");
+
+      const result = svc.syncPlaylistsFromApi(apiList, "me");
+
+      expect(result).toMatchObject({ removed: [], unlinked: [], removalRefused: 0 });
+      expect(svc.getPlaylist(local.id)).not.toBeNull();
+    });
+
+    it("removes nothing when more than a tenth of the linked playlists are missing", () => {
+      const apiList = seedLinked(10);
+      svc.upsertPlaylist({ spotifyId: "sp-gone1", name: "Gone 1" });
+      svc.upsertPlaylist({ spotifyId: "sp-gone2", name: "Gone 2" });
+
+      const result = svc.syncPlaylistsFromApi(apiList, "me");
+
+      expect(result).toMatchObject({ removed: [], unlinked: [], removalRefused: 2 });
+      expect(svc.getPlaylists()).toHaveLength(12);
+    });
+
+    it("removes nothing when Spotify returns no playlists", () => {
+      seedLinked(3);
+
+      const result = svc.syncPlaylistsFromApi([], "me");
+
+      expect(result).toMatchObject({ removed: [], removalRefused: 3 });
+      expect(svc.getPlaylists()).toHaveLength(3);
+    });
+
+    it("removes nothing when the sync is interrupted by a shutdown", () => {
+      const apiList = seedLinked(10);
+      svc.upsertPlaylist({ spotifyId: "sp-gone", name: "Gone" });
+      shutdown.requested = true;
+
+      const result = svc.syncPlaylistsFromApi(apiList, "me");
+
+      expect(result).toMatchObject({ removed: [], removalRefused: 0 });
+      expect(svc.getPlaylists()).toHaveLength(11);
     });
   });
 

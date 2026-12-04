@@ -503,6 +503,12 @@ export interface SyncResult {
   added: number;
   updated: number;
   unchanged: number;
+  /** Deleted on Spotify: local copies removed (names). */
+  removed: string[];
+  /** Deleted on Spotify: local playlists kept without a Spotify link (names). */
+  unlinked: string[];
+  /** Missing playlists left alone because too many were missing. */
+  removalRefused: number;
 }
 
 // Track lifecycle

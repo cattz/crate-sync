@@ -23,7 +23,7 @@ Downloads missing tracks from Soulseek. Single TypeScript codebase.
 Cache Spotify data locally to avoid API throttling and enable offline workflows.
 
 - **F1.1** Import user's Spotify playlists and tracks into SQLite
-- **F1.2** Incremental sync — only fetch changes since last sync
+- **F1.2** Incremental sync — only fetch changes since last sync; a playlist deleted on Spotify is deleted here too (a local playlist that was pushed only loses its Spotify link; nothing is removed when over 10% of linked playlists are missing)
 - **F1.3** Store track metadata: title, artist, album, duration, ISRC, Spotify URI
 - **F1.4** Store playlist metadata: name, description, track order, snapshot ID
 - **F1.5** Track sync history (last synced timestamp, change log)
@@ -40,7 +40,7 @@ Manage Spotify playlists from the CLI, operating on local data and pushing chang
 - **F2.6** Detect duplicates across playlists
 - **F2.7** Remove duplicates (interactive confirmation)
 - **F2.8** Repair playlist — fix broken/unplayable tracks by re-matching
-- **F2.9** Delete playlist (all-or-nothing; also drops its queued/failed search and download jobs)
+- **F2.9** Delete playlist (all-or-nothing; its unacquired downloads and their jobs move to another playlist that has the track, else are dropped; done downloads stay as history)
 - **F2.10** Push local changes back to Spotify
 
 ### 3. Song Matching Engine

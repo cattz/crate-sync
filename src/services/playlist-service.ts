@@ -1,10 +1,11 @@
-import { eq, and, sql, desc, inArray, notInArray } from "drizzle-orm";
+import { eq, and, ne, sql, desc, inArray } from "drizzle-orm";
 import {
   matches,
   downloads,
   jobs,
   syncLog,
   playlists as playlistsTable,
+  playlistTracks as playlistTracksTable,
   type Playlist,
   type Track,
 } from "../db/schema.js";
@@ -26,6 +27,19 @@ import {
   DrizzleMatchRepository,
   DrizzleDownloadRepository,
 } from "../db/repositories/index.js";
+
+/** Most of the linked playlists a sync will treat as deleted on Spotify (ae52). */
+export const MAX_DELETED_SHARE = 0.1;
+
+/** What a sync did with playlists deleted on Spotify (ae52). */
+export interface DeletedOnSpotify {
+  /** Names of local copies deleted. */
+  removed: string[];
+  /** Names of local playlists that lost their Spotify link. */
+  unlinked: string[];
+  /** Missing playlists left alone because too many were missing. */
+  removalRefused: number;
+}
 
 export type TrackStatus =
   | "in_lexicon"
@@ -298,40 +312,40 @@ export class PlaylistService {
    *
    * Downloads and sync_log rows reference playlists.id without ON DELETE, so
    * the playlist delete failed while any pointed at it (iis4):
-   * - Not-yet-acquired downloads (pending, failed, wishlisted) are only
-   *   wanted for this playlist. On a merge they move to `mergeTargetId`
-   *   unless the target already has a row for that track; otherwise they are
-   *   deleted. Detaching them instead would keep them retrying: the wishlist
-   *   retries playlist-less rows (liked songs).
+   * - Not-yet-acquired downloads (pending, failed, wishlisted) move, with
+   *   their queued/failed jobs, to a playlist that still wants the track: the
+   *   merge target, or else another playlist that has it (ae52). Not when
+   *   that playlist already has a downloads row for the track, or no playlist
+   *   wants it: then they are deleted. Detaching them instead would keep them
+   *   retrying: the wishlist retries playlist-less rows (liked songs).
    * - Done and in-flight downloads keep their history with playlist_id NULL.
    * - sync_log rows keep their history with playlist_id NULL.
    */
   private deletePlaylistRows(playlistId: string, mergeTargetId?: string): void {
-    this.db
-      .delete(jobs)
-      .where(
-        sql`${jobs.type} IN ('search', 'download') AND ${jobs.status} IN ('queued', 'failed')
-          AND json_extract(${jobs.payload}, '$.playlistId') = ${playlistId}`,
-      )
-      .run();
-
     const notAcquired = ["pending", "failed", "wishlisted"] as const;
     const ofPlaylist = eq(downloads.playlistId, playlistId);
+    const pendingJobsOf = (trackId?: string) =>
+      sql`${jobs.type} IN ('search', 'download') AND ${jobs.status} IN ('queued', 'failed')
+        AND json_extract(${jobs.payload}, '$.playlistId') = ${playlistId}
+        ${trackId === undefined ? sql`` : sql`AND json_extract(${jobs.payload}, '$.trackId') = ${trackId}`}`;
 
-    if (mergeTargetId) {
-      const targetTrackIds = this.db
-        .select({ trackId: downloads.trackId })
-        .from(downloads)
-        .where(eq(downloads.playlistId, mergeTargetId))
-        .all()
-        .map((r) => r.trackId);
-      const movable = and(ofPlaylist, inArray(downloads.status, [...notAcquired]));
+    const unacquired = this.db
+      .select({ id: downloads.id, trackId: downloads.trackId })
+      .from(downloads)
+      .where(and(ofPlaylist, inArray(downloads.status, [...notAcquired])))
+      .all();
+    for (const row of unacquired) {
+      const heir = this.downloadHeir(row.trackId, playlistId, mergeTargetId);
+      if (!heir) continue;
+      this.db.update(downloads).set({ playlistId: heir }).where(eq(downloads.id, row.id)).run();
       this.db
-        .update(downloads)
-        .set({ playlistId: mergeTargetId })
-        .where(targetTrackIds.length > 0 ? and(movable, notInArray(downloads.trackId, targetTrackIds)) : movable)
+        .update(jobs)
+        .set({ payload: sql`json_set(${jobs.payload}, '$.playlistId', ${heir})` })
+        .where(pendingJobsOf(row.trackId))
         .run();
     }
+
+    this.db.delete(jobs).where(pendingJobsOf()).run();
     this.db
       .delete(downloads)
       .where(and(ofPlaylist, inArray(downloads.status, [...notAcquired])))
@@ -341,6 +355,33 @@ export class PlaylistService {
 
     this.playlistTracks.removeByPlaylistId(playlistId);
     this.playlists.remove(playlistId);
+  }
+
+  /**
+   * The playlist a deleted playlist's unacquired download of `trackId` moves
+   * to: the merge target, or else the first other playlist (by name) that has
+   * the track. None when that playlist (any of them, without a merge target)
+   * already has a downloads row for the track.
+   */
+  private downloadHeir(trackId: string, playlistId: string, mergeTargetId?: string): string | undefined {
+    const candidates = mergeTargetId
+      ? [mergeTargetId]
+      : this.db
+          .selectDistinct({ id: playlistsTable.id, name: playlistsTable.name })
+          .from(playlistTracksTable)
+          .innerJoin(playlistsTable, eq(playlistsTable.id, playlistTracksTable.playlistId))
+          .where(and(eq(playlistTracksTable.trackId, trackId), ne(playlistTracksTable.playlistId, playlistId)))
+          .orderBy(playlistsTable.name, playlistsTable.id)
+          .all()
+          .map((p) => p.id);
+    if (candidates.length === 0) return undefined;
+    const covered = this.db
+      .select({ id: downloads.id })
+      .from(downloads)
+      .where(and(eq(downloads.trackId, trackId), inArray(downloads.playlistId, candidates)))
+      .limit(1)
+      .get();
+    return covered ? undefined : candidates[0];
   }
 
   /**
@@ -673,18 +714,23 @@ export class PlaylistService {
 
   /**
    * Sync playlists from the Spotify API into the local DB.
-   * Upserts each playlist by spotify_id.
+   * Upserts each playlist by spotify_id, then handles playlists deleted on
+   * Spotify, see removeDeletedOnSpotify.
    */
   syncPlaylistsFromApi(
     apiPlaylists: SpotifyPlaylist[],
     currentUserId: string,
-  ): { added: number; updated: number; unchanged: number } {
+  ): { added: number; updated: number; unchanged: number } & DeletedOnSpotify {
     let added = 0;
     let updated = 0;
     let unchanged = 0;
+    let interrupted = false;
 
     for (const pl of apiPlaylists) {
-      if (isShutdownRequested()) break;
+      if (isShutdownRequested()) {
+        interrupted = true;
+        break;
+      }
 
       const isOwned = pl.ownerId === currentUserId ? 1 : 0;
       const existing = this.playlists.findBySpotifyId(pl.id);
@@ -726,7 +772,41 @@ export class PlaylistService {
       }
     }
 
-    return { added, updated, unchanged };
+    const deleted = interrupted
+      ? { removed: [], unlinked: [], removalRefused: 0 }
+      : this.removeDeletedOnSpotify(apiPlaylists);
+    return { added, updated, unchanged, ...deleted };
+  }
+
+  /**
+   * Playlists deleted on Spotify (ae52): a linked playlist missing from the
+   * user's full Spotify playlist list. A Spotify playlist's local copy is
+   * deleted like a UI delete (removePlaylist); a local playlist that was
+   * pushed to Spotify only loses its Spotify link. Refused, changing nothing,
+   * when more than MAX_DELETED_SHARE of the linked playlists are missing:
+   * that looks like a bad API response, not deletions.
+   */
+  private removeDeletedOnSpotify(apiPlaylists: SpotifyPlaylist[]): DeletedOnSpotify {
+    const onSpotify = new Set(apiPlaylists.map((p) => p.id));
+    const linked = this.playlists.findAll().filter((p) => p.spotifyId);
+    const missing = linked.filter((p) => !onSpotify.has(p.spotifyId as string));
+    if (missing.length === 0) return { removed: [], unlinked: [], removalRefused: 0 };
+    if (missing.length > linked.length * MAX_DELETED_SHARE) {
+      return { removed: [], unlinked: [], removalRefused: missing.length };
+    }
+
+    const removed: string[] = [];
+    const unlinked: string[] = [];
+    for (const p of missing) {
+      if (p.source === "local") {
+        this.playlists.updateFields(p.id, { spotifyId: null, snapshotId: null });
+        unlinked.push(p.name);
+      } else {
+        this.removePlaylist(p.id);
+        removed.push(p.name);
+      }
+    }
+    return { removed, unlinked, removalRefused: 0 };
   }
 
   /**

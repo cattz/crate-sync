@@ -828,6 +828,17 @@ export function Playlists() {
       {sync.isSuccess && (
         <div className="text-sm" style={{ color: "var(--accent)", marginBottom: "0.5rem" }}>
           Synced: {sync.data.added} added, {sync.data.updated} updated, {sync.data.unchanged} unchanged
+          {sync.data.removed.length > 0 && (
+            <div>Deleted on Spotify, removed here: {sync.data.removed.join(", ")}</div>
+          )}
+          {sync.data.unlinked.length > 0 && (
+            <div>Deleted on Spotify, kept here without a Spotify link: {sync.data.unlinked.join(", ")}</div>
+          )}
+          {sync.data.removalRefused > 0 && (
+            <div style={{ color: "var(--warning)" }}>
+              {sync.data.removalRefused} playlists are missing from Spotify, more than looks right: none removed
+            </div>
+          )}
         </div>
       )}
       {sync.isError && (
