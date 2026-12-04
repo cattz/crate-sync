@@ -35,11 +35,6 @@ export interface PushSummary {
   unmatched?: Array<{ title: string; artist: string }>;
 }
 
-/** Spotify rejects "/" in playlist names. */
-function sanitizePlaylistName(name: string): string {
-  return name.replace(/\//g, "-");
-}
-
 /**
  * Search Spotify for a single local track and return a high-confidence
  * match, or null if nothing qualifies. Never throws — a failed search is
@@ -185,7 +180,7 @@ export async function pushPlaylist(
 
     const composedDescription = includeDescription ? playlistService.composeDescription(playlistId) : undefined;
     const createdPlaylist = await spotifyService.createPlaylist(
-      sanitizePlaylistName(playlist.name),
+      playlist.name,
       composedDescription,
     );
     playlistService.linkToSpotify(playlist.id, createdPlaylist.id, createdPlaylist.snapshotId);
@@ -193,7 +188,8 @@ export async function pushPlaylist(
   }
 
   const spotifyId = playlist.spotifyId!;
-  const targetName = sanitizePlaylistName(playlist.name);
+  // Spotify accepts "/" in names, so push the local name unchanged (uegv).
+  const targetName = playlist.name;
 
   // Fetch current Spotify state
   const [spotifyDetails, spotifyTracks] = await Promise.all([
@@ -201,7 +197,7 @@ export async function pushPlaylist(
     spotifyService.getPlaylistTracks(spotifyId),
   ]);
 
-  // Detect rename (compared against the sanitized target — Spotify never has the raw name)
+  // Detect rename
   const nameChanged = spotifyDetails.name !== targetName;
 
   // Detect description change

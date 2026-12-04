@@ -154,6 +154,42 @@ describe("pushPlaylist", () => {
     expect(spotifySvc.addTracksToPlaylist).toHaveBeenCalledWith("sp-1", ["spotify:track:add1"]);
   });
 
+  it("does not rename a linked playlist whose name has '/'", async () => {
+    const playlist = makePlaylist({ name: "DJP/__/Venue/Vado/10 SL Pop" });
+    playlistSvc = createMockPlaylistService({
+      getPlaylist: vi.fn().mockReturnValue(playlist),
+    });
+    spotifySvc = createMockSpotifyService({
+      getPlaylistDetails: vi.fn().mockResolvedValue({
+        name: "DJP/__/Venue/Vado/10 SL Pop",
+        description: "",
+      }),
+    });
+
+    const summary = await pushPlaylist("local-1", spotifySvc, playlistSvc, { includeDescription: false });
+
+    expect(summary.renamed).toBeNull();
+    expect(spotifySvc.renamePlaylist).not.toHaveBeenCalled();
+  });
+
+  it("restores '/' on a playlist an earlier push renamed with '-'", async () => {
+    const playlist = makePlaylist({ name: "DJP/__/Venue/Vado/10 SL Pop" });
+    playlistSvc = createMockPlaylistService({
+      getPlaylist: vi.fn().mockReturnValue(playlist),
+    });
+    spotifySvc = createMockSpotifyService({
+      getPlaylistDetails: vi.fn().mockResolvedValue({
+        name: "DJP-__-Venue-Vado-10 SL Pop",
+        description: "",
+      }),
+    });
+
+    const summary = await pushPlaylist("local-1", spotifySvc, playlistSvc, { includeDescription: false });
+
+    expect(summary.renamed).toEqual({ from: "DJP-__-Venue-Vado-10 SL Pop", to: "DJP/__/Venue/Vado/10 SL Pop" });
+    expect(spotifySvc.renamePlaylist).toHaveBeenCalledWith("sp-1", "DJP/__/Venue/Vado/10 SL Pop");
+  });
+
   it("no changes detected", async () => {
     const summary = await pushPlaylist("local-1", spotifySvc, playlistSvc);
 
@@ -264,7 +300,7 @@ describe("pushPlaylist", () => {
       expect(summary.unmatched).toEqual([]);
     });
 
-    it("sanitizes '/' out of the Spotify-side playlist name", async () => {
+    it("keeps '/' in the Spotify-side playlist name", async () => {
       const playlist = makePlaylist({ spotifyId: null, name: "Genre/House/128" });
       const localTrack = makeTrack({ title: "Some Track", artist: "Some Artist", spotifyUri: null });
 
@@ -275,13 +311,12 @@ describe("pushPlaylist", () => {
       });
       spotifySvc = createMockSpotifyService({
         searchTracks: vi.fn().mockResolvedValue([makeSpotifyCandidate({ title: "Some Track", artist: "Some Artist" })]),
-        getPlaylistDetails: vi.fn().mockResolvedValue({ name: "Genre-House-128", description: "" }),
+        getPlaylistDetails: vi.fn().mockResolvedValue({ name: "Genre/House/128", description: "" }),
       });
 
       await pushPlaylist("local-1", spotifySvc, playlistSvc);
 
-      expect(spotifySvc.createPlaylist).toHaveBeenCalledWith("Genre-House-128", "");
-      // Spotify's name already matches the sanitized target — no spurious rename loop
+      expect(spotifySvc.createPlaylist).toHaveBeenCalledWith("Genre/House/128", "");
       expect(spotifySvc.renamePlaylist).not.toHaveBeenCalled();
     });
 
