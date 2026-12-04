@@ -577,15 +577,19 @@ function MergeModal({
         )}
 
         <div className="flex gap-1" style={{ justifyContent: "flex-end" }}>
-          <button onClick={onClose}>Cancel</button>
-          {!result && (
-            <button
-              className="primary"
-              onClick={handleMerge}
-              disabled={!canMerge || merge.isPending}
-            >
-              {merge.isPending ? "Merging..." : "Merge"}
-            </button>
+          {result ? (
+            <button className="primary" onClick={onClose}>Close</button>
+          ) : (
+            <>
+              <button onClick={onClose}>Cancel</button>
+              <button
+                className="primary"
+                onClick={handleMerge}
+                disabled={!canMerge || merge.isPending}
+              >
+                {merge.isPending ? "Merging..." : "Merge"}
+              </button>
+            </>
           )}
         </div>
       </div>
