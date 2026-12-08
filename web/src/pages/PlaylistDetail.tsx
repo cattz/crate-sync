@@ -5,6 +5,7 @@ import { usePlaylist, usePlaylistTracks, usePlaylists, useStartSync, useRenamePl
 import { api, type TrackStatus, type RepairReport } from "../api/client.js";
 import { SpotifyPlayButton } from "../components/SpotifyPlayButton.js";
 import { LocalPlayButton } from "../components/LocalPlayButton.js";
+import { playlistsListHref } from "../hooks/playlistsListQuery.js";
 
 function formatDuration(ms: number) {
   const min = Math.floor(ms / 60000);
@@ -323,7 +324,7 @@ export function PlaylistDetail() {
     <>
       <div className="page-header">
         <div>
-          <Link to="/playlists" className="text-muted text-sm">
+          <Link to={playlistsListHref()} className="text-muted text-sm">
             ← Playlists
           </Link>
           <h2 style={{ marginTop: "0.25rem", display: "flex", alignItems: "center", gap: "0.5rem" }}>
@@ -704,7 +705,7 @@ export function PlaylistDetail() {
               <button onClick={() => setDeleteOpen(false)}>Cancel</button>
               <button className="danger" disabled={del.isPending} onClick={async () => {
                 await del.mutateAsync(playlist.id);
-                navigate("/playlists");
+                navigate(playlistsListHref());
               }}>
                 {del.isPending ? "Deleting..." : "Delete"}
               </button>

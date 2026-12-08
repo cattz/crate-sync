@@ -1,8 +1,9 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { Link, useSearchParams } from "react-router";
 import { usePlaylists, useRenamePlaylist, useDeletePlaylist, useSyncPlaylists, useBulkRename, useBulkSync, useBulkUpdateTags, useMergePlaylists, useImportPlaylist, usePushPlaylist } from "../api/hooks.js";
 import type { Playlist, BulkRenamePreview } from "../api/client.js";
 import { useMultiSelect } from "../hooks/useMultiSelect.js";
+import { rememberPlaylistsQuery } from "../hooks/playlistsListQuery.js";
 import { BulkToolbar } from "../components/BulkToolbar.js";
 import { SortHeader, type SortDir } from "../components/SortHeader.js";
 
@@ -651,6 +652,10 @@ export function Playlists() {
   const ownership = (params.get("owner") ?? "own") as OwnershipFilter;
   const sourceFilter = (params.get("source") ?? "all") as SourceFilter;
   const tagFilter = params.get("tag") ?? "";
+
+  // Let a playlist page's back link return to this exact view (8tar)
+  const query = params.toString();
+  useEffect(() => rememberPlaylistsQuery(query), [query]);
 
   const setParam = useCallback((key: string, value: string, fallback: string) => {
     setParams((prev) => {

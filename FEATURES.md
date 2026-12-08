@@ -32,7 +32,7 @@ Cache Spotify data locally to avoid API throttling and enable offline workflows.
 
 Manage Spotify playlists from the CLI, operating on local data and pushing changes back.
 
-- **F2.1** List playlists (with search/filter)
+- **F2.1** List playlists (with search/filter, kept when going back from a playlist)
 - **F2.2** Rename playlist (single)
 - **F2.3** Bulk rename playlists (pattern-based)
 - **F2.4** Merge two or more playlists (optionally delete the sources and push the result to Spotify)
