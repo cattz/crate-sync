@@ -19,6 +19,25 @@ Statuses: **active** · **reverted** · **superseded by X** · **proposed**.
 
 ---
 
+## 2026-12-26 — Strict rules for playlist repair (cm6n)
+
+- **Change**: Spotify → Spotify repair uses `src/matching/repair-match.ts`
+  instead of its own title-OR-artist score. A match needs the same title, a
+  shared artist, the same version (`versionFactor` >= 0.95) and at most 10 s of
+  length difference; otherwise it is "review" with reasons, or nothing. Tags
+  are read with the bg82/bg89 interpretations plus ripper names. The scored
+  matcher is untouched (`editSimilarity` is now exported).
+- **Motivation**: in a 4-playlist trial (89 local tracks) the old rule took
+  Petula Clark's "Downtown" for Peter, Bjorn & John's and another song by The
+  Enemy for "This Song", and missed tracks with the artist inside the title.
+- **Expected**: no wrong song accepted without review; more tracks found.
+- **Eval**: `matcher:eval` before and after identical (false positives 15271,
+  fixed 11913; good 1020, kept 1005), as expected.
+- **Observed**: same 89 tracks: 59 matches (47 of the old rule's 68 picks met
+  title, artist and length), 19 review, 11 not found; no wrong song among the
+  59 on reading the list. Not checked by ear.
+- **Status**: active.
+
 ## 2026-11-30 — Weak path-only passes are not placed (bg92)
 
 - **Change**: `verifyDownload` fails a pass that would be `suspect` with method

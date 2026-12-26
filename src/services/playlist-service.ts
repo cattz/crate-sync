@@ -683,6 +683,19 @@ export class PlaylistService {
   }
 
   /**
+   * Point a playlist at another Spotify playlist. spotify_id is unique: when a
+   * sync already imported that Spotify playlist as its own row, the row is
+   * folded into this one first, its pending downloads included.
+   */
+  relinkToSpotify(playlistId: string, spotifyId: string): void {
+    this.db.transaction(() => {
+      const imported = this.playlists.findBySpotifyId(spotifyId);
+      if (imported && imported.id !== playlistId) this.deletePlaylistRows(imported.id, playlistId);
+      this.linkToSpotify(playlistId, spotifyId);
+    });
+  }
+
+  /**
    * Attach a Spotify search match to a local track. spotify_id is unique —
    * if another row already owns it (the same song already exists in the DB
    * from a different playlist), repoint this playlist's junction entry at

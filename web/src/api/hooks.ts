@@ -116,14 +116,16 @@ export function useCreateLexiconPlaylist() {
 }
 
 export function useRepairPlaylist() {
-  const qc = useQueryClient();
   return useMutation({
     mutationFn: (params: { id: string }) =>
       api.repairPlaylist(params.id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["playlists"] });
-      qc.invalidateQueries({ queryKey: ["playlist"] });
-    },
+  });
+}
+
+export function useCreateRepaired() {
+  return useMutation({
+    mutationFn: ({ id, acceptReview }: { id: string; acceptReview: string[] }) =>
+      api.createRepaired(id, acceptReview),
   });
 }
 

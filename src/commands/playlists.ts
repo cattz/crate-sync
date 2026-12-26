@@ -2,15 +2,56 @@ import { Command } from "commander";
 import chalk from "chalk";
 import * as readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
-import { statSync } from "node:fs";
+import { statSync, writeFileSync } from "node:fs";
 import { getDb } from "../db/client.js";
 import * as schema from "../db/schema.js";
 import { PlaylistService } from "../services/playlist-service.js";
 import { SpotifyService } from "../services/spotify-service.js";
 import { pushPlaylist } from "../services/spotify-push.js";
-import { repairPlaylist, acceptRepair } from "../services/repair-service.js";
+import {
+  createRepairedPlaylist,
+  isBrokenTrack,
+  planRepair,
+  replaceWithRepaired,
+  type RepairPlan,
+} from "../services/repair-service.js";
+import { fileRepairCache } from "../services/repair-cache.js";
 import { parsePlaylistFile, parsePlaylistDir, isSupportedFile } from "../services/playlist-import.js";
 import { loadConfig } from "../config.js";
+
+/** One CSV row per local track of a repair preview. */
+function repairCsvRows(name: string, plan: RepairPlan): string[] {
+  const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const row = (...cells: unknown[]) => [name, ...cells].map(cell).join(",");
+  return [
+    ...plan.replaced.map((r) => row("match", r.original.artist, r.original.title, r.replacement.artist, r.replacement.title, r.durationDiff, "", r.replacement.spotifyUri)),
+    ...plan.review.map((r) => row("review", r.original.artist, r.original.title, r.replacement.artist, r.replacement.title, r.durationDiff, r.reasons.join("; "), r.replacement.spotifyUri)),
+    ...plan.notFound.map((t) => row("not found", t.artist, t.title, "", "", "", "", "")),
+    ...plan.failed.map((t) => row("search failed", t.artist, t.title, "", "", "", t.error, "")),
+  ];
+}
+
+function printRepairPlan(plan: RepairPlan): void {
+  const pair = (r: RepairPlan["replaced"][number]) =>
+    `  ${chalk.dim(r.original.artist)} — ${r.original.title}\n    → ${chalk.cyan(r.replacement.artist)} — ${chalk.cyan(r.replacement.title)}`;
+  if (plan.replaced.length > 0) {
+    console.log(chalk.green(`Found (${plan.replaced.length}):`));
+    for (const r of plan.replaced) console.log(pair(r));
+  }
+  if (plan.review.length > 0) {
+    console.log(chalk.yellow(`Needs a check (${plan.review.length}):`));
+    for (const r of plan.review) console.log(`${pair(r)} ${chalk.yellow(`(${r.reasons.join(", ")})`)}`);
+  }
+  if (plan.notFound.length > 0) {
+    console.log(chalk.red(`Not found (${plan.notFound.length}):`));
+    for (const t of plan.notFound) console.log(`  ${chalk.dim(t.artist)} — ${t.title}`);
+  }
+  if (plan.failed.length > 0) {
+    console.log(chalk.red(`Search failed, run again (${plan.failed.length}):`));
+    for (const t of plan.failed) console.log(`  ${chalk.dim(t.artist)} — ${t.title}: ${t.error}`);
+  }
+  console.log(chalk.dim(`Kept: ${plan.kept}, Total: ${plan.total}`));
+}
 
 export function registerPlaylistCommands(program: Command): void {
   const playlists = program
@@ -388,76 +429,99 @@ export function registerPlaylistCommands(program: Command): void {
   // ---------------------------------------------------------------------------
 
   playlists
-    .command("repair <id>")
-    .description("Repair broken/local tracks by searching Spotify")
-    .option("--yes", "Auto-accept the repair without prompting")
-    .action(async (id: string, opts: { yes?: boolean }) => {
+    .command("repair [id]")
+    .description("Find Spotify versions of local-file tracks. Preview only, unless --create")
+    .option("--all-local", "Preview every playlist of yours made only of local files")
+    .option("--report <file>", "Write the preview to a CSV file")
+    .option("--create", "Create \"<name>-repaired\" on Spotify; the original stays")
+    .option("--include-review", "Also add the doubtful matches")
+    .option("--delete-original", "With --create: put the repaired playlist in the original's place and delete the original on Spotify")
+    .option("--yes", "Skip the confirmation prompts")
+    .action(async (id: string | undefined, opts: {
+      allLocal?: boolean; report?: string; create?: boolean;
+      includeReview?: boolean; deleteOriginal?: boolean; yes?: boolean;
+    }) => {
+      const confirm = async (question: string): Promise<boolean> => {
+        if (opts.yes) return true;
+        const rl = readline.createInterface({ input, output });
+        const answer = await rl.question(chalk.yellow(`${question} [y/N] `));
+        rl.close();
+        return answer.trim().toLowerCase() === "y";
+      };
       try {
-        const config = loadConfig();
-        const db = getDb();
-        const service = PlaylistService.fromDb(db);
+        if (!id === !opts.allLocal) {
+          console.log(chalk.red("Give a playlist, or --all-local."));
+          return;
+        }
+        if (opts.allLocal && (opts.create || opts.deleteOriginal)) {
+          console.log(chalk.red("--all-local only previews. Create repaired playlists one at a time."));
+          return;
+        }
+        if (opts.deleteOriginal && !opts.create) {
+          console.log(chalk.red("--delete-original needs --create."));
+          return;
+        }
 
-        const playlist = service.getPlaylist(id);
-        if (!playlist) {
+        const config = loadConfig();
+        const service = PlaylistService.fromDb(getDb());
+        const spotify = new SpotifyService(config.spotify);
+
+        const single = id ? service.getPlaylist(id) : null;
+        if (id && !single) {
           console.log(chalk.red(`Playlist not found: ${id}`));
           console.log(chalk.dim("Use `crate-sync playlists list` to see available playlists."));
           return;
         }
-
-        if (!playlist.spotifyId) {
-          console.log(chalk.red(`Playlist "${playlist.name}" has no Spotify ID.`));
-          return;
-        }
-
-        const spotify = new SpotifyService(config.spotify);
         if (!(await spotify.isAuthenticated())) {
           console.log(chalk.red("Not authenticated with Spotify. Run `crate-sync auth login` first."));
           return;
         }
 
-        console.log(chalk.bold(`Repairing "${playlist.name}"...`));
-        console.log();
+        const cache = fileRepairCache();
+        const targets = single
+          ? [single]
+          : service.getPlaylists().filter((p) => {
+              if (p.isOwned !== 1) return false;
+              const tracks = service.getPlaylistTracks(p.id);
+              return tracks.length > 0 && tracks.every(isBrokenTrack);
+            });
 
-        const report = await repairPlaylist(playlist.id, service, spotify);
-
-        // Print report
-        if (report.replaced.length > 0) {
-          console.log(chalk.green(`Replaced ${report.replaced.length} track(s):`));
-          for (const r of report.replaced) {
-            console.log(`  ${chalk.dim(r.original.artist)} \u2014 ${r.original.title}`);
-            console.log(`    \u2192 ${chalk.cyan(r.replacement.artist)} \u2014 ${chalk.cyan(r.replacement.title)}`);
+        const csv = ["playlist,result,artist,title,spotify_artist,spotify_title,seconds_diff,reasons,spotify_uri"];
+        const plans: RepairPlan[] = [];
+        for (const playlist of targets) {
+          const plan = await planRepair(playlist.id, service, spotify, cache);
+          plans.push(plan);
+          csv.push(...repairCsvRows(playlist.name, plan));
+          if (opts.report) writeFileSync(opts.report, csv.join("\n") + "\n");
+          if (!single) {
+            console.log(`${playlist.name}: ${plan.replaced.length} found, ${plan.review.length} to check, ${plan.notFound.length} not found, ${plan.failed.length} failed`);
           }
-          console.log();
         }
+        if (opts.report) console.log(chalk.dim(`Report: ${opts.report}`));
+        if (!single) return;
 
-        if (report.notFound.length > 0) {
-          console.log(chalk.red(`Not found (${report.notFound.length}):`));
-          for (const t of report.notFound) {
-            console.log(`  ${chalk.dim(t.artist)} \u2014 ${t.title}`);
-          }
-          console.log();
+        const plan = plans[0];
+        printRepairPlan(plan);
+        if (!opts.create) {
+          console.log(chalk.dim("Preview only. Add --create to make the repaired playlist."));
+          return;
         }
+        if (!(await confirm(`Create "${single.name}-repaired" on Spotify?`))) return;
+        const repaired = await createRepairedPlaylist(
+          plan, service, spotify, opts.includeReview ? plan.review.map((r) => r.original.id) : [],
+        );
+        console.log(chalk.green(`Created "${repaired.name}" with ${repaired.added} track(s).`));
 
-        console.log(chalk.dim(`Kept: ${report.kept}, Total: ${report.total}`));
-        console.log();
-
-        // Prompt for acceptance
-        let accept = opts.yes;
-        if (!accept) {
-          const rl = readline.createInterface({ input, output });
-          const answer = await rl.question(
-            chalk.yellow("Accept repair? This will delete the original playlist and rename the repaired one. [y/N] "),
-          );
-          rl.close();
-          accept = answer.toLowerCase() === "y";
+        if (!opts.deleteOriginal) return;
+        const lost = repaired.missing > 0
+          ? ` ${repaired.missing} of its tracks are not in the repaired one and can't be added back.`
+          : "";
+        if (!(await confirm(`Delete the original "${single.name}" on Spotify?${lost}`))) {
+          console.log(chalk.dim("Original kept."));
+          return;
         }
-
-        if (accept) {
-          await acceptRepair(playlist.id, report.repairedPlaylistSpotifyId, service, spotify);
-          console.log(chalk.green("Repair accepted. Original playlist replaced."));
-        } else {
-          console.log(chalk.dim("Repair cancelled. The repaired playlist remains on Spotify as a separate playlist."));
-        }
+        await replaceWithRepaired(single.id, repaired.spotifyId, service, spotify);
+        console.log(chalk.green("Original playlist replaced."));
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         console.log(chalk.red(`Error: ${message}`));

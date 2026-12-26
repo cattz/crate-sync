@@ -39,7 +39,7 @@ Manage Spotify playlists from the CLI, operating on local data and pushing chang
 - **F2.5** Detect duplicates within a playlist
 - **F2.6** Detect duplicates across playlists
 - **F2.7** Remove duplicates (interactive confirmation)
-- **F2.8** Repair playlist — fix broken/unplayable tracks by re-matching
+- **F2.8** Repair playlist — find Spotify versions of local-file tracks: preview (found / to check / not found), then create "<name>-repaired", then optionally replace the original (cm6n)
 - **F2.9** Delete playlist (all-or-nothing; its unacquired downloads and their jobs move to another playlist that has the track, else are dropped; done downloads stay as history)
 - **F2.10** Push local changes back to Spotify
 
@@ -182,6 +182,7 @@ crate-sync
 │   ├── merge <ids...>     # Merge playlists
 │   ├── dupes [<id>]       # Find duplicates (within or across)
 │   ├── dedup <id>         # Remove duplicates
+│   ├── repair [id]        # Preview Spotify versions of local tracks (--create, --all-local, --report)
 │   ├── delete <id>        # Delete playlist
 │   └── push               # Push local changes to Spotify
 ├── lexicon
