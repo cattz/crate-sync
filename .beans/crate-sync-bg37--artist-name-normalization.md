@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg37
 title: Investigate artist name normalization for spelling variants
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-04-04T00:00:00Z

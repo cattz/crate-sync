@@ -12,7 +12,8 @@ import {
   type ResolveResult,
 } from "../../services/lexicon-playlist-link.js";
 import { pushPlaylist } from "../../services/spotify-push.js";
-import { repairPlaylist, acceptRepair } from "../../services/repair-service.js";
+import { planRepair, createRepairedPlaylist, replaceWithRepaired } from "../../services/repair-service.js";
+import { fileRepairCache } from "../../services/repair-cache.js";
 import { parseM3U, parseCSV, parseTXT, type ImportFormat } from "../../services/playlist-import.js";
 import { revalidateLexiconMatches, cleanupSupersededPendingMatches, reconcilePlaylistDownloads, countHeld } from "../../services/match-health.js";
 import { playlists, playlistTracks, tracks, matches, jobs } from "../../db/schema.js";
@@ -437,7 +438,7 @@ playlistRoutes.post("/:id/dedup", async (c) => {
   });
 });
 
-// POST /api/playlists/:id/repair — repair broken/local tracks
+// POST /api/playlists/:id/repair — preview a repair: searches only, writes nothing
 playlistRoutes.post("/:id/repair", async (c) => {
   const config = loadConfig();
   const svc = getService();
@@ -452,15 +453,39 @@ playlistRoutes.post("/:id/repair", async (c) => {
   }
 
   try {
-    const report = await repairPlaylist(playlist.id, svc, spotify);
-    return c.json(report);
+    return c.json(await planRepair(playlist.id, svc, spotify, fileRepairCache()));
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return c.json({ error: message }, 500);
   }
 });
 
-// POST /api/playlists/:id/repair/accept — accept a repair
+// POST /api/playlists/:id/repair/create — create "<name>-repaired" on Spotify, original untouched
+playlistRoutes.post("/:id/repair/create", async (c) => {
+  const config = loadConfig();
+  const svc = getService();
+  const playlist = svc.getPlaylist(c.req.param("id"));
+
+  if (!playlist) return c.json({ error: "Playlist not found" }, 404);
+
+  const body = await c.req.json<{ acceptReview?: string[] }>().catch(() => ({ acceptReview: undefined }));
+
+  const spotify = new SpotifyService(config.spotify);
+  if (!(await spotify.isAuthenticated())) {
+    return c.json({ error: "Spotify not authenticated" }, 401);
+  }
+
+  try {
+    // Searches come from the preview's cache
+    const plan = await planRepair(playlist.id, svc, spotify, fileRepairCache());
+    return c.json(await createRepairedPlaylist(plan, svc, spotify, body.acceptReview ?? []));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return c.json({ error: message }, 500);
+  }
+});
+
+// POST /api/playlists/:id/repair/accept — replace the original, deleting it on Spotify
 playlistRoutes.post("/:id/repair/accept", async (c) => {
   const config = loadConfig();
   const svc = getService();
@@ -468,9 +493,12 @@ playlistRoutes.post("/:id/repair/accept", async (c) => {
 
   if (!playlist) return c.json({ error: "Playlist not found" }, 404);
 
-  const body = await c.req.json<{ repairedSpotifyId: string }>();
+  const body = await c.req.json<{ repairedSpotifyId?: string; deleteOriginal?: boolean }>();
   if (!body.repairedSpotifyId) {
     return c.json({ error: "repairedSpotifyId is required" }, 400);
+  }
+  if (body.deleteOriginal !== true) {
+    return c.json({ error: "This deletes the original playlist on Spotify: deleteOriginal must be true" }, 400);
   }
 
   const spotify = new SpotifyService(config.spotify);
@@ -479,7 +507,7 @@ playlistRoutes.post("/:id/repair/accept", async (c) => {
   }
 
   try {
-    await acceptRepair(playlist.id, body.repairedSpotifyId, svc, spotify);
+    await replaceWithRepaired(playlist.id, body.repairedSpotifyId, svc, spotify);
     return c.json({ ok: true });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

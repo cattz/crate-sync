@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg69
 title: "No way to tell a stale playlist sync from a failed one"
-status: done
+status: completed
 type: task
 priority: low
 created_at: 2026-08-03T00:00:00Z

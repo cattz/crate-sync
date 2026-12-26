@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg51
 title: Multi-candidate download jobs (re-opens slskd-vqmi)
-status: done
+status: completed
 type: bug
 priority: high
 created_at: 2026-07-07T00:00:00Z

@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg32
 title: Fix stale download_scan jobs blocking the scanner
-status: done
+status: completed
 type: bug
 priority: high
 created_at: 2026-04-04T00:00:00Z

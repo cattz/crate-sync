@@ -1,7 +1,7 @@
 ---
 # spec-21
 title: Web browsing pages
-status: todo
+status: completed
 type: task
 priority: high
 parent: spec-E5

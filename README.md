@@ -224,6 +224,8 @@ mise run labels:backfill
 mise run matcher:eval
 ```
 
+The web UI's **Matcher** page runs the same scoring on demand (without the diff) and lists the most recent labels.
+
 When changing normalization, thresholds, or scoring in `src/matching/`, run `matcher:eval` before and after — a false positive that stops being accepted is a fix, a confirmed-good match that drops below the review threshold is a regression. A vitest suite pins the currently-healthy labels (`src/matching/__tests__/fixtures/labels.json`), so regressions also fail `pnpm test`. After intentional matcher improvements, refresh the fixture:
 
 ```bash

@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg92
 title: "Do not place weak path-only validation passes"
-status: done
+status: completed
 type: bug
 priority: high
 created_at: 2026-11-30T00:00:00Z

@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg40
 title: Repair playlists with broken/local tracks by searching Spotify
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-04-06T00:00:00Z

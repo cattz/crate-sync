@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg72
 title: "Add sorting by column header to Downloads screen"
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-08-03T00:00:00Z

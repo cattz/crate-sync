@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg62
 title: "Playlists page: In Lexicon column"
-status: done
+status: completed
 type: task
 priority: low
 created_at: 2026-07-13T00:00:00Z

@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useParams, Link, useNavigate, useSearchParams } from "react-router";
-import { usePlaylist, usePlaylistTracks, usePlaylists, useStartSync, useRenamePlaylist, useDeletePlaylist, usePushPlaylist, usePullPlaylist, useUpdatePlaylistMeta, useCreateLexiconPlaylist, useRepairPlaylist, useAcceptRepair } from "../api/hooks.js";
-import { api, type TrackStatus, type RepairReport } from "../api/client.js";
+import { usePlaylist, usePlaylistTracks, usePlaylists, useStartSync, useRenamePlaylist, useDeletePlaylist, usePushPlaylist, usePullPlaylist, useUpdatePlaylistMeta, useCreateLexiconPlaylist, useRepairPlaylist, useCreateRepaired, useAcceptRepair } from "../api/hooks.js";
+import { api, type TrackStatus, type RepairReport, type RepairedPlaylist } from "../api/client.js";
 import { SpotifyPlayButton } from "../components/SpotifyPlayButton.js";
 import { LocalPlayButton } from "../components/LocalPlayButton.js";
 import { playlistsListHref } from "../hooks/playlistsListQuery.js";
@@ -82,6 +82,9 @@ export function PlaylistDetail() {
   const acceptRepairMut = useAcceptRepair();
   const [repairReport, setRepairReport] = useState<RepairReport | null>(null);
   const [repairOpen, setRepairOpen] = useState(false);
+  const createRepairedMut = useCreateRepaired();
+  const [acceptedReview, setAcceptedReview] = useState<Set<string>>(new Set());
+  const [repairedPlaylist, setRepairedPlaylist] = useState<RepairedPlaylist | null>(null);
   // keepNotFound removed — spotify:local: URIs can't be added to Spotify playlists
 
   const [renameOpen, setRenameOpen] = useState(false);
@@ -264,22 +267,35 @@ export function PlaylistDetail() {
     try {
       const report = await repair.mutateAsync({ id });
       setRepairReport(report);
+      setAcceptedReview(new Set());
+      setRepairedPlaylist(null);
+      createRepairedMut.reset();
+      acceptRepairMut.reset();
       setRepairOpen(true);
     } catch {
       // error handled by mutation state
     }
-  }, [id, repair]);
+  }, [id, repair, createRepairedMut, acceptRepairMut]);
+
+  const handleCreateRepaired = useCallback(async () => {
+    if (!id) return;
+    try {
+      setRepairedPlaylist(await createRepairedMut.mutateAsync({ id, acceptReview: [...acceptedReview] }));
+    } catch {
+      // error handled by mutation state
+    }
+  }, [id, acceptedReview, createRepairedMut]);
 
   const handleAcceptRepair = useCallback(async () => {
-    if (!id || !repairReport) return;
+    if (!id || !repairedPlaylist) return;
     try {
-      await acceptRepairMut.mutateAsync({ id, repairedSpotifyId: repairReport.repairedPlaylistSpotifyId });
+      await acceptRepairMut.mutateAsync({ id, repairedSpotifyId: repairedPlaylist.spotifyId });
       setRepairOpen(false);
       setRepairReport(null);
     } catch {
       // error handled by mutation state
     }
-  }, [id, repairReport, acceptRepairMut]);
+  }, [id, repairedPlaylist, acceptRepairMut]);
 
   const tagSuggestions = useMemo(() => {
     if (!tagInput) return [];
@@ -371,7 +387,7 @@ export function PlaylistDetail() {
                 disabled={anyBusy}
                 style={{ borderColor: "var(--warning)", color: "var(--warning)" }}
               >
-                {repair.isPending ? "Repairing..." : "Repair"}
+                {repair.isPending ? "Searching..." : "Repair"}
               </button>
             </>
           )}
@@ -729,17 +745,72 @@ export function PlaylistDetail() {
           <div className="card modal" onClick={(e) => e.stopPropagation()} style={{ minWidth: 500, maxWidth: 700 }}>
             <h3 style={{ marginBottom: "0.5rem" }}>Repair Report</h3>
             <p className="text-sm" style={{ marginBottom: "0.5rem", color: "var(--text-muted)" }}>
-              Replaced {repairReport.replaced.length} tracks, {repairReport.kept} kept
+              {repairReport.replaced.length} found, {repairReport.review.length} to check, {repairReport.kept} kept
               {repairReport.notFound.length > 0 && (
                 <span style={{ color: "var(--danger)" }}>
-                  , {repairReport.notFound.length} not found on Spotify (will be removed from playlist)
+                  , {repairReport.notFound.length} not found on Spotify
+                </span>
+              )}
+              {repairReport.failed.length > 0 && (
+                <span style={{ color: "var(--danger)" }}>
+                  , {repairReport.failed.length} searches failed (close and repair again)
                 </span>
               )}
             </p>
 
+            {repairReport.review.length > 0 && (
+              <div style={{ marginBottom: "0.5rem" }}>
+                <h4 className="text-sm" style={{ color: "var(--warning)", marginBottom: "0.25rem" }}>To check (tick the ones to add)</h4>
+                <table style={{ tableLayout: "fixed" }}>
+                  <colgroup>
+                    <col style={{ width: "6%" }} />
+                    <col style={{ width: "36%" }} />
+                    <col style={{ width: "36%" }} />
+                    <col style={{ width: "22%" }} />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th></th>
+                      <th>Original</th>
+                      <th>Replacement</th>
+                      <th>Why</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {repairReport.review.map((r) => (
+                      <tr key={r.original.id}>
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={`Add ${r.replacement.artist} — ${r.replacement.title}`}
+                            disabled={repairedPlaylist !== null || createRepairedMut.isPending}
+                            checked={acceptedReview.has(r.original.id)}
+                            onChange={() => setAcceptedReview((prev) => {
+                              const next = new Set(prev);
+                              if (!next.delete(r.original.id)) next.add(r.original.id);
+                              return next;
+                            })}
+                          />
+                        </td>
+                        <td style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={`${r.original.artist} — ${r.original.title}`}>
+                          <span className="text-muted">{r.original.artist}</span> — {r.original.title}
+                        </td>
+                        <td style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={`${r.replacement.artist} — ${r.replacement.title}`}>
+                          <span className="text-muted">{r.replacement.artist}</span> — {r.replacement.title}
+                        </td>
+                        <td className="text-muted" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={r.reasons.join(", ")}>
+                          {r.reasons.join(", ")}{r.durationDiff !== null && ` (${r.durationDiff > 0 ? "+" : ""}${r.durationDiff}s)`}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             {repairReport.replaced.length > 0 && (
               <div style={{ marginBottom: "0.5rem" }}>
-                <h4 className="text-sm" style={{ color: "var(--accent)", marginBottom: "0.25rem" }}>Replaced</h4>
+                <h4 className="text-sm" style={{ color: "var(--accent)", marginBottom: "0.25rem" }}>Found</h4>
                 <table style={{ tableLayout: "fixed" }}>
                   <colgroup>
                     <col style={{ width: "50%" }} />
@@ -793,16 +864,37 @@ export function PlaylistDetail() {
               </div>
             )}
 
+            {repairedPlaylist && (
+              <p className="text-sm" style={{ marginTop: "0.5rem" }}>
+                Created “{repairedPlaylist.name}” with {repairedPlaylist.added} tracks. The original is unchanged.
+                {repairedPlaylist.missing > 0 && (
+                  <span style={{ color: "var(--danger)" }}>
+                    {" "}{repairedPlaylist.missing} of its tracks are not in the new one, and Spotify can’t add local files back after a delete.
+                  </span>
+                )}
+              </p>
+            )}
             <div className="flex gap-1" style={{ justifyContent: "flex-end", marginTop: "0.75rem" }}>
-              <button onClick={() => { setRepairOpen(false); setRepairReport(null); }}>Cancel</button>
-              <button
-                className="primary"
-                disabled={acceptRepairMut.isPending}
-                onClick={handleAcceptRepair}
-              >
-                {acceptRepairMut.isPending ? "Accepting..." : "Accept"}
-              </button>
+              <button onClick={() => { setRepairOpen(false); setRepairReport(null); }}>{repairedPlaylist ? "Keep both" : "Cancel"}</button>
+              {repairedPlaylist ? (
+                <button
+                  style={{ borderColor: "var(--danger)", color: "var(--danger)" }}
+                  disabled={acceptRepairMut.isPending}
+                  onClick={handleAcceptRepair}
+                >
+                  {acceptRepairMut.isPending ? "Replacing..." : "Delete original and use this one"}
+                </button>
+              ) : (
+                <button
+                  className="primary"
+                  disabled={createRepairedMut.isPending || repairReport.failed.length > 0 || repairReport.replaced.length + repairReport.kept + acceptedReview.size === 0}
+                  onClick={handleCreateRepaired}
+                >
+                  {createRepairedMut.isPending ? "Creating..." : "Create repaired playlist"}
+                </button>
+              )}
             </div>
+            {createRepairedMut.isError && <p style={{ color: "var(--danger)", marginTop: "0.3rem" }}>{createRepairedMut.error.message}</p>}
             {acceptRepairMut.isError && <p style={{ color: "var(--danger)", marginTop: "0.3rem" }}>{acceptRepairMut.error.message}</p>}
           </div>
         </div>

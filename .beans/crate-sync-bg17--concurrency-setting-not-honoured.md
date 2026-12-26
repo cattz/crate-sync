@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg17
 title: Download concurrency setting not being honoured
-status: done
+status: completed
 type: bug
 priority: high
 created_at: 2026-03-31T00:00:00Z

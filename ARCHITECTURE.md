@@ -157,7 +157,7 @@ crate-sync/
 │   └── config.ts                # Config loading (CLI > env > file)
 ├── web/                         # React frontend (Vite)
 │   └── src/
-│       ├── pages/               # Dashboard, Playlists, Matches, Downloads, Queue, Settings
+│       ├── pages/               # Dashboard, Playlists, Matches, Downloads, Queue, Matcher, Settings
 │       └── api/                 # React Query hooks + API client
 ├── drizzle.config.ts
 ├── package.json
@@ -258,6 +258,8 @@ Lexicon exposes a local REST API at `http://localhost:48624/v1`. Key quirks from
 - **`PATCH /playlist-tracks` silently drops unknown track ids** — HTTP 200 with no error; always validate ids against the live library first and read the playlist back to learn what actually landed
 - **A missing playlist id is `400 PlaylistNotExist` (errorCode 101), not 404**
 - **Playlist ids are AUTOINCREMENT** — never reused after a delete, so a stored id can go stale but never point at another playlist
+
+**Playlist repair (cm6n).** `src/services/repair-service.ts` has three separate steps: `planRepair` only searches, `createRepairedPlaylist` adds a new Spotify playlist, `replaceWithRepaired` deletes the original as its last action, because Spotify's API can't add local files back. `src/matching/repair-match.ts` decides match / review / nothing by rules, not by score: a match is added unseen, so title, artist, version and length must all agree. `repair-cache.ts` keeps raw search results (not verdicts) in `data/repair-search-cache.json`, so rules can change without searching again.
 
 **Playlist link (bg93).** Pushing a playlist to Lexicon replaces the target's tracks, so the target must never be guessed. Each playlist stores the Lexicon playlist it is pushed into (`playlists.lexicon_playlist_id`); `resolveLexiconPlaylist` (`src/services/lexicon-playlist-link.ts`) follows that id while it is still a plain playlist (type 2). Only an unlinked playlist falls back to its name, among plain playlists only: one match in the top-level `Spotify` folder wins, else a single match anywhere; several matches, or a match already linked to another playlist, refuse (HTTP 409 / CLI error) and write nothing. No match creates the playlist inside `Spotify`. crate-sync writes tracks only, never the Lexicon name, so Lexicon lists can be renamed or reorganised freely. `crate-sync lexicon link` backfills and sets links.
 

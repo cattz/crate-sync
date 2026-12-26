@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg39
 title: Merge playlists — union merge tracks from multiple playlists
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-04-06T00:00:00Z

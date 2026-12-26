@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg57
 title: "Download verification: score persistence, verify job, fingerprinting"
-status: done
+status: completed
 type: task
 priority: high
 created_at: 2026-07-08T00:00:00Z

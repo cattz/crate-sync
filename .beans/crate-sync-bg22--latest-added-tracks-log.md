@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg22
 title: Log of latest tracks added to Lexicon/Incoming with timestamp
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-03-31T00:00:00Z

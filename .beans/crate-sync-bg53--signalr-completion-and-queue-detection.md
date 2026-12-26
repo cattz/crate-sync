@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg53
 title: Real-time completion via SignalR + early queued-source switching
-status: done
+status: completed
 type: feature
 priority: medium
 created_at: 2026-07-07T00:00:00Z

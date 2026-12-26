@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg70
 title: "download_scan silently failed 100% for ~4 weeks after a live schema migration (stale process)"
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-08-03T00:00:00Z

@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg25
 title: Filter playlist tracks by status + fix sorting
-status: done
+status: completed
 type: bug
 priority: normal
 created_at: 2026-04-01T00:00:00Z

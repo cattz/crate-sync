@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg24
 title: Reject All button not working in matches section
-status: done
+status: completed
 type: bug
 priority: high
 created_at: 2026-04-01T00:00:00Z

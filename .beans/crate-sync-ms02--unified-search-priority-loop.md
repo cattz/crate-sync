@@ -1,7 +1,7 @@
 ---
 # crate-sync-ms02
 title: "Search handler: one config-driven source priority loop"
-status: done
+status: completed
 type: task
 priority: high
 parent: crate-sync-epic-multi-source

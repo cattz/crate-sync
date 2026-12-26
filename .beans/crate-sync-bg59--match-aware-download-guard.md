@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg59
 title: Stop downloading tracks that already have a confirmed Lexicon match
-status: done
+status: completed
 type: bug
 priority: high
 created_at: 2026-07-08T00:00:00Z

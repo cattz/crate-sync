@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg75
 title: "Duplicate rows in Dashboard \"Recently Added to Lexicon\""
-status: done
+status: completed
 type: bug
 priority: high
 created_at: 2026-08-05T00:00:00Z

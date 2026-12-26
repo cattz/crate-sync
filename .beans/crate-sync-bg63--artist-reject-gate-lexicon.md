@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg63
 title: "Artist-reject gate wired into Lexicon matching"
-status: done
+status: completed
 type: bug
 priority: high
 created_at: 2026-08-02T00:00:00Z

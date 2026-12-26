@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg48
 title: Stop infinite retry loop on download timeout
-status: done
+status: completed
 type: bug
 priority: critical
 created_at: 2026-07-07T00:00:00Z

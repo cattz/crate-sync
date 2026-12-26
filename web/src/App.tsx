@@ -203,6 +203,9 @@ export function App() {
           <NavLink to="/logs" className={({ isActive }) => (isActive ? "active" : "")}>
             Logs
           </NavLink>
+          <NavLink to="/matcher" className={({ isActive }) => (isActive ? "active" : "")}>
+            Matcher
+          </NavLink>
           <NavLink to="/settings" className={({ isActive }) => (isActive ? "active" : "")}>
             Settings
           </NavLink>

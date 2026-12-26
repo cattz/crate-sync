@@ -120,7 +120,7 @@ function damerauLevenshtein(a: string, b: string): number {
 }
 
 /** Edit distance similarity: 1 - dist / max(len1, len2). */
-function editSimilarity(a: string, b: string): number {
+export function editSimilarity(a: string, b: string): number {
   if (a.length === 0 && b.length === 0) return 1;
   if (a.length === 0 || b.length === 0) return 0;
   const dist = damerauLevenshtein(a, b);

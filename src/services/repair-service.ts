@@ -1,203 +1,206 @@
 /**
- * Repair service — finds proper Spotify streaming versions of broken/local tracks.
+ * Repair service — finds Spotify versions of local-file tracks.
+ *
+ * Three separate steps, so nothing is written or deleted by accident:
+ *  1. planRepair            searches only, writes nothing
+ *  2. createRepairedPlaylist adds a new "<name>-repaired" playlist
+ *  3. replaceWithRepaired    deletes the original; only on explicit request,
+ *                            because Spotify's API can't add local files back
  */
 import type { Track } from "../db/schema.js";
-import type { SpotifyTrack } from "../types/spotify.js";
 import type { SpotifyApiClient } from "./spotify-api-client.js";
 import type { PlaylistService } from "./playlist-service.js";
-import { normalizeBase, normalizeArtist } from "../matching/normalize.js";
+import type { RepairCache } from "./repair-cache.js";
+import {
+  compareRepairCandidates,
+  pickRepairCandidate,
+  repairQuery,
+  repairReadings,
+  type RepairCandidate,
+} from "../matching/repair-match.js";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
+const SEARCH_LIMIT = 10;
+const SAVE_EVERY = 50;
 
-export interface RepairReplacedTrack {
-  original: { id: string; title: string; artist: string };
-  replacement: { spotifyUri: string; title: string; artist: string; spotifyId: string };
-}
-
-export interface RepairNotFoundTrack {
+export interface RepairTrackRef {
   id: string;
   title: string;
   artist: string;
 }
 
-export interface RepairReport {
-  repairedPlaylistId: string;
-  repairedPlaylistSpotifyId: string;
+export interface RepairReplacedTrack {
+  original: RepairTrackRef;
+  replacement: { spotifyUri: string; title: string; artist: string; spotifyId: string };
+  /** Seconds longer (+) or shorter (-) than the original; null when unknown. */
+  durationDiff: number | null;
+}
+
+export interface RepairReviewTrack extends RepairReplacedTrack {
+  reasons: string[];
+}
+
+export interface RepairPlan {
+  playlistId: string;
   replaced: RepairReplacedTrack[];
-  notFound: RepairNotFoundTrack[];
+  review: RepairReviewTrack[];
+  notFound: RepairTrackRef[];
+  /** Searches that errored. Not the same as "not found": run it again. */
+  failed: Array<RepairTrackRef & { error: string }>;
   kept: number;
   total: number;
+  /** Playlist order. `reviewId` marks entries added only when accepted. */
+  entries: Array<{ uri: string; reviewId?: string }>;
 }
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function isBrokenTrack(track: Track): boolean {
-  return (
-    track.isLocal === 1 ||
-    (track.spotifyUri != null && track.spotifyUri.startsWith("spotify:local:"))
-  );
+export interface RepairedPlaylist {
+  spotifyId: string;
+  name: string;
+  added: number;
+  /** Tracks of the original that are not in the repaired playlist. */
+  missing: number;
 }
 
-function bestMatch(
-  original: Track,
-  candidates: SpotifyTrack[],
-): SpotifyTrack | null {
-  if (candidates.length === 0) return null;
+export function isBrokenTrack(track: Pick<Track, "isLocal" | "spotifyUri">): boolean {
+  return track.isLocal === 1 || (track.spotifyUri?.startsWith("spotify:local:") ?? false);
+}
 
-  const origTitle = normalizeBase(original.title);
-  const origArtist = normalizeArtist(original.artist);
-
-  let best: SpotifyTrack | null = null;
-  let bestScore = -1;
-
-  for (const c of candidates) {
-    // Skip local tracks in search results
-    if (c.isLocal || c.uri.startsWith("spotify:local:")) continue;
-
-    const cTitle = normalizeBase(c.title);
-    const cArtist = normalizeArtist(c.artist);
-
-    let score = 0;
-
-    // Title match
-    if (cTitle === origTitle) {
-      score += 1.0;
-    } else if (cTitle.includes(origTitle) || origTitle.includes(cTitle)) {
-      score += 0.6;
+async function findReplacement(
+  track: Track,
+  spotify: Pick<SpotifyApiClient, "searchTracks">,
+  cache: RepairCache,
+): Promise<RepairCandidate | null> {
+  let best: RepairCandidate | null = null;
+  for (const reading of repairReadings({ ...track, album: track.album ?? undefined, isrc: undefined })) {
+    const query = repairQuery(reading);
+    let results = cache.get(query);
+    if (!results) {
+      results = await spotify.searchTracks(query, SEARCH_LIMIT);
+      cache.set(query, results);
     }
-
-    // Artist match
-    if (cArtist === origArtist) {
-      score += 1.0;
-    } else if (cArtist.includes(origArtist) || origArtist.includes(cArtist)) {
-      score += 0.5;
-    }
-
-    if (score > bestScore) {
-      bestScore = score;
-      best = c;
-    }
+    const found = pickRepairCandidate(reading, results);
+    if (found?.verdict === "match") return found;
+    if (found && (!best || compareRepairCandidates(found, best) < 0)) best = found;
   }
-
-  // Require at least a partial match on both title and artist
-  return bestScore >= 1.0 ? best : null;
+  return best;
 }
 
-// ---------------------------------------------------------------------------
-// Repair workflow
-// ---------------------------------------------------------------------------
-
-export async function repairPlaylist(
+/** Search for replacements. Reads only: nothing changes on Spotify or in the DB. */
+export async function planRepair(
   playlistId: string,
   playlistService: PlaylistService,
-  spotify: SpotifyApiClient,
-): Promise<RepairReport> {
+  spotify: Pick<SpotifyApiClient, "searchTracks">,
+  cache: RepairCache,
+): Promise<RepairPlan> {
   const playlist = playlistService.getPlaylist(playlistId);
   if (!playlist) throw new Error(`Playlist not found: ${playlistId}`);
-  if (!playlist.spotifyId) throw new Error("Playlist has no Spotify ID");
 
   const tracks = playlistService.getPlaylistTracks(playlist.id);
-
-  const replaced: RepairReplacedTrack[] = [];
-  const notFound: RepairNotFoundTrack[] = [];
-  const repairedUris: string[] = [];
-  let kept = 0;
-
-  for (const track of tracks) {
-    if (!isBrokenTrack(track)) {
-      // Keep working tracks as-is
-      if (track.spotifyUri) {
-        repairedUris.push(track.spotifyUri);
-      }
-      kept++;
-      continue;
-    }
-
-    // Search Spotify for a replacement
-    const query = `${track.artist} ${track.title}`;
-    try {
-      const results = await spotify.searchTracks(query, 5);
-      const match = bestMatch(track, results);
-
-      if (match) {
-        replaced.push({
-          original: { id: track.id, title: track.title, artist: track.artist },
-          replacement: {
-            spotifyUri: match.uri,
-            title: match.title,
-            artist: match.artist,
-            spotifyId: match.id,
-          },
-        });
-        repairedUris.push(match.uri);
-      } else {
-        notFound.push({ id: track.id, title: track.title, artist: track.artist });
-        // Not-found tracks are excluded — spotify:local: URIs can't be added to Spotify
-      }
-    } catch {
-      notFound.push({ id: track.id, title: track.title, artist: track.artist });
-      if (options?.keepNotFound && track.spotifyUri) {
-        repairedUris.push(track.spotifyUri);
-      }
-    }
-  }
-
-  // Create the repaired playlist on Spotify
-  const repairedName = `${playlist.name}-repaired`;
-  const repairedPlaylist = await spotify.createPlaylist(
-    repairedName,
-    `Repaired version of ${playlist.name}`,
-  );
-
-  // Filter out spotify:local: URIs — Spotify API rejects them ("Invalid base62 id")
-  const validUris = repairedUris.filter(uri => !uri.startsWith("spotify:local:"));
-  if (validUris.length > 0) {
-    await spotify.addTracksToPlaylist(repairedPlaylist.id, validUris);
-  }
-
-  return {
-    repairedPlaylistId: repairedPlaylist.id,
-    repairedPlaylistSpotifyId: repairedPlaylist.id,
-    replaced,
-    notFound,
-    kept,
-    total: tracks.length,
+  const plan: RepairPlan = {
+    playlistId: playlist.id,
+    replaced: [], review: [], notFound: [], failed: [],
+    kept: 0, total: tracks.length, entries: [],
   };
+
+  try {
+    for (const [i, track] of tracks.entries()) {
+      if (!isBrokenTrack(track)) {
+        plan.kept++;
+        if (track.spotifyUri) plan.entries.push({ uri: track.spotifyUri });
+        continue;
+      }
+
+      const original = { id: track.id, title: track.title, artist: track.artist };
+      let found: RepairCandidate | null;
+      try {
+        found = await findReplacement(track, spotify, cache);
+      } catch (err) {
+        plan.failed.push({ ...original, error: err instanceof Error ? err.message : String(err) });
+        continue;
+      }
+      if (!found) {
+        plan.notFound.push(original);
+        continue;
+      }
+
+      const row: RepairReplacedTrack = {
+        original,
+        replacement: {
+          spotifyUri: found.track.uri,
+          title: found.track.title,
+          artist: found.track.artist,
+          spotifyId: found.track.id,
+        },
+        durationDiff: found.durationDiffMs === null ? null : Math.round(found.durationDiffMs / 1000),
+      };
+      if (found.verdict === "match") {
+        plan.replaced.push(row);
+        plan.entries.push({ uri: found.track.uri });
+      } else {
+        plan.review.push({ ...row, reasons: found.reasons });
+        plan.entries.push({ uri: found.track.uri, reviewId: track.id });
+      }
+      if (i % SAVE_EVERY === SAVE_EVERY - 1) cache.save();
+    }
+  } finally {
+    cache.save();
+  }
+  return plan;
 }
 
 /**
- * Accept a repair: delete the original playlist and rename the repaired one.
+ * Create "<name>-repaired" on Spotify from a plan. The original is untouched.
+ * Doubtful tracks go in only when their original track id is in `acceptReview`.
  */
-export async function acceptRepair(
+export async function createRepairedPlaylist(
+  plan: RepairPlan,
+  playlistService: PlaylistService,
+  spotify: Pick<SpotifyApiClient, "createPlaylist" | "addTracksToPlaylist">,
+  acceptReview: Iterable<string> = [],
+): Promise<RepairedPlaylist> {
+  const playlist = playlistService.getPlaylist(plan.playlistId);
+  if (!playlist) throw new Error(`Playlist not found: ${plan.playlistId}`);
+  if (plan.failed.length > 0) {
+    throw new Error(`${plan.failed.length} searches failed. Run the repair again before creating the playlist.`);
+  }
+
+  const accepted = new Set(acceptReview);
+  const used = plan.entries.filter((e) => !e.reviewId || accepted.has(e.reviewId));
+  const uris = [...new Set(used.map((e) => e.uri))].filter((u) => !u.startsWith("spotify:local:"));
+  if (uris.length === 0) throw new Error("Nothing to add: no track has a Spotify version.");
+
+  const name = `${playlist.name}-repaired`;
+  const created = await spotify.createPlaylist(name, `Repaired version of ${playlist.name}`);
+  await spotify.addTracksToPlaylist(created.id, uris);
+
+  return { spotifyId: created.id, name, added: uris.length, missing: plan.total - used.length };
+}
+
+/**
+ * Put the repaired playlist in the original's place and delete the original on
+ * Spotify. The delete comes last, after everything that can fail, so an error
+ * leaves both playlists on Spotify.
+ */
+export async function replaceWithRepaired(
   originalPlaylistId: string,
   repairedSpotifyId: string,
   playlistService: PlaylistService,
-  spotify: SpotifyApiClient,
+  spotify: Pick<SpotifyApiClient, "getPlaylistTracks" | "getPlaylistDetails" | "renamePlaylist" | "deletePlaylist">,
 ): Promise<void> {
   const playlist = playlistService.getPlaylist(originalPlaylistId);
   if (!playlist) throw new Error(`Playlist not found: ${originalPlaylistId}`);
   if (!playlist.spotifyId) throw new Error("Original playlist has no Spotify ID");
+  if (playlist.spotifyId === repairedSpotifyId) throw new Error("The repaired playlist is the original");
 
-  // Delete (unfollow) the original on Spotify
-  await spotify.deletePlaylist(playlist.spotifyId);
-
-  // Rename the repaired playlist — remove "-repaired" suffix
-  await spotify.renamePlaylist(repairedSpotifyId, playlist.name);
-
-  // Update local DB: point the existing playlist record to the repaired Spotify playlist
-  const db = (playlistService as unknown as { db: ReturnType<typeof import("../db/client.js").getDb> }).db;
-  const { playlists } = await import("../db/schema.js");
-  const { eq } = await import("drizzle-orm");
-  db.update(playlists)
-    .set({ spotifyId: repairedSpotifyId, lastSynced: Date.now(), brokenTracks: 0 })
-    .where(eq(playlists.id, playlist.id))
-    .run();
-
-  // Re-sync tracks from the repaired Spotify playlist into local DB
+  const originalSpotifyId = playlist.spotifyId;
+  const details = await spotify.getPlaylistDetails(repairedSpotifyId);
+  if (details.name !== `${playlist.name}-repaired`) {
+    throw new Error(`"${details.name}" is not the repaired version of "${playlist.name}". Original kept.`);
+  }
   const apiTracks = await spotify.getPlaylistTracks(repairedSpotifyId);
+  if (apiTracks.length === 0) throw new Error("The repaired playlist is empty. Original kept.");
+
+  await spotify.renamePlaylist(repairedSpotifyId, playlist.name);
+  playlistService.relinkToSpotify(playlist.id, repairedSpotifyId);
   playlistService.syncPlaylistTracksFromApi(repairedSpotifyId, apiTracks);
+  await spotify.deletePlaylist(originalSpotifyId);
 }

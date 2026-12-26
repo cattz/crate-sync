@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg73
 title: "Orphan watchdog: serve shuts itself down when its launcher dies"
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-08-03T00:00:00Z

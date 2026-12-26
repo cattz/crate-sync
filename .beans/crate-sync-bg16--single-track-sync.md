@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg16
 title: Allow single track sync with Lexicon
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-03-30T00:00:00Z

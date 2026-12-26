@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg87
 title: "Import Vado hand-checked Spotify matches as eval labels"
-status: done
+status: completed
 priority: normal
 created_at: 2026-11-27T00:00:00Z
 updated_at: 2026-11-27T00:00:00Z

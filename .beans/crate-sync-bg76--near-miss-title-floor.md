@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg76
 title: "Near-miss parking requires title evidence (review-queue flood)"
-status: done
+status: completed
 type: task
 priority: high
 created_at: 2026-08-06T00:00:00Z

@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg49
 title: Full-path artist inference; empty artist is unknown, not mismatch
-status: done
+status: completed
 type: bug
 priority: critical
 created_at: 2026-07-07T00:00:00Z

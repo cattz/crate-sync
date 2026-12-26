@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg85
 title: "Reject karaoke / tribute / soundalike candidates"
-status: done
+status: completed
 priority: normal
 created_at: 2026-11-27T00:00:00Z
 updated_at: 2026-11-27T00:00:00Z

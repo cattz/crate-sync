@@ -53,10 +53,15 @@ export const api = {
     }),
   repairPlaylist: (id: string) =>
     request<RepairReport>(`/playlists/${id}/repair`, { method: "POST" }),
+  createRepaired: (id: string, acceptReview: string[]) =>
+    request<RepairedPlaylist>(`/playlists/${id}/repair/create`, {
+      method: "POST",
+      body: JSON.stringify({ acceptReview }),
+    }),
   acceptRepair: (id: string, repairedSpotifyId: string) =>
     request<{ ok: boolean }>(`/playlists/${id}/repair/accept`, {
       method: "POST",
-      body: JSON.stringify({ repairedSpotifyId }),
+      body: JSON.stringify({ repairedSpotifyId, deleteOriginal: true }),
     }),
   syncPlaylists: () =>
     request<SyncResult>("/playlists/sync", { method: "POST" }),
@@ -684,6 +689,11 @@ export interface ShelvedItem {
 export interface RepairReplacedTrack {
   original: { id: string; title: string; artist: string };
   replacement: { spotifyUri: string; title: string; artist: string; spotifyId: string };
+  durationDiff: number | null;
+}
+
+export interface RepairReviewTrack extends RepairReplacedTrack {
+  reasons: string[];
 }
 
 export interface RepairNotFoundTrack {
@@ -692,11 +702,18 @@ export interface RepairNotFoundTrack {
   artist: string;
 }
 
+export interface RepairedPlaylist {
+  spotifyId: string;
+  name: string;
+  added: number;
+  missing: number;
+}
+
 export interface RepairReport {
-  repairedPlaylistId: string;
-  repairedPlaylistSpotifyId: string;
   replaced: RepairReplacedTrack[];
+  review: RepairReviewTrack[];
   notFound: RepairNotFoundTrack[];
+  failed: Array<RepairNotFoundTrack & { error: string }>;
   kept: number;
   total: number;
 }
