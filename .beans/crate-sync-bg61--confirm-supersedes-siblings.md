@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg61
 title: "Confirm retires sibling pending Lexicon matches"
-status: done
+status: completed
 type: bug
 priority: medium
 created_at: 2026-07-13T00:00:00Z

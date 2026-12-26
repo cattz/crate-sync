@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg77
 title: "slskd/data/downloads grew to 193GB — file retention never configured"
-status: done
+status: completed
 type: chore
 priority: high
 created_at: 2026-08-11T00:00:00Z

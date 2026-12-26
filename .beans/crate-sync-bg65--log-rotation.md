@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg65
 title: "No log rotation — crate-sync.log grows unbounded"
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-08-02T00:00:00Z

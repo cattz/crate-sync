@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg07
 title: Persist playlist view state when navigating away and back
-status: done
+status: completed
 type: bug
 priority: normal
 created_at: 2026-03-20T00:00:00Z

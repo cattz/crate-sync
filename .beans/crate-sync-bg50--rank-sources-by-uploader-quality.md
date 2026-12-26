@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg50
 title: Rank sources by uploader quality (slots, queue, speed)
-status: done
+status: completed
 type: feature
 priority: high
 created_at: 2026-07-07T00:00:00Z

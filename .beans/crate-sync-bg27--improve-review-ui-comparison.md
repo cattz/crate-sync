@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg27
 title: Improve review UI — field-by-field comparison with similarity colors
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-04-01T00:00:00Z

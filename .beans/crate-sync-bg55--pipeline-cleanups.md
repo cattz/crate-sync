@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg55
 title: Pipeline cleanups (dead batch path, row dedup, scanner guards)
-status: done
+status: completed
 type: task
 priority: low
 created_at: 2026-07-07T00:00:00Z

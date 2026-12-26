@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg19
 title: Research slskd config to control download path structure
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-03-31T00:00:00Z

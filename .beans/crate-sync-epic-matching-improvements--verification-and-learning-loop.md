@@ -1,7 +1,7 @@
 ---
 # crate-sync-epic-matching-improvements
 title: "Matching improvements: verification, learning loop, normalization"
-status: done
+status: completed
 type: epic
 priority: high
 created_at: 2026-07-08T00:00:00Z

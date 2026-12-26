@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg36
 title: Wishlist management section in web UI
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-04-04T00:00:00Z

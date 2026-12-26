@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg52
 title: "Search throughput: concurrency, dead stabilization wait, strategy resume"
-status: done
+status: completed
 type: task
 priority: high
 created_at: 2026-07-07T00:00:00Z

@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg60
 title: "Compact review UI: filters, sorting, richer audio badges"
-status: done
+status: completed
 type: task
 priority: medium
 created_at: 2026-07-13T00:00:00Z

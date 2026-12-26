@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg67
 title: "Duplicate active download rows for the same track+playlist"
-status: done
+status: completed
 type: bug
 priority: normal
 created_at: 2026-08-03T00:00:00Z

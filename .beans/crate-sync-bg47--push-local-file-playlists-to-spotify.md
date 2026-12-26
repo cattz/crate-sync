@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg47
 title: Allow pushing local/file playlists to Spotify
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-04-12T00:00:00Z

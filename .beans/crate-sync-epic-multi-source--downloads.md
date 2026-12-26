@@ -1,7 +1,7 @@
 ---
 # crate-sync-epic-multi-source
 title: "Multi-source download pipeline: local libraries + slskd webhook"
-status: done
+status: completed
 type: epic
 priority: high
 created_at: 2026-04-02T00:00:00Z

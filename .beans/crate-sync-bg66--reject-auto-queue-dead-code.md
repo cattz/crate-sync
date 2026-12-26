@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg66
 title: "Reject's auto-queued download was dead code"
-status: done
+status: completed
 type: bug
 priority: high
 created_at: 2026-08-02T00:00:00Z

@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg31
 title: Create ordered Lexicon playlist from Spotify playlist
-status: done
+status: completed
 type: task
 priority: high
 created_at: 2026-04-03T00:00:00Z

@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg83
 title: "Try swapped artist/title when both score low"
-status: done
+status: completed
 priority: normal
 created_at: 2026-11-27T00:00:00Z
 updated_at: 2026-11-27T00:00:00Z

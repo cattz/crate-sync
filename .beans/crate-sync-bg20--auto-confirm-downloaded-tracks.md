@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg20
 title: Auto-confirm downloaded tracks on re-sync
-status: done
+status: completed
 type: task
 priority: high
 created_at: 2026-03-31T00:00:00Z

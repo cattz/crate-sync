@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg14
 title: Dedicated log section for sync events, status badge in playlist
-status: done
+status: completed
 type: task
 priority: high
 created_at: 2026-03-30T00:00:00Z

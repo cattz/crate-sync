@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg26
 title: Compact playlist detail header — tags, notes, buttons in one line
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-04-01T00:00:00Z

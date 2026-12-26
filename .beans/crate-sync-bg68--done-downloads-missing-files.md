@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg68
 title: "\"done\" downloads whose file has moved/vanished aren't swept globally"
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-08-03T00:00:00Z

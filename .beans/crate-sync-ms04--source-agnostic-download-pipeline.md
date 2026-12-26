@@ -1,7 +1,7 @@
 ---
 # crate-sync-ms04
 title: "Source-agnostic download handler + scanner, drop slskd columns"
-status: done
+status: completed
 type: task
 priority: high
 parent: crate-sync-epic-multi-source

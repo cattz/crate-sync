@@ -1,7 +1,7 @@
 ---
 # crate-sync-ms03
 title: "Schema: source_meta column + unified rejection context"
-status: done
+status: completed
 type: task
 priority: high
 parent: crate-sync-epic-multi-source

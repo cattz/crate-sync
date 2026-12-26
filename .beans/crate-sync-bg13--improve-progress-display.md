@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg13
 title: Improve sync progress display in web UI
-status: done
+status: completed
 type: task
 priority: high
 created_at: 2026-03-30T00:00:00Z

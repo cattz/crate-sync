@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg93
 title: "Link Lexicon playlists by stored id, not by name"
-status: done
+status: completed
 type: bug
 priority: high
 created_at: 2026-12-04T00:00:00Z

@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg54
 title: Duration gate at ranking time (stop wrong-version churn)
-status: done
+status: completed
 type: bug
 priority: medium
 created_at: 2026-07-07T00:00:00Z

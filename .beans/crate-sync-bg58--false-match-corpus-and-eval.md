@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg58
 title: "False-match corpus and matcher eval harness"
-status: done
+status: completed
 type: task
 priority: high
 created_at: 2026-07-08T00:00:00Z

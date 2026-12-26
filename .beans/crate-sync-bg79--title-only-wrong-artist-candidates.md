@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg79
 title: "Title-only search fallback queues same-titled songs by other artists"
-status: done
+status: completed
 type: bug
 priority: high
 created_at: 2026-11-27T00:00:00Z

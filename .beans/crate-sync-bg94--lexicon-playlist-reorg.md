@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg94
 title: "Reorganise the Lexicon playlist tree by purpose"
-status: done
+status: completed
 type: chore
 priority: medium
 created_at: 2026-12-04T00:00:00Z

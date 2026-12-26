@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg29
 title: Auto-wishlist failed searches with periodic retry
-status: done
+status: completed
 type: task
 priority: high
 created_at: 2026-04-01T00:00:00Z

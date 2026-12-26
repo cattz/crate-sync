@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg35
 title: Rescue orphan downloads from slskd and schedule daily scan
-status: done
+status: completed
 type: task
 priority: high
 created_at: 2026-04-04T00:00:00Z

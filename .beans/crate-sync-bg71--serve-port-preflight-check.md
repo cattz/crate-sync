@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg71
 title: "serve: pre-flight port check instead of async EADDRINUSE crash"
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-08-03T00:00:00Z

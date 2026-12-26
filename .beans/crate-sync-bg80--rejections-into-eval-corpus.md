@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg80
 title: "Feed validation rejections into the matcher-eval corpus (search-time view)"
-status: done
+status: completed
 type: feature
 priority: high
 created_at: 2026-11-27T00:00:00Z

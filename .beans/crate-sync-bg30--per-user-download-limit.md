@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg30
 title: Per-user download concurrency limit for Soulseek
-status: done
+status: completed
 type: bug
 priority: high
 created_at: 2026-04-02T00:00:00Z

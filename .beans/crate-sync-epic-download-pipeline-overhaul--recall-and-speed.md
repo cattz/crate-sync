@@ -1,7 +1,7 @@
 ---
 # crate-sync-epic-download-pipeline-overhaul
 title: "Download pipeline overhaul: recall + speed"
-status: done
+status: completed
 type: epic
 priority: high
 created_at: 2026-07-07T00:00:00Z

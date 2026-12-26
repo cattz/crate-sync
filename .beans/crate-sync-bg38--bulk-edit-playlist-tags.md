@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg38
 title: Bulk edit playlist tags with smart common/partial display
-status: done
+status: completed
 type: task
 priority: normal
 created_at: 2026-04-05T00:00:00Z

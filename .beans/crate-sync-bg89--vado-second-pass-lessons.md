@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg89
 title: "Matcher lessons from the Vado second pass (junk suffixes, glued track numbers, ties)"
-status: done
+status: completed
 type: feature
 priority: low
 created_at: 2026-11-27T00:00:00Z

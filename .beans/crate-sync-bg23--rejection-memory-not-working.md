@@ -1,7 +1,7 @@
 ---
 # crate-sync-bg23
 title: Rejection memory not preventing repeated wrong matches
-status: done
+status: completed
 type: bug
 priority: high
 created_at: 2026-04-01T00:00:00Z

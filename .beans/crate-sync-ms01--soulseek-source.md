@@ -1,7 +1,7 @@
 ---
 # crate-sync-ms01
 title: "SoulseekSource: TrackSource adapter for slskd"
-status: done
+status: completed
 type: task
 priority: high
 parent: crate-sync-epic-multi-source
