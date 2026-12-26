@@ -16,3 +16,4 @@ coverage/
 e2e/.tmp/
 test-results/
 playwright-report/
+.claude/settings.local.json
