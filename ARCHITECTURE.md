@@ -231,6 +231,8 @@ spotify_sync → match → search → download → (validate) → lexicon_sync
 
 Failed jobs are retried with exponential backoff (1h → 6h → 24h → 7d). A periodic wishlist scanner re-searches wishlisted tracks past their cooldown. It also re-queues failed search/download jobs, except searches whose miss went to the wishlist (the wishlist owns their retry) and searches whose track already has one queued (rt1u).
 
+The same hourly run reconciles `done` downloads with Lexicon and the disk (`reconcilePlaylistDownloads`, bg68) and re-queues lost files. It is guarded against mass loss (bg91): above `wishlist.maxRequeuePerSweep` (default 25) it re-queues nothing, and a missing download root or playlist folder counts as unavailable storage, not as lost files. Held rows stay `done`. The hold is stored only in the `wishlist_run` job result (`reconcileHeld`), which `health:check` and `GET /api/downloads/held` read; the scheduler keeps running the sweep while something is held. `POST /api/downloads/held/release` re-queues the playlists the user picks, after checking files and Lexicon again.
+
 Designed so migration to a message broker (BullMQ/Redis) is ~2-3 days: replace `db.insert(jobs)` with `queue.add()`, replace polling with `worker.process()`, keep all handlers identical.
 
 ### 5. Three-phase pipeline

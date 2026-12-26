@@ -91,6 +91,7 @@ vi.mock("node:fs", () => ({
   statSync: vi.fn().mockReturnValue({ mtimeMs: 0 }),
 }));
 
+import { existsSync, readdirSync } from "node:fs";
 import { handleLexiconMatch } from "../handlers/lexicon-match.js";
 import { handleWishlistRun } from "../handlers/wishlist-run.js";
 import { handleLexiconTag } from "../handlers/lexicon-tag.js";
@@ -259,6 +260,16 @@ describe("Job Handlers", () => {
   });
 
   describe("handleWishlistRun", () => {
+    /** Storage mounted, files gone: only paths without an extension exist. */
+    function mountStorage() {
+      vi.mocked(existsSync).mockImplementation((p) => !/\.\w+$/.test(String(p)));
+      vi.mocked(readdirSync).mockReturnValue(["PL"] as never);
+    }
+    afterEach(() => {
+      vi.mocked(existsSync).mockReset().mockReturnValue(false);
+      vi.mocked(readdirSync).mockReset().mockReturnValue([]);
+    });
+
     it("re-queues all failed search/download jobs", async () => {
       const failedSearch = makeJob({
         type: "search",
@@ -371,6 +382,7 @@ describe("Job Handlers", () => {
     });
 
     it("also runs the library-wide reconcile sweep for done downloads with a dead match (bg68)", async () => {
+      mountStorage();
       const { playlistId, trackIds } = seedPlaylist("Test PL", [
         { title: "Real Song", artist: "Real Artist" },
       ]);
@@ -403,6 +415,43 @@ describe("Job Handlers", () => {
         testDb.select().from(schema.jobs).where(eq(schema.jobs.id, wishlistJob.id)).get()!.result!,
       );
       expect(result.reconcileRequeued).toBe(1);
+      expect(result.reconcileHeld).toEqual([]);
+    });
+
+    async function runWithLost(n: number) {
+      const { playlistId, trackIds } = seedPlaylist(
+        "Big PL",
+        Array.from({ length: n }, (_, i) => ({ title: `Song ${i}`, artist: "Artist" })),
+      );
+      for (const trackId of trackIds) {
+        testDb
+          .insert(schema.downloads)
+          .values({ trackId, playlistId, status: "done", filePath: `/tmp/test-dl/Big PL/${trackId}.flac` })
+          .run();
+      }
+      const job = makeJob({ type: "wishlist_run" });
+      await handleWishlistRun(job, TEST_CONFIG);
+      const result = JSON.parse(testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!.result!);
+      const statuses = new Set(testDb.select().from(schema.downloads).all().map((d) => d.status));
+      return { result, statuses: [...statuses] };
+    }
+
+    it("holds a mass re-queue and reports it in the job result (bg91)", async () => {
+      mountStorage();
+      const { result, statuses } = await runWithLost(26);
+      expect(result.reconcileRequeued).toBe(0);
+      expect(result.reconcileHeld).toMatchObject([{ playlistName: "Big PL", overCap: 26 }]);
+      expect(statuses).toEqual(["done"]);
+
+      // The next hourly run neither leaks nor searches the held rows
+      await handleWishlistRun(makeJob({ type: "wishlist_run" }), TEST_CONFIG);
+      expect(testDb.select().from(schema.jobs).where(eq(schema.jobs.type, "search")).all()).toEqual([]);
+    });
+
+    it("holds everything when the download root is unmounted (bg91)", async () => {
+      const { result, statuses } = await runWithLost(1);
+      expect(result.reconcileHeld).toMatchObject([{ storageUnavailable: 1 }]);
+      expect(statuses).toEqual(["done"]);
     });
   });
 

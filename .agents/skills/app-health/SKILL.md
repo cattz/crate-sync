@@ -33,7 +33,10 @@ anytime, including in the middle of other work.
    - **Downloads pipeline** — status counts, stuck `downloading` rows past
      the configured timeout, duplicate active rows for the same
      track+playlist (a dedup regression if non-zero), `done` rows whose file
-     vanished from disk.
+     vanished from disk. Held re-queues (bg91, `CRITICAL`): the hourly sweep
+     found too many lost files at once, or their folder/the download root
+     missing. Check the storage (unmounted, moved, bg78 mount drift) before
+     releasing them on the Wishlist page.
    - **Wishlist health** — total, age buckets, retry-proximity-to-giveup,
      overdue count, shelved (gave-up) count and oldest age.
    - **Matches & review backlog** — match counts by status, oldest

@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useWishlist, useRemoveFromWishlist, useRetryWishlistItem, useWishlistRun, useShelved, useRetryShelved } from "../api/hooks.js";
+import { useWishlist, useRemoveFromWishlist, useRetryWishlistItem, useWishlistRun, useShelved, useRetryShelved, useHeldRequeues, useReleaseHeldRequeues } from "../api/hooks.js";
 import type { WishlistItem } from "../api/client.js";
 import { useMultiSelect } from "../hooks/useMultiSelect.js";
 import { BulkToolbar } from "../components/BulkToolbar.js";
@@ -226,7 +226,130 @@ export function Wishlist() {
         </button>
       </BulkToolbar>
 
+      <HeldSection />
       <ShelvedSection />
+    </>
+  );
+}
+
+/** Lost downloads the reconcile sweep held instead of re-queueing (bg91). */
+function HeldSection() {
+  const { data: report } = useHeldRequeues();
+  const release = useReleaseHeldRequeues();
+  const [selected, setSelected] = useState<Set<string | null>>(new Set());
+
+  const items = report?.held ?? [];
+  const needsReview = report?.needsReview ?? 0;
+  if (items.length === 0 && needsReview === 0 && !release.isSuccess) return null;
+
+  const total = (h: (typeof items)[number]) => h.overCap + h.storageUnavailable;
+  const chosen = items.filter((h) => selected.has(h.playlistId));
+  const chosenTotal = chosen.reduce((n, h) => n + total(h), 0);
+  const allSelected = items.length > 0 && chosen.length === items.length;
+
+  const toggle = (id: string | null) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+
+  return (
+    <>
+      <div className="page-header" style={{ marginTop: "1.5rem" }}>
+        <h2>
+          Held re-queues
+          <span className="badge badge-yellow" style={{ marginLeft: "0.5rem", fontSize: "0.8rem" }}>
+            {items.reduce((n, h) => n + total(h), 0)}
+          </span>
+        </h2>
+        <span className="text-muted text-sm">
+          Downloaded files that went missing. Check the storage first: re-queueing downloads them again.
+        </span>
+      </div>
+
+      {needsReview > 0 && (
+        <div className="text-sm text-muted" style={{ marginBottom: "0.5rem" }}>
+          {needsReview} more lost their file but are still listed in Lexicon — they need a match review, not a download.
+        </div>
+      )}
+      {release.isSuccess && (
+        <div
+          className="text-sm"
+          style={{ color: release.data.changed.length > 0 ? "var(--warning)" : "var(--accent)", marginBottom: "0.5rem" }}
+        >
+          {release.data.requeued} re-queued — the list updates after the wishlist run
+          {release.data.changed.length > 0 &&
+            `; ${release.data.changed.length} playlist(s) skipped because more files went missing since this list was made`}
+        </div>
+      )}
+      {release.isError && (
+        <div className="text-sm" style={{ color: "var(--danger)", marginBottom: "0.5rem" }}>
+          Re-queue failed: {release.error.message}
+        </div>
+      )}
+
+      {items.length > 0 && (
+        <div className="card" style={{ overflow: "hidden" }}>
+          <table style={{ width: "100%", tableLayout: "fixed" }}>
+            <colgroup>
+              <col style={{ width: 30 }} />
+              <col style={{ width: "28%" }} />
+              <col style={{ width: "8%" }} />
+              <col style={{ width: "22%" }} />
+              <col />
+            </colgroup>
+            <thead>
+              <tr>
+                <th>
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    ref={(el) => { if (el) el.indeterminate = chosen.length > 0 && !allSelected; }}
+                    onChange={() => setSelected(allSelected ? new Set() : new Set(items.map((h) => h.playlistId)))}
+                  />
+                </th>
+                <th>Playlist</th>
+                <th>Files</th>
+                <th>Reason</th>
+                <th>Last known path</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((h) => (
+                <tr key={h.playlistId ?? "none"}>
+                  <td><input type="checkbox" checked={selected.has(h.playlistId)} onChange={() => toggle(h.playlistId)} /></td>
+                  <td style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={h.playlistName ?? ""}>
+                    {h.playlistName ?? "No playlist"}
+                  </td>
+                  <td>{total(h)}</td>
+                  <td className="text-muted text-sm">
+                    {[h.overCap > 0 && "Too many at once", h.storageUnavailable > 0 && "Folder missing"].filter(Boolean).join(", ")}
+                  </td>
+                  <td className="text-muted text-sm mono" style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={h.samplePath ?? ""}>
+                    {h.samplePath ?? "—"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      <BulkToolbar count={chosen.length} onClear={() => setSelected(new Set())}>
+        <button
+          className="primary"
+          disabled={release.isPending}
+          onClick={() =>
+            release.mutate(
+              chosen.map((h) => ({ playlistId: h.playlistId, count: total(h) })),
+              { onSuccess: () => setSelected(new Set()) },
+            )
+          }
+        >
+          {release.isPending ? "Re-queueing..." : `Re-queue Selected (${chosenTotal} files)`}
+        </button>
+      </BulkToolbar>
     </>
   );
 }

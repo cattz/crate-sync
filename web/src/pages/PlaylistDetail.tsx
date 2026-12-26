@@ -467,6 +467,14 @@ export function PlaylistDetail() {
         <div className="text-sm" style={{ color: "var(--accent)", marginBottom: "0.5rem" }}>
           Re-scan: {rescan.data.staleMatchesReset} stale matches reset, {rescan.data.phantomsCleaned} phantoms cleaned,{" "}
           {rescan.data.requeuedForDownload} re-queued for download, {rescan.data.awaitingLexiconImport} awaiting Lexicon import — re-match queued
+          {rescan.data.needsMatchReview > 0 && (
+            <div>{rescan.data.needsMatchReview} lost their file but are still listed in Lexicon — they need a match review</div>
+          )}
+          {rescan.data.heldForDecision > 0 && (
+            <div style={{ color: "var(--warning)" }}>
+              {rescan.data.heldForDecision} lost files held, not re-queued — decide on the <Link to="/wishlist">Wishlist</Link> page
+            </div>
+          )}
         </div>
       )}
       {rescan.isError && (

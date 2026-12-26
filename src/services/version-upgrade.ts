@@ -212,7 +212,7 @@ export function detectArrivals(db: Db): number {
  * Playlist folder + file name: survives Lexicon's "/Volumes/Macintosh HD"
  * prefix, and tells apart the same "Artist - Title" placed in two playlists.
  */
-function fileKey(p: string | null | undefined): string | undefined {
+export function fileKey(p: string | null | undefined): string | undefined {
   const parts = p?.split("/").filter(Boolean) ?? [];
   return parts.length >= 2 ? parts.slice(-2).join("/").toLowerCase() : undefined;
 }

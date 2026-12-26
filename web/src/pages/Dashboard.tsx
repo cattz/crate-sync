@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useStatus, usePlaylists, useReviewStats, useDownloads, useJobStats, useRecentDownloads, useStartSpotifyLogin, useSpotifyAuthStatus, useSpotifyLogout, useConnectSoulseek, useDisconnectSoulseek } from "../api/hooks.js";
+import { Link } from "react-router";
+import { useHeldRequeues, useStatus, usePlaylists, useReviewStats, useDownloads, useJobStats, useRecentDownloads, useStartSpotifyLogin, useSpotifyAuthStatus, useSpotifyLogout, useConnectSoulseek, useDisconnectSoulseek } from "../api/hooks.js";
 import type { RecentDownload } from "../api/client.js";
 
 export function Dashboard() {
@@ -9,18 +10,27 @@ export function Dashboard() {
   const { data: recentDownloads } = useDownloads();
   const { data: jobStats } = useJobStats();
   const { data: recentlyAdded } = useRecentDownloads();
+  const { data: heldReport } = useHeldRequeues();
 
   if (statusLoading) return <p className="text-muted">Loading...</p>;
 
   const activeDownloads = (recentDownloads ?? []).filter(
     (d) => d.status === "downloading" || d.status === "searching",
   ).length;
+  const heldCount = (heldReport?.held ?? []).reduce((n, h) => n + h.overCap + h.storageUnavailable, 0);
 
   return (
     <>
       <div className="page-header">
         <h2>Dashboard</h2>
       </div>
+
+      {heldCount > 0 && (
+        <div className="card" style={{ borderColor: "var(--warning)" }}>
+          <span style={{ color: "var(--warning)" }}>{heldCount} downloaded files are missing</span> and were not re-queued
+          automatically — <Link to="/wishlist">decide on the Wishlist page</Link>
+        </div>
+      )}
 
       <div className="grid-stats">
         <div className="stat-card">

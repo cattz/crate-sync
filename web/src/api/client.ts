@@ -158,6 +158,14 @@ export const api = {
       body: JSON.stringify({ ids }),
     }),
 
+  // Held re-queues (bg91)
+  getHeldRequeues: () => request<HeldReport>("/downloads/held"),
+  releaseHeldRequeues: (playlists: { playlistId: string | null; count: number }[]) =>
+    request<{ ok: boolean; requeued: number; changed: (string | null)[] }>("/downloads/held/release", {
+      method: "POST",
+      body: JSON.stringify({ playlists }),
+    }),
+
   // Status
   getStatus: () => request<HealthStatus>("/status"),
   getConfig: () => request<AppConfig>("/status/config"),
@@ -562,6 +570,8 @@ export interface RescanResult {
   phantomsCleaned: number;
   requeuedForDownload: number;
   awaitingLexiconImport: number;
+  needsMatchReview: number;
+  heldForDecision: number;
 }
 
 export interface LexiconPlaylistResult {
@@ -644,6 +654,21 @@ export interface WishlistItem {
   nextRetryAt: number | null;
   error: string | null;
   createdAt: number;
+}
+
+/** Lost downloads the reconcile sweep held instead of re-queueing (bg91). */
+export interface HeldRequeue {
+  playlistId: string | null;
+  playlistName: string | null;
+  overCap: number;
+  storageUnavailable: number;
+  samplePath: string | null;
+}
+
+export interface HeldReport {
+  checkedAt: number | null;
+  held: HeldRequeue[];
+  needsReview: number;
 }
 
 export interface ShelvedItem {

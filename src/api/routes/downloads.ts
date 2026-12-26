@@ -8,6 +8,8 @@ import { loadConfig } from "../../config.js";
 import { DownloadService } from "../../services/download-service.js";
 import { parseSourceMeta } from "../../sources/registry.js";
 import { createJob } from "../../jobs/runner.js";
+import { LexiconService } from "../../services/lexicon-service.js";
+import { latestHeldReport, releaseHeldRequeues } from "../../services/match-health.js";
 
 export const downloadRoutes = new Hono();
 
@@ -230,6 +232,47 @@ downloadRoutes.post("/retry-shelved", async (c) => {
   }
 
   return c.json({ ok: true, requeued });
+});
+
+// GET /api/downloads/held — lost downloads the last reconcile sweep held
+// instead of re-queueing (bg91), per playlist
+downloadRoutes.get("/held", (c) => {
+  return c.json(latestHeldReport(getDb()) ?? { checkedAt: null, held: [], needsReview: 0 });
+});
+
+// POST /api/downloads/held/release — re-queue the held downloads of the
+// selected playlists. Body: { playlists: [{ playlistId: string | null, count }] },
+// where count is the number shown to the user.
+downloadRoutes.post("/held/release", async (c) => {
+  const body = await c.req.json<{ playlists?: unknown }>().catch(() => ({ playlists: undefined }));
+  const selection = body?.playlists;
+  const valid = (x: unknown): x is { playlistId: string | null; count: number } => {
+    const s = x as { playlistId?: unknown; count?: unknown } | null;
+    return s != null && (s.playlistId === null || typeof s.playlistId === "string") && Number.isInteger(s.count);
+  };
+  if (!Array.isArray(selection) || selection.length === 0 || !selection.every(valid)) {
+    return c.json({ error: "playlists array of { playlistId, count } is required" }, 400);
+  }
+
+  const config = loadConfig();
+  let lexiconTracks;
+  try {
+    lexiconTracks = await new LexiconService(config.lexicon).getTracks();
+  } catch (err) {
+    return c.json({ error: `Lexicon unreachable: ${err instanceof Error ? err.message : String(err)}` }, 502);
+  }
+
+  const result = releaseHeldRequeues(getDb(), selection, new Set(lexiconTracks.map((t) => String(t.id))), {
+    downloadRoot: config.lexicon.downloadRoot,
+    lexiconTracks,
+  });
+  if (result.rootUnavailable) {
+    return c.json({ error: `Download folder unavailable: ${config.lexicon.downloadRoot}` }, 409);
+  }
+
+  // Starts the searches and refreshes the held list
+  createJob({ type: "wishlist_run", status: "queued", priority: 3 });
+  return c.json({ ok: true, requeued: result.requeued, changed: result.changed });
 });
 
 // GET /api/downloads/wishlist — wishlisted downloads with track + playlist info

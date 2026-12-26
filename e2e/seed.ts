@@ -151,4 +151,27 @@ db.insert(schema.matches)
   })
   .run();
 
+// A download whose playlist folder is gone, held by the last sweep (bg91)
+const heldPath = join(TMP, "files", "Gone Crate", "DJ Epsilon - Held Song.flac");
+db.insert(schema.playlists).values({ id: "e2e-playlist-held", name: "Gone Crate", source: "file" }).run();
+db.insert(schema.tracks)
+  .values({ id: "e2e-track-held", title: "Held Song", artist: "DJ Epsilon", durationMs: 200000 })
+  .run();
+db.insert(schema.downloads)
+  .values({ id: "e2e-dl-held", trackId: "e2e-track-held", playlistId: "e2e-playlist-held", status: "done", filePath: heldPath })
+  .run();
+db.insert(schema.jobs)
+  .values({
+    type: "wishlist_run",
+    status: "done",
+    completedAt: now,
+    result: JSON.stringify({
+      reconcileHeld: [
+        { playlistId: "e2e-playlist-held", playlistName: "Gone Crate", overCap: 0, storageUnavailable: 1, samplePath: heldPath },
+      ],
+      reconcileNeedsReview: 2,
+    }),
+  })
+  .run();
+
 console.log(`[e2e] seeded ${TMP}`);

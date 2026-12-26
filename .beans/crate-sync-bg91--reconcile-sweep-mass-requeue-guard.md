@@ -1,11 +1,11 @@
 ---
 # crate-sync-bg91
 title: "Reconcile sweep: refuse mass requeues, keep the old file path"
-status: todo
+status: done
 type: bug
 priority: high
 created_at: 2026-11-29T00:00:00Z
-updated_at: 2026-11-29T00:00:00Z
+updated_at: 2026-12-26T00:00:00Z
 ---
 
 ## Problem
@@ -31,16 +31,16 @@ Two defects:
 
 ## Work
 
-- [ ] Cap the sweep: when one run would requeue more than a threshold (absolute
+- [x] Cap the sweep: when one run would requeue more than a threshold (absolute
       and/or share of `done` rows), requeue nothing, log a warning and surface
       it in `health:check` / the UI for a manual decision.
-- [ ] Treat a missing download root or missing playlist folder as "storage
+- [x] Treat a missing download root or missing playlist folder as "storage
       unavailable", not as N lost files.
-- [ ] Keep the previous path on requeue (leave `filePath`, or copy it into the
+- [x] Keep the previous path on requeue (leave `filePath`, or copy it into the
       error text / a new column).
-- [ ] Before requeueing, check whether Lexicon lists the track under an
+- [x] Before requeueing, check whether Lexicon lists the track under an
       unconfirmed match; those want a match review, not a new download.
-- [ ] Tests first (destructive operation): happy path, all files gone, root
+- [x] Tests first (destructive operation): happy path, all files gone, root
       unmounted, threshold boundary, path preserved.
 
 ## Evidence
@@ -48,3 +48,20 @@ Two defects:
 - Log: `Reconciled playlist downloads {"playlistId":"all","requeued":2051,"awaitingImport":1258}` at 2026-11-27T12:41:32Z.
 - `~/Backups/crate-sync/requeue-triage-20261127.csv` (2,046 rows: 1,740 strong
   Lexicon matches, 2,011 files missing).
+
+## Fix (2026-12-26)
+
+- Cap of 25 per run (`wishlist.maxRequeuePerSweep`), absolute only. In the
+  logs, 148 of 149 library-wide sweeps re-queued 0 and the other was the
+  incident. Applies to playlist Re-scan too.
+- Missing or empty download root, or missing file folder: held whatever the
+  count.
+- Lexicon check: pending match on a live track, or same folder + file name in
+  Lexicon (pending matches alone would have missed most of the incident).
+  Rejected matches don't count.
+- `filePath` is kept on re-queue; no migration.
+- Holds live in the `wishlist_run` result, shown in `health:check`, on the
+  Dashboard and under "Held re-queues" on the Wishlist page. Release is per
+  playlist, re-checks first, and refuses if more files went missing than the
+  user saw or if the root is unavailable.
+- The scheduler also queues the sweep while something is held.

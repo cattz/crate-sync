@@ -11,6 +11,7 @@ import { handleDownload } from "./handlers/download.js";
 import { handleDownloadScan } from "./handlers/download-scan.js";
 import { handleValidate } from "./handlers/validate.js";
 import { handleLexiconTag } from "./handlers/lexicon-tag.js";
+import { hasHeldDownloads } from "../services/match-health.js";
 import { handleWishlistRun } from "./handlers/wishlist-run.js";
 import { hasUpgradeWork } from "../services/version-upgrade.js";
 import { handleOrphanRescue } from "./handlers/orphan-rescue.js";
@@ -434,8 +435,9 @@ export function startJobRunner(config: Config): void {
         .where(sql`${schema.downloads.status} = 'wishlisted' AND ${schema.downloads.nextRetryAt} <= ${Date.now()}`)
         .limit(1)
         .get();
-      // Version stand-ins ride on wishlist_run too (iva7)
-      if (ready || hasUpgradeWork(db)) {
+      // Version stand-ins ride on wishlist_run too (iva7), and held re-queues
+      // get re-checked so a hold clears once the files are back (bg91)
+      if (ready || hasUpgradeWork(db) || hasHeldDownloads(db)) {
         createJob({ type: "wishlist_run", status: "queued", priority: 20 });
         log.info("Scheduled automatic wishlist run");
       }

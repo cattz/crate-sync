@@ -14,7 +14,7 @@ import {
 import { pushPlaylist } from "../../services/spotify-push.js";
 import { repairPlaylist, acceptRepair } from "../../services/repair-service.js";
 import { parseM3U, parseCSV, parseTXT, type ImportFormat } from "../../services/playlist-import.js";
-import { revalidateLexiconMatches, cleanupSupersededPendingMatches, reconcilePlaylistDownloads } from "../../services/match-health.js";
+import { revalidateLexiconMatches, cleanupSupersededPendingMatches, reconcilePlaylistDownloads, countHeld } from "../../services/match-health.js";
 import { playlists, playlistTracks, tracks, matches, jobs } from "../../db/schema.js";
 import { eq, and, sql, inArray } from "drizzle-orm";
 import { emitJobEvent, createJob } from "../../jobs/runner.js";
@@ -545,11 +545,17 @@ playlistRoutes.post("/:id/rescan", async (c) => {
   if (!playlist) return c.json({ error: "Playlist not found" }, 404);
 
   const lexicon = new LexiconService(config.lexicon);
-  const liveIds = new Set((await lexicon.getTracks()).map((t) => String(t.id)));
+  const lexiconTracks = await lexicon.getTracks();
+  const liveIds = new Set(lexiconTracks.map((t) => String(t.id)));
 
   const heal = revalidateLexiconMatches(db, liveIds);
   const cleanup = cleanupSupersededPendingMatches(db, liveIds);
-  const reconcile = reconcilePlaylistDownloads(db, playlist.id, liveIds);
+  const reconcile = reconcilePlaylistDownloads(db, playlist.id, liveIds, {
+    downloadRoot: config.lexicon.downloadRoot,
+    maxRequeue: config.wishlist?.maxRequeuePerSweep,
+    lexiconTracks,
+  });
+  const held = countHeld(reconcile.held);
 
   // Re-match + re-tag the playlist (handler also re-runs phantom cleanup)
   createJob({
@@ -559,8 +565,9 @@ playlistRoutes.post("/:id/rescan", async (c) => {
     payload: JSON.stringify({ playlistId: playlist.id, playlistName: playlist.name }),
   });
 
-  // Kick the wishlist so re-queued tracks start downloading now
-  if (reconcile.requeued > 0) {
+  // Kick the wishlist so re-queued tracks start downloading now, and so held
+  // ones get listed on the Wishlist page (it shows the last sweep's holds)
+  if (reconcile.requeued > 0 || held > 0) {
     createJob({ type: "wishlist_run", status: "queued", priority: 3 });
   }
 
@@ -570,6 +577,8 @@ playlistRoutes.post("/:id/rescan", async (c) => {
     phantomsCleaned: cleanup.cleaned,
     requeuedForDownload: reconcile.requeued,
     awaitingLexiconImport: reconcile.awaitingImport,
+    needsMatchReview: reconcile.needsReview,
+    heldForDecision: held,
   });
 });
 

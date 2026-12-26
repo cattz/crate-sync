@@ -135,7 +135,7 @@ Background processing with automatic retry and observability.
 - **F8.2** Job types: spotify_sync, match, search, download, validate, lexicon_sync, wishlist_scan
 - **F8.3** Parent-child job relationships (sync → match → search → download)
 - **F8.4** Exponential backoff on failure (1h → 6h → 24h → 7d)
-- **F8.5** Wishlist — periodic scanner re-searches wishlisted tracks past their cooldown; other failed searches (e.g. slskd offline) are re-queued hourly
+- **F8.5** Wishlist — periodic scanner re-searches wishlisted tracks past their cooldown; other failed searches (e.g. slskd offline) are re-queued hourly; lost downloads are re-queued only up to 25 per run, more are held for a decision on the Wishlist page (bg91)
 - **F8.6** CLI: `jobs list`, `jobs retry`, `jobs retry-all`, `jobs stats`, `wishlist run`
 - **F8.7** REST API: list, filter, retry, cancel, stats, SSE stream
 - **F8.8** Web UI: Queue page with live job list, filters, drill-down, retry/cancel

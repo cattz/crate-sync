@@ -380,6 +380,23 @@ export function useRetryShelved() {
   });
 }
 
+export function useHeldRequeues() {
+  return useQuery({ queryKey: ["held-requeues"], queryFn: api.getHeldRequeues, refetchInterval: 15_000 });
+}
+
+export function useReleaseHeldRequeues() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (playlists: { playlistId: string | null; count: number }[]) => api.releaseHeldRequeues(playlists),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["held-requeues"] });
+      qc.invalidateQueries({ queryKey: ["wishlist"] });
+      qc.invalidateQueries({ queryKey: ["downloads"] });
+      qc.invalidateQueries({ queryKey: ["jobs"] });
+    },
+  });
+}
+
 export function useRetryWishlistItem() {
   const qc = useQueryClient();
   return useMutation({

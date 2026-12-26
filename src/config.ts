@@ -105,6 +105,11 @@ export interface WishlistConfig {
   upgradeIntervalHours: number;
   /** Version stand-ins: searches before giving up. Default: 13 (~3 months) */
   upgradeMaxRetries: number;
+  /**
+   * Most lost downloads one reconcile run may re-queue; above it none are, and
+   * they wait for a manual decision (bg91). 0 = always ask. Default: 25
+   */
+  maxRequeuePerSweep: number;
 }
 
 export interface JobRunnerConfig {
@@ -206,6 +211,7 @@ const defaults: Config = {
     maxRetries: 5,
     upgradeIntervalHours: 168,
     upgradeMaxRetries: 13,
+    maxRequeuePerSweep: 25,
   },
   logging: {
     level: "info",

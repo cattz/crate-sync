@@ -6,7 +6,7 @@ import * as schema from "../../db/schema.js";
 import { completeJob, createJob } from "../runner.js";
 import { createLogger } from "../../utils/logger.js";
 import { LexiconService } from "../../services/lexicon-service.js";
-import { reconcilePlaylistDownloads } from "../../services/match-health.js";
+import { countHeld, reconcilePlaylistDownloads, type ReconcileResult } from "../../services/match-health.js";
 import { WISHLISTED_MISS } from "./search.js";
 import {
   DEFAULT_UPGRADE_CONFIG,
@@ -27,7 +27,7 @@ const log = createLogger("wishlist");
  *    no longer has a live confirmed Lexicon match gets re-checked — same
  *    logic playlist Re-scan already runs on demand, just running here on
  *    the existing hourly cadence so drift doesn't silently accumulate
- *    between manual Re-scans.
+ *    between manual Re-scans. A mass loss is held, not re-queued (bg91).
  * 4. Version stand-ins (iva7): flag done downloads that are another version
  *    than the playlist asks, move the playlist match once the requested
  *    version is in Lexicon, and queue weekly version-strict searches.
@@ -218,13 +218,17 @@ export async function handleWishlistRun(job: Job, config: Config): Promise<void>
 
   // 3. Library-wide reconcile sweep (bg68) — best-effort, Lexicon being
   // unreachable just means the sweep runs again next hour.
-  let reconciled = { requeued: 0, awaitingImport: 0 };
+  let reconciled: ReconcileResult | undefined;
   let lexiconTracks: { id: string; filePath: string }[] | undefined;
   try {
     const lexicon = new LexiconService(config.lexicon);
     lexiconTracks = await lexicon.getTracks();
     const liveLexiconIds = new Set(lexiconTracks.map((t) => String(t.id)));
-    reconciled = reconcilePlaylistDownloads(db, undefined, liveLexiconIds);
+    reconciled = reconcilePlaylistDownloads(db, undefined, liveLexiconIds, {
+      downloadRoot: config.lexicon.downloadRoot,
+      maxRequeue: config.wishlist?.maxRequeuePerSweep,
+      lexiconTracks,
+    });
   } catch (err) {
     log.warn(`Library-wide reconcile sweep skipped`, {
       error: err instanceof Error ? err.message : String(err),
@@ -248,8 +252,9 @@ export async function handleWishlistRun(job: Job, config: Config): Promise<void>
     alreadyDone,
     alreadyMatched,
     failedRequeued: requeued,
-    reconcileRequeued: reconciled.requeued,
-    reconcileAwaitingImport: reconciled.awaitingImport,
+    reconcileRequeued: reconciled?.requeued ?? 0,
+    reconcileAwaitingImport: reconciled?.awaitingImport ?? 0,
+    reconcileHeld: countHeld(reconciled?.held ?? []),
     standIns,
     upgradeArrived: arrived,
     upgradeMatchesMoved: matchesMoved,
@@ -263,8 +268,11 @@ export async function handleWishlistRun(job: Job, config: Config): Promise<void>
     alreadyDone,
     alreadyMatched,
     failedRequeued: requeued,
-    reconcileRequeued: reconciled.requeued,
-    reconcileAwaitingImport: reconciled.awaitingImport,
+    reconcileRequeued: reconciled?.requeued ?? 0,
+    reconcileAwaitingImport: reconciled?.awaitingImport ?? 0,
+    // Left out when the sweep didn't run, so readers fall back to the last one
+    reconcileHeld: reconciled?.held,
+    reconcileNeedsReview: reconciled?.needsReview,
     standIns,
     upgradeArrived: arrived,
     upgradeMatchesMoved: matchesMoved,

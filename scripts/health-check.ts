@@ -34,6 +34,7 @@ import { sql } from "drizzle-orm";
 import { getDb } from "../src/db/client.js";
 import * as schema from "../src/db/schema.js";
 import { loadConfig } from "../src/config.js";
+import { countHeld, heldRequeueFlags, latestHeldReport } from "../src/services/match-health.js";
 import { readBootMarker } from "../src/utils/boot-marker.js";
 
 const LAST_RUN_PATH = "./data/health-check-last.json";
@@ -148,6 +149,18 @@ async function main() {
   if (missingFiles.length > 0) {
     flag("WARN", `${missingFiles.length} "done" download(s) whose file is missing from disk`);
   }
+
+  // bg91: lost downloads the hourly sweep refused to re-queue on its own
+  const heldReport = latestHeldReport(db);
+  if (heldReport) {
+    console.log(
+      `  held re-queues: ${countHeld(heldReport.held)}, need match review: ${heldReport.needsReview} (swept ${fmtAge(now - (heldReport.checkedAt ?? now))} ago)`,
+    );
+    for (const h of heldReport.held.slice(0, 10)) {
+      console.log(`    ${h.playlistName ?? "(no playlist)"} — ${h.overCap + h.storageUnavailable} lost, e.g. ${h.samplePath ?? "no path recorded"}`);
+    }
+  }
+  for (const f of heldRequeueFlags(heldReport)) flag(f.level, f.message);
 
   // ---------------------------------------------------------------------
   // Wishlist health
