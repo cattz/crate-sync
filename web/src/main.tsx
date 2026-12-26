@@ -15,6 +15,7 @@ import { TrackDetail } from "./pages/TrackDetail.js";
 import { Logs } from "./pages/Logs.js";
 import { Wishlist } from "./pages/Wishlist.js";
 import { Settings } from "./pages/Settings.js";
+import { Matcher } from "./pages/Matcher.js";
 import "./styles/globals.css";
 
 const queryClient = new QueryClient({
@@ -38,6 +39,7 @@ createRoot(document.getElementById("root")!).render(
             <Route path="logs" element={<Logs />} />
             <Route path="review" element={<Review />} />
             <Route path="tracks/:id" element={<TrackDetail />} />
+            <Route path="matcher" element={<Matcher />} />
             <Route path="settings" element={<Settings />} />
           </Route>
         </Routes>

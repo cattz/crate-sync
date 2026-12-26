@@ -151,6 +151,7 @@ Dashboard for browsing, reviewing, and monitoring.
 - **F9.5** Job queue page with filters, stats, retry/cancel, job detail drill-down
 - **F9.6** Settings editor for matching thresholds and download config
 - **F9.7** SSE-based real-time sync progress streaming
+- **F9.8** Matcher page — label corpus and verification counts, on-demand matcher eval
 
 ---
 

@@ -13,6 +13,7 @@ import { syncRoutes } from "./routes/sync.js";
 import { jobRoutes } from "./routes/jobs.js";
 import { reviewRoutes } from "./routes/review.js";
 import { webhookRoutes } from "./routes/webhooks.js";
+import { matchingRoutes } from "./routes/matching.js";
 import { spotifyRoutes } from "./routes/spotify.js";
 
 export function createApp(): Hono {
@@ -37,6 +38,7 @@ export function createApp(): Hono {
   app.route("/api/jobs", jobRoutes);
   app.route("/api/review", reviewRoutes);
   app.route("/api/webhooks", webhookRoutes);
+  app.route("/api/matching", matchingRoutes);
 
   // Serve frontend static files in production
   const distDir = join(import.meta.dirname, "../../web/dist");

@@ -157,7 +157,7 @@ crate-sync/
 │   └── config.ts                # Config loading (CLI > env > file)
 ├── web/                         # React frontend (Vite)
 │   └── src/
-│       ├── pages/               # Dashboard, Playlists, Matches, Downloads, Queue, Settings
+│       ├── pages/               # Dashboard, Playlists, Matches, Downloads, Queue, Matcher, Settings
 │       └── api/                 # React Query hooks + API client
 ├── drizzle.config.ts
 ├── package.json
