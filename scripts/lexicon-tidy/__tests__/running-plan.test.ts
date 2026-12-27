@@ -4,7 +4,7 @@ import { applyRunningCopies, planRunningCopies, runningFolder, type CratePlaylis
 
 const folder = (id: string, name: string, parentId: string | null): PNode => ({ id, name, type: "1", parentId, trackCount: null });
 const list = (id: string, name: string, parentId: string, trackCount: number): PNode => ({ id, name, type: "2", parentId, trackCount });
-const crate = (id: string, name: string, songs: string[][], lexiconPlaylistId: string | null = null): CratePlaylist => ({ id, name, songs, lexiconPlaylistId });
+const crate = (id: string, name: string, songs: string[][], lexiconPlaylistId: string | null = null, songIds = songs.map((_, i) => `s${i}`)): CratePlaylist => ({ id, name, songs, songIds, lexiconPlaylistId });
 
 const NODES = [folder("1", "ROOT", null), folder("30", "Spotify", "1"), folder("31", "DJP", "30"), folder("32", "Genre", "31"), list("66", "DJP/25/Genre/DF/Indie", "32", 3)];
 const CRATE = [
@@ -58,9 +58,17 @@ describe("planRunningCopies", () => {
   });
 
   it("refuses links to something that is gone or not a playlist", () => {
-    const p = planRunningCopies([crate("j", "DJP/Jazz", [["c"]], "32"), crate("o", "DJP/Archive/24/X", [], "999")], NODES, LIVE, ["DJP/Jazz"]);
-    expect(p.refused).toHaveLength(2);
+    const p = planRunningCopies([CRATE[0], crate("j", "DJP/Jazz", [["c"]], "32"), crate("o", "DJP/Archive/24/X", [["a"]], "999")], NODES, LIVE, NAMES);
+    expect(p.refused).toEqual([expect.stringMatching(/^DJP\/Jazz: linked to #32/), expect.stringMatching(/Archive\/24\/X: linked to #999/)]);
     expect(p.moves).toEqual([]);
+  });
+
+  it("leaves an old copy in place until a running list with all its songs has a copy", () => {
+    const chill = (songIds: string[]) => crate("chill", "DJP/Archive/26/Chill", [["a"]], "66", songIds);
+    for (const ids of [["other"], ["s0", "other"], []]) {
+      const p = planRunningCopies([CRATE[0], CRATE[1], chill(ids)], NODES, LIVE, NAMES);
+      expect(p).toMatchObject({ moves: [], waiting: ["DJP/Archive/26/Chill"], refused: [] });
+    }
   });
 
   it("leaves a list that already has a filled copy alone", () => {

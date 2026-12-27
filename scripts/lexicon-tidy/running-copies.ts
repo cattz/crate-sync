@@ -82,12 +82,11 @@ function readCrate(db: Database.Database): CratePlaylist[] {
     matches.set(m.s, [...(matches.get(m.s) ?? []), m.t]);
   }
   const songs = db.prepare("SELECT track_id t FROM playlist_tracks WHERE playlist_id = ? ORDER BY position");
-  return (db.prepare("SELECT id, name, lexicon_playlist_id l FROM playlists WHERE name LIKE 'DJP/%'").all() as Array<{ id: string; name: string; l: string | null }>).map(
-    (p) => ({
-      id: p.id, name: p.name, lexiconPlaylistId: p.l,
-      songs: (songs.all(p.id) as Array<{ t: string }>).map((r) => matches.get(r.t) ?? []),
-    }),
-  );
+  const rows = db.prepare("SELECT id, name, lexicon_playlist_id l FROM playlists WHERE name LIKE 'DJP/%'").all() as Array<{ id: string; name: string; l: string | null }>;
+  return rows.map((p) => {
+    const songIds = (songs.all(p.id) as Array<{ t: string }>).map((r) => r.t);
+    return { id: p.id, name: p.name, lexiconPlaylistId: p.l, songIds, songs: songIds.map((t) => matches.get(t) ?? []) };
+  });
 }
 
 async function main() {
@@ -106,6 +105,7 @@ async function main() {
   console.log(`\n=== MOVES (${p.moves.length}) ===`);
   for (const o of p.moves) if (o.op === "move") console.log(`  → #${o.id} (${before.tracks.get(o.id)?.length} tracks)  ${o.from}  ⇒  ${o.to}`);
   if (p.done.length) console.log(`\nAlready copied, left alone: ${p.done.join(", ")}`);
+  if (p.waiting.length) console.error(`Not moved, no copy of their running list yet: ${p.waiting.join(", ")}`);
   if (p.refused.length) console.log(`\n=== REFUSED (${p.refused.length}) ===\n  ${p.refused.join("\n  ")}`);
 
   if (!EXECUTE) {

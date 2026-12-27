@@ -30,9 +30,21 @@ genre folder doesn't.
 - [x] Sync from Spotify so the running lists exist locally
 - [x] Map archived lists to running lists
 - [x] `scripts/lexicon-tidy/running-copies.ts`: preview, backups, checks, tests
-- [ ] Run it with `--execute` on the live library
+- [x] Run it with `--execute` on the live library
 - [ ] Songs without a confirmed Lexicon match are left out: matching the lists
       also starts Soulseek searches, so it is a separate step
 
 Renames are still going on (DJ-Permanente-efui): add newly merged lists to
 `RUNNING_LISTS` and run it again; lists already copied are left alone.
+
+An old copy moves only once a running list holding all its songs has a copy;
+until then it is reported as waiting.
+
+## Result (2026-12-27)
+
+- 15 copies created and linked (#301 to #315, 993 tracks), 4 folders, 13 old
+  copies moved to `Spotify/DJP/Archive`.
+- Checked: all 108 existing playlists kept their tracks, smartlists unchanged,
+  tree as previewed. Backups in `data/tmp/running-copies-2026-12-27T21-10-35-355Z/`.
+- Waiting: `DJP/Archive/26/Chill` (#284), merged into `DJP/Downtempo` that same
+  evening. `DJP/Techno` and `DJP/Downtempo` are not in `RUNNING_LISTS` yet.

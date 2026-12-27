@@ -12,7 +12,9 @@
  *   nothing is deleted, renamed or replaced;
  * - a running list whose name already exists in Lexicon is refused;
  * - the link is stored before the tracks go in, so a run that stops halfway
- *   continues on the same playlist instead of creating a second one.
+ *   continues on the same playlist instead of creating a second one;
+ * - an old copy moves only when a running list with a copy holds all its songs,
+ *   so nothing goes to the archive before its replacement exists.
  */
 import { plan, type Action, type Op, type PNode } from "./playlist-plan.ts";
 
@@ -37,6 +39,8 @@ export interface CratePlaylist {
   lexiconPlaylistId: string | null;
   /** Per song, in order: its confirmed Lexicon track ids, newest match first. */
   songs: string[][];
+  /** crate-sync track ids of the same songs. */
+  songIds: string[];
 }
 
 export interface Copy {
@@ -53,6 +57,8 @@ export interface RunningPlan {
   copies: Copy[];
   /** Running lists already copied: left alone. */
   done: string[];
+  /** Archived lists whose copy stays put: their running list has no copy yet. */
+  waiting: string[];
   folders: Op[];
   moves: Op[];
   refused: string[];
@@ -108,7 +114,11 @@ export function planRunningCopies(
   }
 
   const actions: Action[] = copies.filter((c) => !c.existingId).map((c) => ({ kind: "folder", path: c.folder }));
-  const archived = crate.filter((p) => p.name.startsWith("DJP/Archive/") && p.lexiconPlaylistId);
+  const copied = new Set([...done, ...copies.map((c) => c.name)]);
+  const covers = crate.filter((p) => copied.has(p.name)).map((p) => new Set(p.songIds));
+  const linkedArchive = crate.filter((p) => p.name.startsWith("DJP/Archive/") && p.lexiconPlaylistId);
+  const archived = linkedArchive.filter((p) => p.songIds.length > 0 && covers.some((c) => p.songIds.every((s) => c.has(s))));
+  const waiting = linkedArchive.filter((p) => !archived.includes(p)).map((p) => p.name);
   if (archived.length) actions.push({ kind: "folder", path: ARCHIVE_FOLDER });
   for (const p of archived) {
     const n = byId.get(p.lexiconPlaylistId!);
@@ -132,6 +142,7 @@ export function planRunningCopies(
   return {
     copies,
     done,
+    waiting,
     folders: tree.ops.filter((o) => o.op === "create-folder"),
     moves: tree.ops.filter((o) => o.op === "move"),
     refused,
