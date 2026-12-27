@@ -1,11 +1,11 @@
 ---
 # crate-sync-ridy
 title: Decide how to use tags in Lexicon
-status: in-progress
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-26T10:23:25Z
-updated_at: 2026-12-26T22:22:50Z
+updated_at: 2026-12-27T14:42:34Z
 blocking:
     - crate-sync-bg74
 ---
@@ -220,8 +220,10 @@ no smartlist. Edits stay in Lexicon's database, not in the files.
 - `Vado - maybe` (11 tracks) and `Vado-Era` (1) are dropped; `VadoPermanente`
   covers the venue (agreed 2026-12-27).
 
+- The smartlist branch is named `Selected/`: today's `Smart/` folder is
+  renamed under bg74 (agreed 2026-12-27).
+
 ### Still open
 
-- Name of the smartlist branch (`Smart/` exists since bg94).
 - Parked tree ideas above.
 - bg74's plan revised 2026-12-27; `tag-plan.ts` changes listed there, not applied.

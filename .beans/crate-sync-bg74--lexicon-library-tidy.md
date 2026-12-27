@@ -77,7 +77,7 @@ Spotify renames, copy-by-folder and the yearly freeze are **cc2p**, not here.
    before it leaves Incoming.
 7. **Guardrails and tree**: No Genre tag / No Floor tag / In Incoming >
    30 days smartlists; tag check in the `app-health` skill. Build the
-   genre → Floor smartlist branch (`Smart/` today).
+   genre → Floor smartlist branch and rename `Smart/` to `Selected/`.
 
 Decisions formerly open here (genre tag vs field, file tags, MIK values)
 are closed in ridy.
