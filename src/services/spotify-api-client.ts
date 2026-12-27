@@ -35,6 +35,12 @@ function getTokenPath(): string {
   return join(homedir(), ".config", "crate-sync", "spotify-tokens.json");
 }
 
+/** Epoch ms, or null when unknown (very old additions come as null or 1970). */
+function parseAddedAt(value: string | null | undefined): number | null {
+  const ms = value ? Date.parse(value) : NaN;
+  return ms > 0 ? ms : null;
+}
+
 /**
  * Spotify API adapter — handles authentication and HTTP calls to the Spotify Web API.
  * No database access; persistence is handled by PlaylistService.
@@ -387,7 +393,7 @@ export class SpotifyApiClient {
 
     while (url) {
       const data = (await this.fetchApi(url)) as {
-        items: Array<{ track: Record<string, unknown> | null; is_local?: boolean; added_at?: string }>;
+        items: Array<{ track: Record<string, unknown> | null; is_local?: boolean; added_at?: string | null }>;
         next: string | null;
       };
 
@@ -396,7 +402,7 @@ export class SpotifyApiClient {
           unavailableCount++;
           continue;
         }
-        result.push(this.mapTrack(item.track, item.is_local));
+        result.push({ ...this.mapTrack(item.track, item.is_local), addedAt: parseAddedAt(item.added_at) });
       }
 
       url = data.next;

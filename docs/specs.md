@@ -321,7 +321,7 @@ The CLI can operate in two modes:
 | playlist_id | text | FK → playlists.id, NOT NULL | |
 | track_id | text | FK → tracks.id, NOT NULL | |
 | position | integer | NOT NULL | 0-based order within playlist |
-| added_at | integer | nullable | When Spotify reports it was added |
+| added_at | integer | nullable | When Spotify reports it was added; null when it has no date. A song listed twice keeps the earliest |
 | | | UNIQUE(playlist_id, track_id) | |
 
 ### 4.4 `lexicon_tracks`
@@ -426,7 +426,7 @@ Background job queue with SQLite polling.
 | completed_at | integer | nullable | |
 | created_at | integer | NOT NULL | |
 
-**Job types:** `spotify_sync`, `lexicon_match`, `search`, `download`, `validate`, `lexicon_tag`, `wishlist_run`
+**Job types:** `spotify_sync`, `lexicon_match`, `search`, `download`, `validate`, `wishlist_run`
 
 No `run_after` column -- failed jobs stay failed and require manual re-queueing.
 

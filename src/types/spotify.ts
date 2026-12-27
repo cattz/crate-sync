@@ -19,4 +19,6 @@ export interface SpotifyTrack {
   isrc?: string;
   uri: string;
   isLocal?: boolean;
+  /** When it was added to the playlist (epoch ms). Null: Spotify has no date. Unset: not read from a playlist. */
+  addedAt?: number | null;
 }

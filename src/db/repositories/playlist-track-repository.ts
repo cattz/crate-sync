@@ -65,11 +65,20 @@ export class DrizzlePlaylistTrackRepository implements IPlaylistTrackRepository 
       .all();
   }
 
+  /** Replace the list. Tracks that stay keep their date; new ones get `addedAt`, or null. */
   setTracks(
     playlistId: string,
     trackIds: string[],
     addedAt?: number | null,
   ): void {
+    const dates = new Map(
+      this.db
+        .select({ trackId: playlistTracks.trackId, addedAt: playlistTracks.addedAt })
+        .from(playlistTracks)
+        .where(eq(playlistTracks.playlistId, playlistId))
+        .all()
+        .map((r) => [r.trackId, r.addedAt]),
+    );
     this.db
       .delete(playlistTracks)
       .where(eq(playlistTracks.playlistId, playlistId))
@@ -82,12 +91,17 @@ export class DrizzlePlaylistTrackRepository implements IPlaylistTrackRepository 
           playlistId,
           trackId: trackIds[i],
           position: i,
-          addedAt: addedAt ?? null,
+          addedAt: addedAt ?? dates.get(trackIds[i]) ?? null,
         })
         .run();
     }
   }
 
+  /**
+   * `addedAt` is the date on Spotify, null when Spotify has none; both also
+   * overwrite an existing row. Leave it out for a track added now: a new row
+   * gets the current time, an existing one keeps its date.
+   */
   upsertJunction(
     playlistId: string,
     trackId: string,
@@ -100,11 +114,11 @@ export class DrizzlePlaylistTrackRepository implements IPlaylistTrackRepository 
         playlistId,
         trackId,
         position,
-        addedAt: addedAt ?? Date.now(),
+        addedAt: addedAt === undefined ? Date.now() : addedAt,
       })
       .onConflictDoUpdate({
         target: [playlistTracks.playlistId, playlistTracks.trackId],
-        set: { position },
+        set: addedAt === undefined ? { position } : { position, addedAt },
       })
       .run();
   }

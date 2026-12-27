@@ -855,6 +855,8 @@ export class PlaylistService {
     let added = 0;
     let updated = 0;
     const syncedTrackIds = new Set<string>();
+    // A song listed twice has one row: keep its earliest date
+    const earliest = new Map<string, number>();
 
     for (let position = 0; position < apiTracks.length; position++) {
       const t = apiTracks[position];
@@ -899,7 +901,10 @@ export class PlaylistService {
         trackId = existingTrack.id;
       }
 
-      this.playlistTracks.upsertJunction(playlist.id, trackId, position);
+      if (t.addedAt != null) {
+        earliest.set(trackId, Math.min(t.addedAt, earliest.get(trackId) ?? Infinity));
+      }
+      this.playlistTracks.upsertJunction(playlist.id, trackId, position, earliest.get(trackId) ?? t.addedAt);
       syncedTrackIds.add(trackId);
     }
 
