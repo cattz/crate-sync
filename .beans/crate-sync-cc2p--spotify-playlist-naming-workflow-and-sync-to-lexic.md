@@ -5,7 +5,7 @@ status: completed
 type: task
 priority: normal
 created_at: 2026-12-26T11:11:22Z
-updated_at: 2026-12-27T14:44:33Z
+updated_at: 2026-12-27T18:41:25Z
 blocking:
     - crate-sync-ridy
 ---
@@ -27,7 +27,8 @@ playlists on Spotify is a separate, tested piece of work.
 - Stages with a home: `DJP/Liked/…`, `DJP/Inbox/Recom …`, `DJP/Inspiration/…`.
   Occasion lists have none (`DJP/24/Genre/XX/Petardo`, or outside `DJP/`).
 - Of 10,586 tracks in DJP working lists, 2,659 (25%) are in two or more.
-- `playlist_tracks.added_at` is stored, so a year can be cut from a running list.
+- Correction 2026-12-27: `playlist_tracks.added_at` holds the sync time, not
+  Spotify's added date. Cutting a year from a running list needs crate-sync-2fnb first.
 
 ## Agreed so far (2026-12-26)
 
@@ -38,7 +39,7 @@ playlists on Spotify is a separate, tested piece of work.
 - A track may be in several lists.
 - Year: rough lists are running lists with no year, so the Spotify id and the
   Lexicon link never change. At the end of the year the tracks added that year
-  are frozen once into `DJP/Archive/YY/…` (cut by `added_at`). Trade-off: the
+  are frozen once into `DJP/Archive/YY/…` (cut by Spotify's added date). Trade-off: the
   running list only grows and needs pruning.
 - Naming per stage: inbox `DJP/Liked/YYMM` and `DJP/Inbox/…`; rough
   `DJP/<Genre>/<SL|MT|DF>`; venue `DJP/Venue/<Name>`; gig `DJP/Gig/<YY Name>`;
@@ -89,3 +90,6 @@ crate-sync writes no tags.
 Implementation is separate work, each with tests where it touches Spotify or
 Lexicon data: renaming and merging the existing lists, copy-by-folder,
 removing tag writing, the yearly freeze.
+
+Beans: renames and merges DJ-Permanente-efui, added date crate-sync-2fnb, Lexicon links
+crate-sync-af1w, copy-by-folder crate-sync-uo9p, tag writing crate-sync-feuz, freeze crate-sync-016h.

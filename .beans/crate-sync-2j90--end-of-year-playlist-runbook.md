@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-27T14:44:33Z
-updated_at: 2026-12-27T14:44:33Z
+updated_at: 2026-12-27T18:41:25Z
 ---
 
 ## Goal
@@ -17,7 +17,7 @@ postponed.
 ## Agreed in cc2p (2026-12-26)
 
 - Freeze: tracks added to each running list that year are copied once into
-  `DJP/Archive/YY/…`, cut by `playlist_tracks.added_at`.
+  `DJP/Archive/YY/…`, cut by Spotify's added date (needs crate-sync-2fnb).
 - Prune: running lists have no year and only grow, so they need pruning.
 
 ## Work
@@ -26,4 +26,4 @@ postponed.
 - [ ] Decide how pruning is done
 - [ ] Write the runbook
 
-The freeze code is separate work, with tests (it writes to Spotify).
+The freeze code is separate work: crate-sync-016h.
