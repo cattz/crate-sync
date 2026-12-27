@@ -1,11 +1,11 @@
 ---
 # crate-sync-cc2p
 title: Spotify playlist naming, workflow and sync to Lexicon
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-26T11:11:22Z
-updated_at: 2026-12-26T11:11:22Z
+updated_at: 2026-12-27T14:44:33Z
 blocking:
     - crate-sync-ridy
 ---
@@ -70,7 +70,7 @@ playlists on Spotify is a separate, tested piece of work.
 - [x] Naming scheme per stage
 - [x] Year handling
 - [x] What happens to the existing `DJP/24`, `DJP/25`, `DJP/26` lists
-- [ ] Contents of the end-of-year runbook (postponed)
+- [x] Contents of the end-of-year runbook: moved to crate-sync-2j90
 - [x] Which lists are copied to Lexicon, and how that is marked
 - [x] Whether the Lexicon copy is edited or only read (sets built from it)
 - [x] How a set is prepared from both Spotify and Lexicon
@@ -79,7 +79,7 @@ playlists on Spotify is a separate, tested piece of work.
 
 ## Outcome
 
-Settled 2026-12-26 except the end-of-year runbook; see "Agreed so far".
+Settled 2026-12-26; the end-of-year runbook moved to crate-sync-2j90. See "Agreed so far".
 In short: `DJP/<Genre>/<SL|MT|DF>` running lists without a year,
 `DJP/Theme/…`, `DJP/Venue/…`, `DJP/Gig/…`, yearly freeze into
 `DJP/Archive/YY/…`; copied to Lexicon by folder with a per-list override;
