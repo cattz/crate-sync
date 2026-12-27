@@ -42,7 +42,6 @@ const deps = {
   lexicon: {
     url: "http://localhost:48624",
     downloadRoot: "/tmp/test-dl",
-    tagCategory: { name: "Spotify Playlists", color: "#1DB954" },
   } as LexiconConfig,
 };
 

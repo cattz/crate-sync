@@ -58,9 +58,6 @@ export function registerSyncCommand(program: Command): void {
           console.log(`  Target: ${chalk.dim(result.match.lexiconTrackId)}`);
         }
 
-        if (result.tagged) {
-          console.log(chalk.green("  Tagged in Lexicon"));
-        }
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         console.log(chalk.red(`Sync failed: ${message}`));
@@ -73,11 +70,10 @@ export function registerSyncCommand(program: Command): void {
     .description("Run the non-blocking sync pipeline for a playlist")
     .option("--all", "Sync all playlists")
     .option("--dry-run", "Show what would happen without making changes")
-    .option("--tags", "Sync Spotify playlist name segments as Lexicon custom tags")
     .option("--verbose", "Show per-track search diagnostics (query strategies, candidate counts)")
     .option("--standalone", "Force standalone mode (skip server detection)")
     .option("--server <url>", "Server URL to connect to (default: http://localhost:3100)")
-    .action(async (playlist: string | undefined, opts: { all?: boolean; dryRun?: boolean; tags?: boolean; verbose?: boolean; standalone?: boolean; server?: string }) => {
+    .action(async (playlist: string | undefined, opts: { all?: boolean; dryRun?: boolean; verbose?: boolean; standalone?: boolean; server?: string }) => {
       if (!playlist && !opts.all) {
         console.log(chalk.red("Provide a playlist name/ID or use --all."));
         return;
@@ -197,21 +193,13 @@ export function registerSyncCommand(program: Command): void {
           printMatchSummary(result);
           console.log();
 
-          // --- Tag sync ---
-          if (opts.tags && result.confirmed.length > 0) {
-            console.log(chalk.cyan("Syncing tags..."));
-            const tagResult = await pipeline.syncTags(pl.name, result.confirmed);
-            console.log(chalk.green(`  Tagged ${tagResult.tagged} track(s), skipped ${tagResult.skipped}`));
-            console.log();
-          }
-
           // --- Summary ---
-          const confirmedAndTagged = result.confirmed.length;
+          const confirmedCount = result.confirmed.length;
           const pendingReview = result.pending.length;
           const notFoundCount = result.notFound.length;
 
           console.log(
-            `  ${chalk.green(String(confirmedAndTagged))} confirmed and tagged, ` +
+            `  ${chalk.green(String(confirmedCount))} confirmed, ` +
             `${chalk.yellow(String(pendingReview))} pending review, ` +
             `${chalk.red(String(notFoundCount))} queued for download`,
           );

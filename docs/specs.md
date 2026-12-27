@@ -9,7 +9,7 @@
 Crate Sync bridges Spotify, Lexicon DJ, and Soulseek. Given a Spotify playlist, it:
 
 1. Matches each track against a local Lexicon DJ library
-2. Tags confirmed matches immediately in Lexicon under a configurable category
+2. Confirms sure matches immediately (Lexicon tags are never written)
 3. Parks uncertain matches for async human review (accessible anytime)
 4. Downloads missing tracks from Soulseek (triggered by no-match or review rejection)
 
@@ -17,8 +17,8 @@ It also provides playlist management: rename, bulk rename, push to Spotify (incl
 
 ### 1.2 Key Behavioral Principles
 
-- **Non-blocking sync** — the pipeline matches, tags, and exits. Review happens asynchronously, not as a gate.
-- **Tags, not playlists** — Lexicon integration uses category-scoped tags only. No Lexicon playlists are created or managed.
+- **Non-blocking sync** — the pipeline matches and exits. Review happens asynchronously, not as a gate.
+- **Playlists, not tags** — crate-sync copies playlists to Lexicon and writes no tags there; tags in Lexicon are made by hand (feuz).
 - **Rejection memory** — false matches (both Lexicon and Soulseek) are persisted and never repeated.
 - **Manual wishlist** — failed downloads stay failed until explicitly re-queued via `wishlist run`.
 - **Description sync** — playlist tags and notes are serialized and pushed to Spotify's description field.
@@ -106,10 +106,10 @@ crate-sync/
 │   │   ├── playlist-service.ts   # Local DB playlist CRUD + bulk rename
 │   │   ├── spotify-service.ts    # Spotify Web API client + OAuth
 │   │   ├── spotify-push.ts       # Local-to-Spotify push orchestration
-│   │   ├── lexicon-service.ts    # Lexicon DJ REST API client (tags only, no playlists)
+│   │   ├── lexicon-service.ts    # Lexicon DJ REST API client (reads tracks, writes playlists, no tags)
 │   │   ├── soulseek-service.ts   # slskd REST API client
 │   │   ├── download-pipeline.ts  # Pipeline-only: search, rank, download, validate, move
-│   │   ├── sync-pipeline.ts      # Match + tag orchestration (non-blocking)
+│   │   ├── sync-pipeline.ts      # Match orchestration (non-blocking)
 │   │   └── review-service.ts     # Async review queue (confirm/reject/bulk)
 │   ├── matching/
 │   │   ├── types.ts              # MatchStrategy interface, MatchResult, MatchContext
@@ -126,7 +126,7 @@ crate-sync/
 │   ├── types/
 │   │   ├── common.ts             # TrackInfo, MatchResult, ReviewStatus, etc.
 │   │   ├── spotify.ts            # SpotifyPlaylist, SpotifyTrack
-│   │   ├── lexicon.ts            # LexiconTrack, LexiconTagCategory, LexiconTag
+│   │   ├── lexicon.ts            # LexiconTrack, LexiconPlaylist
 │   │   └── soulseek.ts           # SlskdFile, SlskdSearchResult, SlskdTransfer
 │   └── utils/
 │       ├── logger.ts             # Configurable logger with file output
@@ -177,7 +177,7 @@ crate-sync/
 ### 2.3 Data Flow
 
 ```
-Spotify API ──→ Local SQLite DB ──→ Lexicon DJ (tags only)
+Spotify API ──→ Local SQLite DB ──→ Lexicon DJ (playlist copies)
                      │
                      ├── Matching Engine (ISRC / Fuzzy)
                      │
@@ -196,10 +196,10 @@ Group 1: Spotify Sync & Playlist Management
     ├── Local DB CRUD (list, rename, bulk-rename, delete, metadata)
     └── Push to Spotify (renames, track changes, description sync)
 
-Group 2: Lexicon Matching & Tagging
+Group 2: Lexicon Matching
     ├── Matching engine (ISRC + Fuzzy composite)
-    ├── Lexicon service (tags only, category-scoped)
-    ├── Sync pipeline (match → tag confirmed → park pending → return not-found)
+    ├── Lexicon service (reads tracks, writes playlist copies)
+    ├── Sync pipeline (match → confirm → park pending → return not-found)
     └── Review service (async confirm/reject, rejection → download queue)
 
 Group 3: Download Pipeline
@@ -221,7 +221,7 @@ crate-sync serve [--port 3100] [--no-jobs]
   │   ├── SSE streaming endpoints
   │   └── Static file serving (web/dist/)
   └── Job Runner (in-process polling loop)
-      └── Handlers: spotify_sync → lexicon_match → search → download → validate → lexicon_tag
+      └── Handlers: spotify_sync → lexicon_match → search → download → validate
 ```
 
 The CLI can operate in two modes:
@@ -246,16 +246,14 @@ The CLI can operate in two modes:
 
 **Excluded (vs. old design):** merge, duplicate detection, similarity suggestions, statistics, repair.
 
-### 3.2 Group 2: Lexicon Matching & Tagging
+### 3.2 Group 2: Lexicon Matching
 
-**Scope:** Matching Spotify tracks against Lexicon library and tagging them.
+**Scope:** Matching Spotify tracks against the Lexicon library.
 
 **Features:**
-- Non-blocking sync pipeline: match all tracks, tag confirmed ones immediately, park pending, return not-found
-- Category-scoped tagging: only touches a configurable tag category (default "Spotify Playlists" / #1DB954), preserves all other categories
-- Tag extraction: playlist name split by "/" produces tag labels (e.g., "Electronic/House/Deep" produces 3 tags), merged with manual tags
+- Non-blocking sync pipeline: match all tracks, confirm sure ones immediately, park pending, return not-found
+- No tag writes: matching leaves every tag in Lexicon as it is
 - Rejection memory: rejected match pairs (sourceId:targetId) are persisted and skipped on re-matching; next-best candidate tried
-- Tag-on-next-sync: confirmed reviews are tagged on the next sync run, not by ReviewService
 - Async review queue: pending matches accessible anytime from CLI or Web UI
 - Review rejection auto-queues download for the track
 
@@ -459,11 +457,7 @@ Audit trail for sync operations.
   },
   "lexicon": {
     "url": "http://localhost:48624",
-    "downloadRoot": "",
-    "tagCategory": {
-      "name": "Spotify Playlists",
-      "color": "#1DB954"
-    }
+    "downloadRoot": ""
   },
   "soulseek": {
     "slskdUrl": "http://localhost:5030",
@@ -555,7 +549,7 @@ The composite runs all strategies. If any returns "high" confidence, it returns 
 
 ## 7. Sync Pipeline
 
-The sync pipeline is **non-blocking** -- it matches, tags, and returns. No review gate, no download orchestration within the pipeline.
+The sync pipeline is **non-blocking** -- it matches and returns. No review gate, no download orchestration within the pipeline.
 
 ### matchPlaylist(playlistId)
 
@@ -565,34 +559,25 @@ The sync pipeline is **non-blocking** -- it matches, tags, and returns. No revie
 4. For unmatched tracks, run matching engine (ISRC + Fuzzy composite)
 5. Consult rejection memory: skip rejected pairs, try next-best candidate
 6. Categorize results:
-   - **confirmed** (score >= 0.9) → tagged in Lexicon immediately
+   - **confirmed** (score >= 0.9) → stored as confirmed
    - **pending** (score 0.7--0.9) → parked for async review
    - **notFound** (score < 0.7) → returned for download queue
 7. Persist all matches to DB
-8. Tag confirmed tracks via `syncTags()`
 
-**Output:** `{ playlistName, confirmed[], pending[], notFound[], total, tagged }`
-
-### syncTags(playlistName, confirmedTracks, manualTags?)
-
-1. Split playlist name by "/" to extract tag labels
-2. Merge with manual tags from playlist metadata, deduplicate
-3. Ensure tag category exists in Lexicon (find-or-create)
-4. Ensure each tag exists under the category (find-or-create)
-5. For each confirmed track: `setTrackCategoryTags()` (category-scoped, preserves other categories)
+**Output:** `{ playlistName, confirmed[], pending[], notFound[], total }`
 
 ### Review Flow (decoupled)
 
 ```
 matchPlaylist() →
-  confirmed (>= 0.9)  → tag immediately
+  confirmed (>= 0.9)  → confirmed
   pending (0.7–0.9)   → park for async review
   notFound (< 0.7)    → queue for download
 
-reviewConfirm(matchId) → tagged on next sync run
+reviewConfirm(matchId) → confirmed
 reviewReject(matchId)  → auto-queue download for that track
 
-Next sync → re-matches, discovers newly imported tracks → tags them
+Next sync → re-matches, discovers newly imported tracks
 ```
 
 ---
@@ -653,7 +638,6 @@ No automatic backoff or re-queueing. Failed jobs require explicit retry via API/
 | `search` | Multi-strategy Soulseek search + ranking | → `download` (if results found) |
 | `download` | Download file, validate, move to Lexicon folder | (none) |
 | `validate` | Post-download metadata validation | (none) |
-| `lexicon_tag` | Sync tags for confirmed tracks in Lexicon | (none) |
 | `wishlist_run` | Re-queue eligible failed search/download jobs | → `search` |
 
 ### 9.4 Wishlist
@@ -695,17 +679,12 @@ Job state changes emit events via an in-memory listener set, consumed by:
 
 **Base URL:** Configurable (default `http://localhost:48624`)
 
-**Operations (tags only, no playlists):**
+**Operations (tags are never written):**
 - Ping (connectivity check)
 - Get all tracks (paginated, 1000/page)
 - Search tracks (client-side filtering, no server search endpoint)
 - Get single track
-- Get/create tag categories and tags
-- Get/update track tags
-- Ensure tag category exists (find-or-create)
-- Ensure tag exists (find-or-create)
-- Get track tags in category (category-scoped read)
-- Set track category tags (read-filter-merge-write, preserves other categories)
+- List, create and update playlists
 
 **Response unwrapping:** Handles multiple wrapper formats (data, content, direct array).
 
@@ -1003,7 +982,7 @@ All detailed implementation specs are in `.beans/`. Organized by epic:
 | spec-07 | Playlist service (DB-only operations) |
 | spec-08 | Spotify push (local-to-Spotify sync) |
 
-### E2: Lexicon Matching & Tagging (Group 2)
+### E2: Lexicon Matching (Group 2)
 
 | Spec | Title |
 |------|-------|

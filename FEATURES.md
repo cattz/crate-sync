@@ -199,8 +199,7 @@ crate-sync
 │   └── reject <id>        # Reject a match (false match)
 ├── sync <playlist|--all>  # Full end-to-end pipeline
 │   ├── --dry-run          # Phase 1 only, no changes
-│   ├── --verbose          # Per-track search diagnostics
-│   └── --tags             # Sync playlist name segments as Lexicon tags
+│   └── --verbose          # Per-track search diagnostics
 ├── serve                  # Start API server + job runner
 │   ├── --port <n>         # Port (default: 3100)
 │   └── --no-jobs          # Disable background job runner

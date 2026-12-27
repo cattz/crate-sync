@@ -106,7 +106,6 @@ crate-sync/
 │   │       ├── download.ts
 │   │       ├── download-scan.ts
 │   │       ├── validate.ts
-│   │       ├── lexicon-tag.ts
 │   │       └── wishlist-run.ts
 │   ├── api/                     # Hono API server
 │   │   ├── server.ts

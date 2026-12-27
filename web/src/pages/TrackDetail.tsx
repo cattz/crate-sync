@@ -135,9 +135,6 @@ export function TrackDetail() {
                 Score: {(syncResult.match.score * 100).toFixed(0)}% via {syncResult.match.method}
               </span>
             )}
-            {syncResult.tagged && (
-              <span className="badge badge-blue">Tagged</span>
-            )}
           </div>
         </div>
       )}

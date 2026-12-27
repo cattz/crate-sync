@@ -37,7 +37,7 @@ export const playlists = sqliteTable("playlists", {
   notes: text("notes"),
   pinned: integer("pinned").default(0),
   source: text("source"),           // "spotify" | "file" | "local"
-  tagFromName: integer("tag_from_name").default(1),  // 1 = derive tags from playlist name segments
+  tagFromName: integer("tag_from_name").default(1),  // unused since feuz: crate-sync writes no Lexicon tags
   brokenTracks: integer("broken_tracks").default(0),
   lastSynced: integer("last_synced"),
   /**
@@ -259,7 +259,6 @@ export const jobs = sqliteTable("jobs", {
       "download",
       "download_scan",
       "validate",
-      "lexicon_tag",
       "wishlist_run",
       "orphan_rescue",
       "library_verify",

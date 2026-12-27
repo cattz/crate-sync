@@ -255,7 +255,6 @@ export interface Playlist {
   tags: string | null;
   notes: string | null;
   source: string | null;
-  tagFromName: number | null;
   pinned: number | null;
   brokenTracks: number | null;
   lastSynced: number | null;
@@ -274,7 +273,6 @@ export interface PlaylistMeta {
   tags?: string[];
   notes?: string;
   pinned?: boolean;
-  tagFromName?: boolean;
 }
 
 export type TrackStatus =
@@ -501,7 +499,6 @@ export interface MatchedTrack {
 export interface SyncTrackResult {
   status: "confirmed" | "pending" | "not_found";
   match?: { lexiconTrackId: string; score: number; confidence: string; method: string };
-  tagged: boolean;
 }
 
 export interface SyncStatus {

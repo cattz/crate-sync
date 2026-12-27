@@ -20,7 +20,6 @@ import { createMatcher, qualifiesForReviewParking } from "../matching/index.js";
 import { buildArtistTokenIndex, prefilterByArtistTokens } from "../matching/artist-index.js";
 import { LexiconService } from "./lexicon-service.js";
 import { createLogger } from "../utils/logger.js";
-import { emitJobEvent } from "../jobs/runner.js";
 
 const log = createLogger("sync-pipeline");
 
@@ -58,18 +57,11 @@ export interface MatchPlaylistResult {
   pending: MatchedTrack[];
   notFound: Array<{ dbTrackId: string; track: TrackInfo }>;
   total: number;
-  tagged: number;
 }
 
 export interface MatchTrackResult {
   status: "confirmed" | "pending" | "not_found";
   match?: { lexiconTrackId: string; score: number; confidence: string; method: string };
-  tagged: boolean;
-}
-
-export interface TagResult {
-  tagged: number;
-  skipped: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -124,10 +116,7 @@ export class SyncPipeline {
       uri: row.spotifyUri ?? undefined,
     };
 
-    // 2. Find playlists this track belongs to (for tags)
-    const playlistRows = this.deps.playlistTracks.findPlaylistsForTrack(trackId);
-
-    // 3. Check for existing matches
+    // 2. Check for existing matches
     const existingMatches = this.deps.matches.findBySourceIdAndTargetType(
       "spotify",
       trackId,
@@ -147,15 +136,8 @@ export class SyncPipeline {
       }
     }
 
-    // If already confirmed, tag and return
+    // If already confirmed, return it
     if (existingConfirmed) {
-      let tagged = false;
-      if (existingConfirmed.targetId) {
-        tagged = await this.tagTrackFromPlaylists(
-          existingConfirmed.targetId,
-          playlistRows,
-        );
-      }
       return {
         status: "confirmed",
         match: {
@@ -164,11 +146,10 @@ export class SyncPipeline {
           confidence: existingConfirmed.confidence,
           method: existingConfirmed.method,
         },
-        tagged,
       };
     }
 
-    // 4. Get Lexicon tracks and run matcher
+    // 3. Get Lexicon tracks and run matcher
     const lexicon = this.getLexiconService();
     const lexiconTracks = await lexicon.getTracks();
 
@@ -212,7 +193,7 @@ export class SyncPipeline {
       !lexiconTrackId ||
       !qualifiesForReviewParking(best.score, best.breakdown, this.config.matching)
     ) {
-      return { status: "not_found", tagged: false };
+      return { status: "not_found" };
     }
 
     // 5. Persist match
@@ -244,12 +225,6 @@ export class SyncPipeline {
       parkedAt: status === "pending" ? Date.now() : undefined,
     });
 
-    // 6. Tag if confirmed
-    let tagged = false;
-    if (status === "confirmed") {
-      tagged = await this.tagTrackFromPlaylists(lexiconTrackId, playlistRows);
-    }
-
     return {
       status: status === "confirmed" ? "confirmed" : "pending",
       match: {
@@ -258,64 +233,11 @@ export class SyncPipeline {
         confidence: best.confidence,
         method: best.method,
       },
-      tagged,
     };
   }
 
   // -------------------------------------------------------------------------
-  // tagTrackFromPlaylists — tag a single confirmed track using playlist names
-  // -------------------------------------------------------------------------
-
-  private async tagTrackFromPlaylists(
-    lexiconTrackId: string,
-    playlistRows: Array<{ playlistName: string; playlistTags: string | null }>,
-  ): Promise<boolean> {
-    // Collect all tag segments from playlist names and manual tags
-    const segments: string[] = [];
-
-    for (const row of playlistRows) {
-      const nameSegments = row.playlistName
-        .split("/")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      for (const seg of nameSegments) {
-        if (!segments.includes(seg)) segments.push(seg);
-      }
-
-      if (row.playlistTags) {
-        const manual = JSON.parse(row.playlistTags) as string[];
-        for (const tag of manual) {
-          if (!segments.includes(tag)) segments.push(tag);
-        }
-      }
-    }
-
-    if (segments.length === 0) return false;
-
-    try {
-      const lexicon = this.getLexiconService();
-      const categoryConfig = this.config.lexicon.tagCategory;
-      const category = await lexicon.ensureTagCategory(
-        categoryConfig.name,
-        categoryConfig.color,
-      );
-
-      const tagIds: string[] = [];
-      for (const label of segments) {
-        const tag = await lexicon.ensureTag(category.id, label);
-        tagIds.push(tag.id);
-      }
-
-      await lexicon.setTrackCategoryTags(lexiconTrackId, category.id, tagIds);
-      return true;
-    } catch (err) {
-      log.error(`Failed to tag track ${lexiconTrackId}: ${err}`);
-      return false;
-    }
-  }
-
-  // -------------------------------------------------------------------------
-  // matchPlaylist — match all tracks, tag confirmed, park pending
+  // matchPlaylist — match all tracks, confirm, park pending
   // -------------------------------------------------------------------------
 
   async matchPlaylist(playlistId: string): Promise<MatchPlaylistResult> {
@@ -582,154 +504,21 @@ export class SyncPipeline {
       this.deps.matches.upsertWithConflict(row);
     }
 
-    // 9. Tag confirmed tracks
-    log.info(`Tagging ${confirmed.length} confirmed tracks for "${playlist.name}"`);
-    const manualTags = playlist.tags ? JSON.parse(playlist.tags) as string[] : undefined;
-    const tagFromName = playlist.tagFromName !== 0;
-    const tagResult = await this.syncTags(playlist.name, confirmed, manualTags, { tagFromName });
-    log.info(`Tag result: ${tagResult.tagged} tagged, ${tagResult.skipped} skipped`);
-
-    // Emit tag event for Logs UI
-    if (tagResult.tagged > 0) {
-      emitJobEvent(
-        playlistId,
-        "job-done",
-        "done",
-        { playlistName: playlist.name, tagged: tagResult.tagged, skipped: tagResult.skipped },
-        "lexicon_tag",
-      );
-    }
-
-    // 10. Return result
+    // 9. Return result
     return {
       playlistName: playlist.name,
       confirmed,
       pending,
       notFound,
       total: trackIds.length,
-      tagged: tagResult.tagged,
     };
   }
 
   // -------------------------------------------------------------------------
-  // syncTags — tag confirmed tracks in Lexicon under configured category
-  // -------------------------------------------------------------------------
-
-  async syncTags(
-    playlistName: string,
-    confirmedTracks: MatchedTrack[],
-    manualTags?: string[],
-    options?: { tagFromName?: boolean },
-  ): Promise<TagResult> {
-    const tagFromName = options?.tagFromName !== false;
-
-    // 1. Extract tag labels from playlist name (unless disabled)
-    const segments = tagFromName
-      ? playlistName.split("/").map((s) => s.trim()).filter(Boolean)
-      : [];
-
-    // 2. Merge manual tags (case-insensitive dedup, preserves first-seen case)
-    if (manualTags) {
-      const seen = new Set(segments.map((s) => s.toLowerCase()));
-      for (const tag of manualTags) {
-        const key = tag.toLowerCase();
-        if (!seen.has(key)) {
-          segments.push(tag);
-          seen.add(key);
-        }
-      }
-    }
-
-    if (segments.length === 0) {
-      return { tagged: 0, skipped: 0 };
-    }
-
-    const lexicon = this.getLexiconService();
-
-    // 4-5. Ensure tag category exists
-    const categoryConfig = this.config.lexicon.tagCategory;
-    const category = await lexicon.ensureTagCategory(
-      categoryConfig.name,
-      categoryConfig.color,
-    );
-
-    // 6. Ensure each tag exists under the category
-    const tagIds: string[] = [];
-    for (const label of segments) {
-      const tag = await lexicon.ensureTag(category.id, label);
-      tagIds.push(tag.id);
-    }
-
-    // 7. Tag each confirmed track (category-scoped)
-    // Also tag duplicate Lexicon tracks with the same filename (same file in multiple playlist folders)
-    let tagged = 0;
-    let skipped = 0;
-
-    // Build filename → all Lexicon track IDs maps for duplicate detection
-    // Match by both exact filename AND base name (without extension) to catch format variants
-    const allLexiconTracks = await lexicon.getTracks();
-    const filenameToIds = new Map<string, string[]>();
-    const basenameToIds = new Map<string, string[]>();
-    for (const lt of allLexiconTracks) {
-      const fname = lt.filePath?.split("/").pop()?.toLowerCase();
-      if (fname) {
-        const ids = filenameToIds.get(fname) ?? [];
-        ids.push(lt.id);
-        filenameToIds.set(fname, ids);
-
-        // Strip extension for format-variant matching (e.g. track.mp3 and track.flac)
-        const dotIdx = fname.lastIndexOf(".");
-        const base = dotIdx > 0 ? fname.slice(0, dotIdx) : fname;
-        const baseIds = basenameToIds.get(base) ?? [];
-        baseIds.push(lt.id);
-        basenameToIds.set(base, baseIds);
-      }
-    }
-
-    for (const track of confirmedTracks) {
-      if (!track.lexiconTrackId) {
-        skipped++;
-        continue;
-      }
-
-      // Collect all Lexicon track IDs to tag: the primary match + any duplicates by filename
-      const idsToTag = new Set<string>([track.lexiconTrackId]);
-
-      // Find duplicates by exact filename AND by base name (format variants)
-      const matchedTrack = allLexiconTracks.find(lt => lt.id === track.lexiconTrackId);
-      if (matchedTrack?.filePath) {
-        const fname = matchedTrack.filePath.split("/").pop()?.toLowerCase();
-        if (fname) {
-          // Exact filename duplicates (same file in different folders)
-          for (const id of filenameToIds.get(fname) ?? []) idsToTag.add(id);
-
-          // Base name duplicates (same track, different format: .mp3 vs .flac)
-          const dotIdx = fname.lastIndexOf(".");
-          const base = dotIdx > 0 ? fname.slice(0, dotIdx) : fname;
-          for (const id of basenameToIds.get(base) ?? []) idsToTag.add(id);
-        }
-      }
-
-      for (const lexId of idsToTag) {
-        try {
-          await lexicon.setTrackCategoryTags(lexId, category.id, tagIds);
-          tagged++;
-        } catch (err) {
-          log.error(`Failed to tag track ${lexId}: ${err}`);
-          skipped++;
-        }
-      }
-    }
-
-    return { tagged, skipped };
-  }
-
-  // -------------------------------------------------------------------------
-  // dryRun — match and persist, but do NOT tag
+  // dryRun — match and persist
   // -------------------------------------------------------------------------
 
   async dryRun(playlistId: string): Promise<MatchPlaylistResult> {
-    // Same as matchPlaylist but without tagging
     const playlist = this.deps.playlists.findById(playlistId);
 
     if (!playlist) {
@@ -897,14 +686,12 @@ export class SyncPipeline {
       this.deps.matches.upsertWithConflict(row);
     }
 
-    // No tagging in dry run
     return {
       playlistName: playlist.name,
       confirmed,
       pending: pendingArr,
       notFound,
       total: trackIds.length,
-      tagged: 0,
     };
   }
 }

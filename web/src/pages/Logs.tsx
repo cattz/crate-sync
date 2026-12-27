@@ -11,7 +11,6 @@ interface LogEntry {
 const TYPE_LABELS: Record<string, string> = {
   spotify_sync: "Spotify Sync",
   lexicon_match: "Match",
-  lexicon_tag: "Tag",
   search: "Search",
   download: "Download",
   validate: "Validate",
@@ -50,10 +49,7 @@ function jobDetail(p: Record<string, unknown>, jobId: string): string {
   }
   if (p.playlistName) {
     let detail = p.playlistName as string;
-    if (p.tagged !== undefined) {
-      detail += ` — ${p.tagged} tagged`;
-      if (p.skipped) detail += `, ${p.skipped} skipped`;
-    } else if (p.confirmed !== undefined) {
+    if (p.confirmed !== undefined) {
       detail += ` — ${p.confirmed} matched`;
       if (p.notFound) detail += `, ${p.notFound} not found`;
     }

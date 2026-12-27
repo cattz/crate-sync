@@ -81,19 +81,6 @@ describe("mergeDefaults (via loadConfig)", () => {
     expect(config.spotify.redirectUri).toBe("http://127.0.0.1:8888/callback");
   });
 
-  it("merges nested tagCategory object", () => {
-    mockFileContent = JSON.stringify({
-      lexicon: {
-        tagCategory: { name: "Custom Tags" },
-      },
-    });
-    const config = loadConfig();
-
-    expect(config.lexicon.tagCategory.name).toBe("Custom Tags");
-    // color keeps default
-    expect(config.lexicon.tagCategory.color).toBe("#1DB954");
-  });
-
   it("merges nested lexiconWeights", () => {
     mockFileContent = JSON.stringify({
       matching: {

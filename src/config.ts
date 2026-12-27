@@ -11,10 +11,6 @@ export interface SpotifyConfig {
 export interface LexiconConfig {
   url: string;
   downloadRoot: string;
-  tagCategory: {
-    name: string;
-    color: string;
-  };
 }
 
 export interface SoulseekConfig {
@@ -170,10 +166,6 @@ const defaults: Config = {
   lexicon: {
     url: "http://localhost:48624",
     downloadRoot: "",
-    tagCategory: {
-      name: "Spotify Playlists",
-      color: "#1DB954",
-    },
   },
   soulseek: {
     slskdUrl: "http://localhost:5030",
@@ -248,11 +240,7 @@ function mergeDefaults(
 ): Config {
   const merged = {
     spotify: { ...base.spotify, ...partial.spotify },
-    lexicon: {
-      ...base.lexicon,
-      ...partial.lexicon,
-      tagCategory: { ...base.lexicon.tagCategory, ...partial.lexicon?.tagCategory },
-    },
+    lexicon: { ...base.lexicon, ...partial.lexicon },
     soulseek: { ...base.soulseek, ...partial.soulseek },
     matching: {
       ...base.matching,

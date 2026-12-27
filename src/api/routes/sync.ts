@@ -205,17 +205,15 @@ async function runSync(syncId: string, playlistId: string, config: Config) {
     confirmed: result.confirmed.length,
     pending: result.pending.length,
     notFound: result.notFound.length,
-    tagged: result.tagged,
   });
 
-  // Sync returns immediately after match+tag — pending items go to review queue
+  // Sync returns immediately after matching — pending items go to review queue
   pushEvent(syncId, "phase", { phase: "done" });
   pushEvent(syncId, "sync-complete", {
     total: result.total,
     confirmed: result.confirmed.length,
     pending: result.pending.length,
     notFound: result.notFound.length,
-    tagged: result.tagged,
   });
 
   const state = syncState.get(syncId);

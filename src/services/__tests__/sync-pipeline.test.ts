@@ -13,7 +13,6 @@ import type { LexiconTrack } from "../../types/lexicon.js";
 import {
   SyncPipeline,
   type MatchPlaylistResult,
-  type MatchedTrack,
 } from "../sync-pipeline.js";
 import { createRepositories } from "../../db/repositories/index.js";
 
@@ -37,7 +36,6 @@ const TEST_CONFIG: Config = {
   lexicon: {
     url: "http://localhost:48624",
     downloadRoot: "/tmp/test-dl",
-    tagCategory: { name: "Spotify Playlists", color: "#1DB954" },
   },
   soulseek: { slskdUrl: "http://localhost:5030", slskdApiKey: "test", searchDelayMs: 0, downloadDir: "/tmp/slskd-downloads" },
   matching: { autoAcceptThreshold: 0.9, reviewThreshold: 0.7 },
@@ -146,24 +144,6 @@ function mockLexiconService(lexiconTracks: LexiconTrack[]) {
     ping: vi.fn().mockResolvedValue(true),
     searchTracks: vi.fn().mockResolvedValue([]),
     getTrack: vi.fn().mockResolvedValue(null),
-    // Tag methods
-    getTags: vi.fn().mockResolvedValue({ categories: [], tags: [] }),
-    createTagCategory: vi.fn().mockImplementation(async (label: string, color: string) => ({
-      id: "cat-new", label, color,
-    })),
-    createTag: vi.fn().mockImplementation(async (categoryId: string, label: string) => ({
-      id: `tag-${label.toLowerCase()}`, categoryId, label,
-    })),
-    updateTrackTags: vi.fn().mockResolvedValue(undefined),
-    getTrackTags: vi.fn().mockResolvedValue([]),
-    ensureTagCategory: vi.fn().mockImplementation(async (label: string, color?: string) => ({
-      id: "cat-1", label, color,
-    })),
-    ensureTag: vi.fn().mockImplementation(async (categoryId: string, label: string) => ({
-      id: `tag-${label.toLowerCase()}`, categoryId, label,
-    })),
-    setTrackCategoryTags: vi.fn().mockResolvedValue(undefined),
-    getTrackTagsInCategory: vi.fn().mockResolvedValue([]),
   } as any;
 }
 
@@ -428,227 +408,13 @@ describe("SyncPipeline", () => {
       expect(result.notFound.length).toBe(0);
     });
 
-    it("should tag confirmed tracks immediately", async () => {
-      const { playlistId } = seedPlaylist(db, "Electronic/House", [
-        { title: "Blue Monday", artist: "New Order", durationMs: 230_000 },
-      ]);
-
-      const lexiconTracks: LexiconTrack[] = [
-        { id: "lex-1", filePath: "/music/blue-monday.flac", title: "Blue Monday", artist: "New Order", durationMs: 230_000 },
-      ];
-
-      const lexicon = mockLexiconService(lexiconTracks);
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const result = await pipeline.matchPlaylist(playlistId);
-
-      // Verify tagging happened
-      if (result.confirmed.length > 0) {
-        expect(lexicon.ensureTagCategory).toHaveBeenCalledWith("Spotify Playlists", "#1DB954");
-        expect(lexicon.setTrackCategoryTags).toHaveBeenCalled();
-        expect(result.tagged).toBeGreaterThan(0);
-      }
-    });
-  });
-
-  // =========================================================================
-  // syncTags
-  // =========================================================================
-  describe("syncTags", () => {
-    function makeConfirmedTrack(
-      dbTrackId: string,
-      lexiconTrackId: string,
-    ): MatchedTrack {
-      return {
-        dbTrackId,
-        track: { title: "Track", artist: "Artist" },
-        lexiconTrackId,
-        score: 0.95,
-        confidence: "high",
-        method: "fuzzy",
-      };
-    }
-
-    it("should extract tags from playlist name segments", async () => {
-      const lexicon = mockLexiconService([]);
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const tracks = [makeConfirmedTrack("t1", "lex-1")];
-      const result = await pipeline.syncTags("DJP/26/MT/Indie", tracks);
-
-      expect(lexicon.ensureTagCategory).toHaveBeenCalledWith("Spotify Playlists", "#1DB954");
-      expect(lexicon.ensureTag).toHaveBeenCalledTimes(4);
-      expect(lexicon.ensureTag).toHaveBeenCalledWith("cat-1", "DJP");
-      expect(lexicon.ensureTag).toHaveBeenCalledWith("cat-1", "26");
-      expect(lexicon.ensureTag).toHaveBeenCalledWith("cat-1", "MT");
-      expect(lexicon.ensureTag).toHaveBeenCalledWith("cat-1", "Indie");
-      expect(result.tagged).toBe(1);
-      expect(result.skipped).toBe(0);
-    });
-
-    it("should merge manual tags with name segments", async () => {
-      const lexicon = mockLexiconService([]);
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const tracks = [makeConfirmedTrack("t1", "lex-1")];
-      const result = await pipeline.syncTags("House", tracks, ["Energy/High", "DJ Set"]);
-
-      // "House" + 2 manual tags = 3 total
-      expect(lexicon.ensureTag).toHaveBeenCalledTimes(3);
-      expect(result.tagged).toBe(1);
-    });
-
-    it("should deduplicate manual tags with name segments", async () => {
-      const lexicon = mockLexiconService([]);
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const tracks = [makeConfirmedTrack("t1", "lex-1")];
-      await pipeline.syncTags("House", tracks, ["House"]);
-
-      // Only 1 unique tag
-      expect(lexicon.ensureTag).toHaveBeenCalledTimes(1);
-    });
-
-    it("should deduplicate case-insensitively but preserve original case", async () => {
-      const lexicon = mockLexiconService([]);
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const tracks = [makeConfirmedTrack("t1", "lex-1")];
-      await pipeline.syncTags("House", tracks, ["house", "HOUSE"]);
-
-      // Only 1 unique tag, segment "House" wins (first seen)
-      expect(lexicon.ensureTag).toHaveBeenCalledTimes(1);
-      expect(lexicon.ensureTag).toHaveBeenCalledWith("cat-1", "House");
-    });
-
-    it("should skip name segments when tagFromName is false", async () => {
-      const lexicon = mockLexiconService([]);
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const tracks = [makeConfirmedTrack("t1", "lex-1")];
-      const result = await pipeline.syncTags(
-        "DJP/26/MT/Indie",
-        tracks,
-        ["Deep House", "Acid"],
-        { tagFromName: false },
-      );
-
-      // Only the 2 manual tags, none of the name segments
-      expect(lexicon.ensureTag).toHaveBeenCalledTimes(2);
-      expect(lexicon.ensureTag).toHaveBeenCalledWith("cat-1", "Deep House");
-      expect(lexicon.ensureTag).toHaveBeenCalledWith("cat-1", "Acid");
-      expect(lexicon.ensureTag).not.toHaveBeenCalledWith("cat-1", "DJP");
-      expect(result.tagged).toBe(1);
-    });
-
-    it("should return zero tagged when tagFromName=false and no manual tags", async () => {
-      const lexicon = mockLexiconService([]);
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const tracks = [makeConfirmedTrack("t1", "lex-1")];
-      const result = await pipeline.syncTags("DJP/26/MT", tracks, undefined, { tagFromName: false });
-
-      expect(lexicon.ensureTag).not.toHaveBeenCalled();
-      expect(result.tagged).toBe(0);
-    });
-
-    it("should ensure category is created once", async () => {
-      const lexicon = mockLexiconService([]);
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const tracks = [
-        makeConfirmedTrack("t1", "lex-1"),
-        makeConfirmedTrack("t2", "lex-2"),
-      ];
-      await pipeline.syncTags("House", tracks);
-
-      expect(lexicon.ensureTagCategory).toHaveBeenCalledTimes(1);
-    });
-
-    it("should use setTrackCategoryTags for category-scoped tagging", async () => {
-      const lexicon = mockLexiconService([]);
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const tracks = [makeConfirmedTrack("t1", "lex-1")];
-      await pipeline.syncTags("House", tracks);
-
-      expect(lexicon.setTrackCategoryTags).toHaveBeenCalledWith(
-        "lex-1",
-        "cat-1",
-        ["tag-house"],
-      );
-      // Should NOT call updateTrackTags directly
-      expect(lexicon.updateTrackTags).not.toHaveBeenCalled();
-    });
-
-    it("should skip tracks without lexiconTrackId", async () => {
-      const lexicon = mockLexiconService([]);
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const track: MatchedTrack = {
-        dbTrackId: "t1",
-        track: { title: "Track", artist: "Artist" },
-        score: 0.95,
-        confidence: "high",
-        method: "fuzzy",
-      };
-
-      const result = await pipeline.syncTags("House", [track]);
-
-      expect(lexicon.setTrackCategoryTags).not.toHaveBeenCalled();
-      expect(result.tagged).toBe(0);
-      expect(result.skipped).toBe(1);
-    });
-
-    it("should return zeros for empty playlist name", async () => {
-      const lexicon = mockLexiconService([]);
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const result = await pipeline.syncTags("", []);
-
-      expect(result.tagged).toBe(0);
-      expect(result.skipped).toBe(0);
-    });
-
-    it("should return zeros for '//' (all empty segments)", async () => {
-      const lexicon = mockLexiconService([]);
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const result = await pipeline.syncTags("//", []);
-
-      expect(result.tagged).toBe(0);
-      expect(result.skipped).toBe(0);
-    });
-
-    it("should handle individual track tagging errors gracefully", async () => {
-      const lexicon = mockLexiconService([]);
-      lexicon.setTrackCategoryTags
-        .mockRejectedValueOnce(new Error("API error"))
-        .mockResolvedValueOnce(undefined);
-
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const tracks = [
-        makeConfirmedTrack("t1", "lex-1"),
-        makeConfirmedTrack("t2", "lex-2"),
-      ];
-
-      // Suppress console.error in test
-      const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-      const result = await pipeline.syncTags("House", tracks);
-      spy.mockRestore();
-
-      // First track fails, second succeeds
-      expect(result.tagged).toBe(1);
-      expect(result.skipped).toBe(1);
-    });
   });
 
   // =========================================================================
   // dryRun
   // =========================================================================
   describe("dryRun", () => {
-    it("should persist matches but not tag", async () => {
+    it("should persist matches", async () => {
       const { playlistId } = seedPlaylist(db, "Dry Run", [
         { title: "Blue Monday", artist: "New Order", durationMs: 230_000 },
       ]);
@@ -662,24 +428,10 @@ describe("SyncPipeline", () => {
 
       const result = await pipeline.dryRun(playlistId);
 
-      expect(result.tagged).toBe(0);
-      // Verify no tagging calls were made
-      expect(lexicon.ensureTagCategory).not.toHaveBeenCalled();
-      expect(lexicon.setTrackCategoryTags).not.toHaveBeenCalled();
-
-      // But matches should still be persisted
+      expect(result.total).toBe(1);
       const matchRows = db.select().from(schema.matches).all();
       expect(matchRows.length).toBeGreaterThanOrEqual(0);
     });
 
-    it("should return tagged: 0", async () => {
-      const { playlistId } = seedPlaylist(db, "Dry Run 2", []);
-
-      const lexicon = mockLexiconService([]);
-      const pipeline = new SyncPipeline(TEST_CONFIG, { ...repos, lexiconService: lexicon });
-
-      const result = await pipeline.dryRun(playlistId);
-      expect(result.tagged).toBe(0);
-    });
   });
 });

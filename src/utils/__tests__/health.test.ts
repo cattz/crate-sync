@@ -34,7 +34,6 @@ function makeConfig(overrides: Partial<{
     lexicon: {
       url: overrides.lexiconUrl ?? "http://localhost:48624",
       downloadRoot: "/downloads",
-      tagCategory: { name: "Spotify Playlists", color: "#1DB954" },
     },
     soulseek: {
       slskdUrl: overrides.slskdUrl ?? "http://localhost:5030",

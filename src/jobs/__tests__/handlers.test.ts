@@ -31,10 +31,6 @@ vi.mock("../../services/lexicon-service.js", () => ({
   LexiconService: vi.fn().mockImplementation(function () {
     return {
       getTracks: vi.fn().mockResolvedValue([]),
-      getTags: vi.fn().mockResolvedValue({ categories: [], tags: [] }),
-      ensureTagCategory: vi.fn().mockResolvedValue({ id: "cat1", name: "Playlist" }),
-      ensureTag: vi.fn().mockResolvedValue({ id: "tag1", name: "Test" }),
-      setTrackCategoryTags: vi.fn().mockResolvedValue(undefined),
     };
   }),
 }));
@@ -94,12 +90,11 @@ vi.mock("node:fs", () => ({
 import { existsSync, readdirSync } from "node:fs";
 import { handleLexiconMatch } from "../handlers/lexicon-match.js";
 import { handleWishlistRun } from "../handlers/wishlist-run.js";
-import { handleLexiconTag } from "../handlers/lexicon-tag.js";
 import { handleDownloadScan } from "../handlers/download-scan.js";
 
 const TEST_CONFIG: Config = {
   spotify: { clientId: "", clientSecret: "", redirectUri: "" },
-  lexicon: { url: "http://localhost:48624", downloadRoot: "/tmp/test-dl", tagCategory: "Playlist" },
+  lexicon: { url: "http://localhost:48624", downloadRoot: "/tmp/test-dl" },
   soulseek: { slskdUrl: "http://localhost:5030", slskdApiKey: "test", searchDelayMs: 0, downloadDir: "/tmp/slskd" },
   matching: { autoAcceptThreshold: 0.9, reviewThreshold: 0.7 },
   download: { formats: ["flac", "mp3"], minBitrate: 320, concurrency: 2 },
@@ -452,78 +447,6 @@ describe("Job Handlers", () => {
       const { result, statuses } = await runWithLost(1);
       expect(result.reconcileHeld).toMatchObject([{ storageUnavailable: 1 }]);
       expect(statuses).toEqual(["done"]);
-    });
-  });
-
-  describe("handleLexiconTag", () => {
-    it("completes with tagged: 0 when no confirmed matches", async () => {
-      const { playlistId } = seedPlaylist("Empty", [
-        { title: "Unmatched", artist: "Nobody" },
-      ]);
-
-      const job = makeJob({
-        type: "lexicon_tag",
-        payload: JSON.stringify({ playlistId }),
-      });
-
-      await handleLexiconTag(job, TEST_CONFIG);
-
-      const updated = testDb
-        .select()
-        .from(schema.jobs)
-        .where(eq(schema.jobs.id, job.id))
-        .get();
-
-      expect(updated!.status).toBe("done");
-      expect(JSON.parse(updated!.result!).tagged).toBe(0);
-    });
-
-    it("tags confirmed matches under configured category", async () => {
-      const { playlistId, trackIds } = seedPlaylist("TagTest", [
-        { title: "Matched Song", artist: "Known Artist" },
-      ]);
-
-      // Pre-insert a confirmed match
-      testDb.insert(schema.matches).values({
-        id: crypto.randomUUID(),
-        sourceType: "spotify",
-        sourceId: trackIds[0],
-        targetType: "lexicon",
-        targetId: "lex-456",
-        score: 0.95,
-        confidence: "high",
-        method: "fuzzy",
-        status: "confirmed",
-        createdAt: Date.now(),
-        updatedAt: Date.now(),
-      }).run();
-
-      const job = makeJob({
-        type: "lexicon_tag",
-        payload: JSON.stringify({ playlistId }),
-      });
-
-      await handleLexiconTag(job, TEST_CONFIG);
-
-      const updated = testDb
-        .select()
-        .from(schema.jobs)
-        .where(eq(schema.jobs.id, job.id))
-        .get();
-
-      expect(updated!.status).toBe("done");
-      expect(JSON.parse(updated!.result!).tagged).toBe(1);
-    });
-
-    it("throws when playlist not found", async () => {
-      const job = makeJob({
-        type: "lexicon_tag",
-        payload: JSON.stringify({ playlistId: "nonexistent" }),
-      });
-
-      await expect(handleLexiconTag(job, TEST_CONFIG)).rejects.toThrow(
-        "Playlist not found: nonexistent",
-      );
     });
   });
 

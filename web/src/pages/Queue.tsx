@@ -13,7 +13,6 @@ const statusBadge: Record<string, string> = {
 const typeLabel: Record<string, string> = {
   spotify_sync: "Spotify Sync",
   lexicon_match: "Lexicon Match",
-  lexicon_tag: "Lexicon Tag",
   search: "Search",
   download: "Download",
   validate: "Validate",
@@ -126,7 +125,6 @@ export function Queue() {
             <option value="">All Types</option>
             <option value="spotify_sync">Spotify Sync</option>
             <option value="lexicon_match">Lexicon Match</option>
-            <option value="lexicon_tag">Lexicon Tag</option>
             <option value="search">Search</option>
             <option value="download">Download</option>
             <option value="validate">Validate</option>

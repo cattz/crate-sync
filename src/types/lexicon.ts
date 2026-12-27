@@ -8,23 +8,6 @@ export interface LexiconTrack {
   tags?: string[];
 }
 
-export interface LexiconTagConfig {
-  categoryName: string;
-  color: string;
-}
-
-export interface LexiconTagCategory {
-  id: string;
-  label: string;
-  color?: string;
-}
-
-export interface LexiconTag {
-  id: string;
-  categoryId: string;
-  label: string;
-}
-
 export interface LexiconPlaylist {
   id: string;
   name: string;

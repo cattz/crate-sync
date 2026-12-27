@@ -15,7 +15,6 @@ interface LexiconMatchPayload {
 
 /**
  * Run matchPlaylist() and create search jobs for not-found tracks.
- * Confirmed tracks are tagged immediately by the sync pipeline.
  * Pending matches are parked for async review.
  */
 export async function handleLexiconMatch(job: Job, config: Config): Promise<void> {

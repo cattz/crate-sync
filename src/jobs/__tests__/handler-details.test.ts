@@ -25,12 +25,10 @@ vi.mock("../../db/client.js", () => ({
 // ---------------------------------------------------------------------------
 
 const mockMatchPlaylist = vi.fn();
-const mockSyncTags = vi.fn();
 vi.mock("../../services/sync-pipeline.js", () => {
   function createMockInstance() {
     return {
       matchPlaylist: mockMatchPlaylist,
-      syncTags: mockSyncTags,
     };
   }
   const MockSyncPipeline = vi.fn().mockImplementation(() => createMockInstance());
@@ -217,7 +215,6 @@ import { handleDownload } from "../handlers/download.js";
 import { handleDownloadScan } from "../handlers/download-scan.js";
 import { handleWishlistRun } from "../handlers/wishlist-run.js";
 import { handleLexiconMatch } from "../handlers/lexicon-match.js";
-import { handleLexiconTag } from "../handlers/lexicon-tag.js";
 import { handleSearch } from "../handlers/search.js";
 import { handleSpotifySync } from "../handlers/spotify-sync.js";
 import { handleOrphanRescue } from "../handlers/orphan-rescue.js";
@@ -236,7 +233,6 @@ const TEST_CONFIG: Config = {
   lexicon: {
     url: "http://localhost:48624",
     downloadRoot: "/tmp/test-dl",
-    tagCategory: { name: "Playlist", color: "#1DB954" },
   },
   soulseek: {
     slskdUrl: "http://localhost:5030",
@@ -1118,7 +1114,6 @@ describe("Handler Details", () => {
         pending: [],
         notFound: [],
         total: 1,
-        tagged: 1,
       });
 
       const job = makeJob({
@@ -1159,7 +1154,6 @@ describe("Handler Details", () => {
           },
         ],
         total: 1,
-        tagged: 0,
       });
 
       const job = makeJob({
@@ -1193,7 +1187,6 @@ describe("Handler Details", () => {
         pending: [],
         notFound: [],
         total: 1,
-        tagged: 0,
       });
 
       const job = makeJob({
@@ -1207,93 +1200,6 @@ describe("Handler Details", () => {
         testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!.result!,
       );
       expect(result.playlistName).toBe("Override Name");
-    });
-  });
-
-  // =========================================================================
-  // lexicon-tag handler
-  // =========================================================================
-  describe("handleLexiconTag", () => {
-    it("calls syncPipeline.syncTags for confirmed matches", async () => {
-      const { playlistId, trackIds } = seedPlaylist("House", [
-        { title: "Tagged Song", artist: "DJ B" },
-      ]);
-
-      // Insert a confirmed match
-      testDb
-        .insert(schema.matches)
-        .values({
-          id: crypto.randomUUID(),
-          sourceType: "spotify",
-          sourceId: trackIds[0],
-          targetType: "lexicon",
-          targetId: "lex-789",
-          score: 0.95,
-          confidence: "high",
-          method: "fuzzy",
-          status: "confirmed",
-          createdAt: Date.now(),
-          updatedAt: Date.now(),
-        })
-        .run();
-
-      mockSyncTags.mockResolvedValue({ tagged: 1, skipped: 0 });
-
-      const job = makeJob({
-        type: "lexicon_tag",
-        payload: JSON.stringify({ playlistId }),
-      });
-
-      await handleLexiconTag(job, TEST_CONFIG);
-
-      expect(mockSyncTags).toHaveBeenCalledWith(
-        "House",
-        expect.arrayContaining([
-          expect.objectContaining({
-            dbTrackId: trackIds[0],
-            lexiconTrackId: "lex-789",
-          }),
-        ]),
-      );
-
-      const updated = testDb
-        .select()
-        .from(schema.jobs)
-        .where(eq(schema.jobs.id, job.id))
-        .get();
-
-      expect(updated!.status).toBe("done");
-      expect(JSON.parse(updated!.result!).tagged).toBe(1);
-    });
-
-    it("completes with tagged:0 when no confirmed matches exist", async () => {
-      const { playlistId } = seedPlaylist("Empty", [
-        { title: "No Match", artist: "Nobody" },
-      ]);
-
-      const job = makeJob({
-        type: "lexicon_tag",
-        payload: JSON.stringify({ playlistId }),
-      });
-
-      await handleLexiconTag(job, TEST_CONFIG);
-
-      expect(mockSyncTags).not.toHaveBeenCalled();
-      const result = JSON.parse(
-        testDb.select().from(schema.jobs).where(eq(schema.jobs.id, job.id)).get()!.result!,
-      );
-      expect(result.tagged).toBe(0);
-    });
-
-    it("throws when playlist not found", async () => {
-      const job = makeJob({
-        type: "lexicon_tag",
-        payload: JSON.stringify({ playlistId: "nonexistent" }),
-      });
-
-      await expect(handleLexiconTag(job, TEST_CONFIG)).rejects.toThrow(
-        "Playlist not found: nonexistent",
-      );
     });
   });
 

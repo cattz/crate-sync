@@ -73,7 +73,6 @@ const downloadConfig: DownloadConfig = {
 const lexiconConfig: LexiconConfig = {
   url: "http://localhost:48624",
   downloadRoot: "/tmp/test-downloads",
-  tagCategory: { name: "Spotify Playlists", color: "#1DB954" },
 };
 
 // ===========================================================================

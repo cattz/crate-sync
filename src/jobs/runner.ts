@@ -10,7 +10,6 @@ import { handleSearch } from "./handlers/search.js";
 import { handleDownload } from "./handlers/download.js";
 import { handleDownloadScan } from "./handlers/download-scan.js";
 import { handleValidate } from "./handlers/validate.js";
-import { handleLexiconTag } from "./handlers/lexicon-tag.js";
 import { hasHeldDownloads } from "../services/match-health.js";
 import { handleWishlistRun } from "./handlers/wishlist-run.js";
 import { hasUpgradeWork } from "../services/version-upgrade.js";
@@ -39,7 +38,6 @@ const handlers: Record<string, JobHandler> = {
   download: handleDownload,
   download_scan: handleDownloadScan,
   validate: handleValidate,
-  lexicon_tag: handleLexiconTag,
   wishlist_run: handleWishlistRun,
   orphan_rescue: handleOrphanRescue,
   library_verify: handleLibraryVerify,

@@ -33,7 +33,6 @@ function makeConfig(overrides: Partial<Config["sources"]> = {}): Config {
     lexicon: {
       url: "http://localhost:48624",
       downloadRoot: "/tmp/test-dl",
-      tagCategory: { name: "Spotify Playlists", color: "#1DB954" },
     },
     soulseek: {
       slskdUrl: "http://localhost:5030",

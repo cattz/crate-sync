@@ -40,7 +40,7 @@ Spotify renames, copy-by-folder and the yearly freeze are **cc2p**, not here.
 1. **Remove tag writing from crate-sync** (`sync-pipeline.ts`, both
    `ensureTag` call sites, the `lexicon.tagCategory` setting and the
    `lexicon_tag` job). Playlist tags stay as crate-sync-side labels only.
-   Separate bean, with tests.
+   Done in **feuz** (2026-12-27).
 2. **Tags** (`tag-plan.ts`):
    - Categories: Genre, Era (decades), Floor (`SL`/`MT`/`DF`), Venue,
      Theme, Proven (`BANGER`), plus a work-marker category for `-TODO` and

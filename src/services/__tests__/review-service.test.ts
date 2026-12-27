@@ -31,7 +31,6 @@ const TEST_CONFIG: Config = {
   lexicon: {
     url: "http://localhost:48624",
     downloadRoot: "/tmp/test-dl",
-    tagCategory: { name: "Spotify Playlists", color: "#1DB954" },
   },
   soulseek: { slskdUrl: "http://localhost:5030", slskdApiKey: "test", searchDelayMs: 0, downloadDir: "/tmp/slskd-downloads" },
   matching: { autoAcceptThreshold: 0.9, reviewThreshold: 0.7 },
