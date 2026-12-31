@@ -168,7 +168,7 @@ crate-sync/
 │   ├── slskd-api.md             # slskd API reference
 │   ├── lexicon-api.md           # Lexicon API reference
 │   └── plan-job-queue-query-builder.md
-├── .beans/                       # Work tracking (beans format) + detailed specs
+├── .beans/                       # Detailed specs + frozen work history (tracker is now beads)
 ├── package.json
 ├── tsconfig.json
 └── CHANGELOG.md

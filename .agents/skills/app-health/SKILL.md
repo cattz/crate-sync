@@ -56,7 +56,7 @@ anytime, including in the middle of other work.
      needed `docker restart slskd`).
    - **Jobs** — counts by status/type, stuck `running` jobs.
    - **Logs & disk/DB resources** — log file size (no rotation exists, see
-     `.beans/crate-sync-bg65`), DB + WAL size, **top repeated log lines**
+     beads `crate-sync-bg65`), DB + WAL size, **top repeated log lines**
      (a repeat count in the thousands is the signature of the bg64-class bug:
      a job re-processing the same failed item every cycle instead of
      recording a rejection), and free disk space on the data/download
@@ -80,7 +80,7 @@ anytime, including in the middle of other work.
      wishlist items over 7 days old, oversized log/WAL files, stale
      playlists, `matcher:eval`/`tag-scan` staleness.
 
-5. **Cross-reference open `.beans/` tickets** — `crate-sync-bg64` (download-
+5. **Cross-reference open beads issues** (`bd -C ~/Repos/xd/music list -l crate-sync`) — `crate-sync-bg64` (download-
    scan validation loop) and `crate-sync-bg65` (log rotation) were filed from
    a past run of this check. If their symptoms (repeated-line loop, oversized
    log) still show up in a fresh report, say so explicitly so they don't get
@@ -94,5 +94,5 @@ anytime, including in the middle of other work.
   `config.soulseek.slskdUrl`; it degrades gracefully (prints a reachability
   message) if not.
 - Neither script fixes anything — they're pure reporting. If the report
-  surfaces a new bug (not already tracked in `.beans/`), propose filing a new
+  surfaces a new bug (not already tracked in beads), propose filing a new
   ticket rather than fixing it inline, unless the user asks for the fix.
